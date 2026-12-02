@@ -13,6 +13,7 @@ import { PatternScreenerComponent } from '../screener/pattern-screener.component
 import { SectorResearchComponent } from '../sector-research/sector-research.component';
 import { CatalystRadarComponent } from '../catalyst-radar/catalyst-radar.component';
 import { TagManagerComponent } from '../tags/tag-manager.component';
+import { SignalHistoryComponent } from '../history/signal-history.component';
 import { PortfolioModalComponent } from '../dashboard/portfolio-modal.component';
 import { StockDetailModalComponent } from '../dashboard/stock-detail-modal.component';
 import { ActivityChatComponent } from './activity-chat.component';
@@ -32,6 +33,7 @@ import { AppStore } from '../../core/stores/app.store';
     SectorResearchComponent,
     CatalystRadarComponent,
     TagManagerComponent,
+    SignalHistoryComponent,
     PortfolioModalComponent,
     StockDetailModalComponent,
     ActivityChatComponent,
@@ -84,6 +86,9 @@ import { AppStore } from '../../core/stores/app.store';
 
         <!-- Stock Tag Manager -->
         <app-tag-manager *ngIf="activeView() === 'tags'"></app-tag-manager>
+
+        <!-- Daily Signal History (track record) -->
+        <app-signal-history *ngIf="activeView() === 'history'"></app-signal-history>
       </main>
 
       <!-- Portfolio Diagnostics Modal -->
@@ -146,7 +151,8 @@ import { AppStore } from '../../core/stores/app.store';
     .main-content > app-pattern-screener,
     .main-content > app-sector-research,
     .main-content > app-catalyst-radar,
-    .main-content > app-tag-manager {
+    .main-content > app-tag-manager,
+    .main-content > app-signal-history {
       display: block;
       flex: 1;
     }

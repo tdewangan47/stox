@@ -1155,6 +1155,28 @@ def _compute_top_pattern_picks(cache_mgr, tech_engine, min_upside: float = 0.0) 
     return picks
 
 
+def get_signal_history_data(
+    cache_mgr,
+    days: int = 60,
+    category: str = "all",
+    symbol: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Daily history of what the system said per stock, scored against what the price did afterwards."""
+    from tools.signal_history import build_history
+
+    if category not in ("all", "pre_breakout", "buy", "fundamental"):
+        category = "all"
+    meta: Dict[str, Dict[str, Any]] = {}
+    for item in _load_symbols_list(universe="curated"):
+        k = str(item.get("symbol") or "").upper().strip()
+        if k:
+            meta[k] = {"name": item.get("name") or k, "sector": item.get("sector") or "", "tags": item.get("tags") or []}
+    data = build_history(cache_mgr, meta, days=days, category=category, symbol=symbol)
+    for s in data["stocks"]:
+        s["tags"] = (meta.get(s["symbol"]) or {}).get("tags", [])
+    return data
+
+
 def get_fundamental_picks_data(cache_mgr, universe: str = "curated") -> Dict[str, Any]:
     """
     Compute Top 10 Fundamental Picks for the requested universe using single bulk SQLite queries.

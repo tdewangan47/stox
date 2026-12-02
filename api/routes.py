@@ -717,6 +717,23 @@ async def catalyst_backtest(request: Request) -> Response:
         return _json_response({"error": str(e)}, status_code=500)
 
 
+async def signal_history(request: Request) -> Response:
+    """GET /api/signal-history: Per-stock daily history of system calls scored against later prices."""
+    try:
+        from api.services import get_signal_history_data
+        cache_mgr = _managers["cache_mgr"]
+        params = request.query_params
+        days = int(params.get("days", "60") or "60")
+        category = params.get("category", "all").lower().strip()
+        sym = (params.get("symbol", "") or "").upper().strip() or None
+        if sym and not valid_symbol(sym):
+            return _json_response({"error": "Invalid symbol", "stocks": []}, status_code=400)
+        data = await asyncio.to_thread(get_signal_history_data, cache_mgr, days, category, sym)
+        return _json_response(data)
+    except Exception as e:
+        return _json_response({"error": str(e), "stocks": []}, status_code=500)
+
+
 async def tags_update(request: Request) -> Response:
     """POST /api/tags/update: Add/remove/set tags on symbols in symbols.json."""
     try:
@@ -774,6 +791,7 @@ routes = [
     Route("/api/search-symbol", endpoint=search_symbol, methods=["GET"]),
     Route("/api/portfolio", endpoint=portfolio, methods=["GET"]),
     Route("/api/fundamental-picks", endpoint=fundamental_picks, methods=["GET"]),
+    Route("/api/signal-history", endpoint=signal_history, methods=["GET"]),
     Route("/api/macro-risk-shield", endpoint=macro_risk_shield, methods=["GET"]),
     Route("/api/market-scanner", endpoint=market_scanner, methods=["GET"]),
     Route("/api/market-scanner/scan", endpoint=market_scanner_trigger, methods=["POST"]),

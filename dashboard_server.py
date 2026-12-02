@@ -421,6 +421,22 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"error": str(e), "summary": {}, "holdings": []})
             return
 
+        elif path.startswith("/api/signal-history"):
+            try:
+                from api.services import get_signal_history_data
+                query = urllib.parse.parse_qs(parsed_path.query)
+                days = int((query.get("days", ["60"])[0] or "60"))
+                category = query.get("category", ["all"])[0].lower().strip()
+                sym = (query.get("symbol", [""])[0] or "").upper().strip() or None
+                if sym and not valid_symbol(sym):
+                    self._send_json(400, {"error": "Invalid symbol", "stocks": []})
+                    return
+                data = get_signal_history_data(cache_mgr, days=days, category=category, symbol=sym)
+                self._send_json(200, safe_json_dumps(data))
+            except Exception as e:
+                self._send_json(500, {"error": str(e), "stocks": []})
+            return
+
         elif path.startswith("/api/fundamental-picks"):
             try:
                 from api.services import get_fundamental_picks_data

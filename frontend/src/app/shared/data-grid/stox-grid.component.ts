@@ -48,7 +48,11 @@ const features = tableFeatures({
   imports: [CommonModule, FlexRender],
   encapsulation: ViewEncapsulation.None,
   template: `
-    <div class="stox-grid-wrap">
+    <div
+      class="stox-grid-wrap"
+      [class.stox-grid-scroll]="maxVisibleRows > 0"
+      [style.max-height.px]="maxVisibleRows > 0 ? headerHeightPx + maxVisibleRows * rowHeightPx : null"
+    >
       <table class="stox-grid-table">
         <thead>
           @for (headerGroup of table.getHeaderGroups(); track headerGroup.id) {
@@ -128,6 +132,10 @@ export class StoxGridComponent<T extends RowData = any> {
   }
   @Input() clickable = true;
   @Input() emptyText = '';
+  /** When > 0, the grid scrolls vertically and shows about this many rows at a time (sticky header). */
+  @Input() maxVisibleRows = 0;
+  @Input() rowHeightPx = 58;
+  @Input() headerHeightPx = 40;
   @Input() rowClass?: (row: T, index: number) => string;
   @Input() rowSymbolFn?: (row: T) => string | null;
   @Output() rowClick = new EventEmitter<T>();

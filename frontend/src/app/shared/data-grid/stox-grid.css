@@ -20,6 +20,23 @@
   color: #e2e8f0;
 }
 
+/* Vertically scrollable grid (see maxVisibleRows): header stays pinned while rows scroll */
+.stox-grid-wrap.stox-grid-scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.stox-grid-scroll .stox-grid-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #0f172a;
+}
+
+[data-theme='light'] .stox-grid-scroll .stox-grid-table thead th {
+  background: #f1f5f9;
+}
+
 .stox-grid-table thead tr {
   background: rgba(15, 23, 42, 0.85);
 }

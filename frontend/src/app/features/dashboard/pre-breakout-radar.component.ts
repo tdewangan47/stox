@@ -98,6 +98,7 @@ type StageFilter = 'ALL' | 'IMMINENT_BREAKOUT' | 'FORMING_PRE_BREAKOUT' | 'FRESH
             <app-stox-grid
               [data]="filteredPicks().slice(0, 50)"
               [columns]="gridColumns()"
+              [maxVisibleRows]="10"
               (rowClick)="openDetail($event)"
             ></app-stox-grid>
             <div class="pb-limit-note" *ngIf="filteredPicks().length > 50">

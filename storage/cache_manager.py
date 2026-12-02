@@ -449,6 +449,42 @@ class CacheManager:
                 CREATE INDEX IF NOT EXISTS idx_prediction_status ON prediction_log(status)
             """)
 
+            # One row per (symbol, session date): what the system said that day (verdict, stage, pattern, projection)
+            cursor.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='signal_snapshots'")
+            snapshots_existed = cursor.fetchone() is not None
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS signal_snapshots (
+                    symbol TEXT NOT NULL,
+                    as_of_date TEXT NOT NULL,
+                    recorded_at TEXT,
+                    price REAL,
+                    verdict TEXT,
+                    confidence_pct REAL,
+                    long_term_verdict TEXT,
+                    chart_pattern TEXT,
+                    setup_stage TEXT,
+                    breakout_trigger REAL,
+                    target REAL,
+                    stop REAL,
+                    upside_pct REAL,
+                    readiness_score REAL,
+                    projection_summary TEXT,
+                    source TEXT DEFAULT 'analysis',
+                    PRIMARY KEY (symbol, as_of_date)
+                )
+            """)
+            cursor.execute("""
+                CREATE INDEX IF NOT EXISTS idx_signal_snapshots_date ON signal_snapshots(as_of_date)
+            """)
+            if not snapshots_existed:
+                # Seed history from verdicts already logged before this table existed
+                cursor.execute("""
+                    INSERT OR IGNORE INTO signal_snapshots
+                    (symbol, as_of_date, recorded_at, price, verdict, confidence_pct, target, stop, source)
+                    SELECT symbol, as_of_date, made_at, price_at_signal, verdict, confidence_pct, target, stop, 'backfill'
+                    FROM prediction_log
+                """)
+
             # Dynamic LLM Sector & Industry Research (no static symbols.json)
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS sector_research_runs (
@@ -1693,6 +1729,67 @@ class CacheManager:
                 model_ver, split_fac,
             ))
             conn.commit()
+
+    # --- Daily signal snapshot API (history of what the system said each session) ---
+    def upsert_signal_snapshot(self, rec: Dict[str, Any]) -> None:
+        """Store/refresh the system's call for (symbol, session date). Latest analysis of the day wins."""
+        from tools import market_calendar
+        sym_u = str(rec["symbol"]).upper().strip()
+        as_of = str(rec["as_of_date"])[:10]
+        with self._get_connection() as conn:
+            conn.execute("""
+                INSERT INTO signal_snapshots
+                (symbol, as_of_date, recorded_at, price, verdict, confidence_pct, long_term_verdict, chart_pattern,
+                 setup_stage, breakout_trigger, target, stop, upside_pct, readiness_score, projection_summary, source)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'analysis')
+                ON CONFLICT(symbol, as_of_date) DO UPDATE SET
+                    recorded_at=excluded.recorded_at, price=excluded.price, verdict=excluded.verdict,
+                    confidence_pct=excluded.confidence_pct, long_term_verdict=excluded.long_term_verdict,
+                    chart_pattern=excluded.chart_pattern, setup_stage=excluded.setup_stage,
+                    breakout_trigger=excluded.breakout_trigger, target=excluded.target, stop=excluded.stop,
+                    upside_pct=excluded.upside_pct, readiness_score=excluded.readiness_score,
+                    projection_summary=excluded.projection_summary, source='analysis'
+            """, (
+                sym_u, as_of, market_calendar.now_ist().isoformat(), rec.get("price"), rec.get("verdict"),
+                rec.get("confidence_pct"), rec.get("long_term_verdict"), rec.get("chart_pattern"),
+                rec.get("setup_stage"), rec.get("breakout_trigger"), rec.get("target"), rec.get("stop"),
+                rec.get("upside_pct"), rec.get("readiness_score"), rec.get("projection_summary"),
+            ))
+            conn.commit()
+
+    def get_signal_snapshots(
+        self,
+        since_date: Optional[str] = None,
+        symbols: Optional[List[str]] = None,
+    ) -> List[Dict[str, Any]]:
+        sql = "SELECT * FROM signal_snapshots WHERE 1=1"
+        params: List[Any] = []
+        if since_date:
+            sql += " AND as_of_date >= ?"
+            params.append(since_date)
+        if symbols:
+            sql += " AND symbol IN (%s)" % ",".join("?" * len(symbols))
+            params.extend([s.upper().strip() for s in symbols])
+        sql += " ORDER BY symbol, as_of_date"
+        with self._get_connection() as conn:
+            conn.row_factory = sqlite3.Row
+            return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+    def get_closes_since(self, since_date: str, symbols: Optional[List[str]] = None) -> Dict[str, List[Dict[str, Any]]]:
+        """Daily OHLC per symbol from `since_date` (inclusive), oldest first. Used to score past snapshots."""
+        sql = "SELECT symbol, date, open, high, low, close FROM historical_candles WHERE date >= ?"
+        params: List[Any] = [since_date]
+        if symbols:
+            sql += " AND symbol IN (%s)" % ",".join("?" * len(symbols))
+            params.extend([s.upper().strip() for s in symbols])
+        sql += " ORDER BY symbol, date"
+        out: Dict[str, List[Dict[str, Any]]] = {}
+        with self._get_connection() as conn:
+            for sym, d, o, h, l, c in conn.execute(sql, params).fetchall():
+                out.setdefault(str(sym).upper(), []).append(
+                    {"date": str(d)[:10], "open": o, "high": h, "low": l, "close": c}
+                )
+        return out
 
     def get_predictions(
         self,

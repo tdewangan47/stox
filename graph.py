@@ -246,6 +246,13 @@ class MultiAgentWorkflow:
         # Save Synthesizer output in incremental cache
         self.cache_manager.save_agent_output(symbol, "Master Prediction Synthesizer Agent", final_synth)
 
+        # Daily history: remember what the system said about this stock for this session date
+        try:
+            from tools.signal_history import record_snapshot
+            record_snapshot(self.cache_manager, symbol, final_synth, latest_candle)
+        except Exception as e:
+            safe_print(f"  ⚠️ Warning: could not record signal snapshot for {symbol}: {e}")
+
         try:
             from tools import events_bus
             price_now = final_synth.get("last_price")

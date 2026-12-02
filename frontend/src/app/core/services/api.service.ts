@@ -300,6 +300,15 @@ export class ApiService {
   }
 
   /**
+   * GET /api/signal-history: Daily history of what the system said per stock + outcome since the call.
+   */
+  static getSignalHistory(days: number = 60, category: string = 'all', symbol: string = ''): Promise<any> {
+    const params = new URLSearchParams({ days: String(days), category });
+    if (symbol) params.set('symbol', symbol);
+    return fetchJson<any>(`/signal-history?${params.toString()}`);
+  }
+
+  /**
    * POST /api/tags/update: Add, remove, or set logical tags on symbols.
    */
   static updateSymbolTags(payload: {
