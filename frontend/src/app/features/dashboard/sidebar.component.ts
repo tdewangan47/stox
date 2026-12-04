@@ -10,6 +10,7 @@ import { stocksStore } from '../../core/stores/stocks.store';
 import { Stock } from '../../core/models/stock.model';
 import { fmtPrice } from '../../core/utils/price';
 import { APP_CONFIG } from '../../core/config/app.config';
+import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tree-dropdown.component';
 
 type SidebarViewMode = 'flat' | 'sector';
 type SidebarFilter = 'ALL' | 'BUY' | 'HOLD' | 'SELL' | 'ACTIVE';
@@ -17,7 +18,7 @@ type SidebarFilter = 'ALL' | 'BUY' | 'HOLD' | 'SELL' | 'ACTIVE';
 @Component({
   selector: 'app-sidebar',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TagTreeDropdownComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="sidebar-shell" [style.width.px]="sidebarWidth()">
@@ -61,23 +62,9 @@ type SidebarFilter = 'ALL' | 'BUY' | 'HOLD' | 'SELL' | 'ACTIVE';
           </button>
         </div>
 
-        <!-- Logical Tag Group Chips -->
-        <div class="sidebar-filters sidebar-tags" *ngIf="stocksStore.availableTags().length > 0">
-          <button
-            class="sidebar-filter-chip"
-            [class.active]="stocksStore.filter().tag === null"
-            (click)="stocksStore.setTagFilter(null)"
-          >
-            All Tags <span>{{ stocksStore.stocks().length }}</span>
-          </button>
-          <button
-            class="sidebar-filter-chip"
-            *ngFor="let t of stocksStore.availableTags()"
-            [class.active]="stocksStore.filter().tag === t.tag"
-            (click)="stocksStore.setTagFilter(t.tag)"
-          >
-            {{ t.tag }} <span>{{ t.count }}</span>
-          </button>
+        <!-- Tree Multiselect Tag Dropdown -->
+        <div class="sidebar-tag-dropdown" *ngIf="stocksStore.availableTags().length > 0">
+          <app-tag-tree-dropdown [compact]="true"></app-tag-tree-dropdown>
         </div>
       </div>
 
@@ -606,11 +593,12 @@ export class SidebarComponent implements OnDestroy {
   displayedStocks = computed<Stock[]>(() => {
     const q = this.searchQuery().toLowerCase().trim();
     const mode = this.filterMode();
-    const activeTag = this.stocksStore.filter().tag;
+    const activeTags = this.stocksStore.filter().tags;
     let list = this.stocksStore.stocks();
 
-    if (activeTag) {
-      list = list.filter(s => (s.tags ?? []).includes(activeTag));
+    if (activeTags.length > 0) {
+      const selected = new Set(activeTags);
+      list = list.filter(s => (s.tags ?? []).some(t => selected.has(t)));
     }
 
     // Filter by mode

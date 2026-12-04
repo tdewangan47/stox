@@ -114,7 +114,9 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
       <ng-template #selectTpl let-row>
         <input
           type="checkbox"
+          class="tm-checkbox"
           [checked]="isSelected(row.symbol)"
+          (click)="$event.stopPropagation()"
           (change)="toggleSelect(row.symbol)"
           aria-label="Select {{ row.symbol }}"
         />
@@ -132,7 +134,7 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
               type="button"
               class="tm-inline-x"
               title="Remove {{ t }} from {{ row.symbol }}"
-              (click)="removeTagFromStock(row.symbol, t)"
+              (click)="$event.stopPropagation(); removeTagFromStock(row.symbol, t)"
             >×</button>
           </span>
           <span class="tm-untagged-label" *ngIf="!(row.tags?.length)">No tags</span>
@@ -144,6 +146,7 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
           <select
             class="tm-quick-select"
             #tagSel
+            (click)="$event.stopPropagation()"
             (change)="onQuickAddSelect(row.symbol, tagSel)"
             aria-label="Add tag to {{ row.symbol }}"
           >
@@ -158,7 +161,9 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
         <app-stox-grid
           [data]="filteredRows()"
           [columns]="columns"
-          [clickable]="false"
+          [clickable]="true"
+          [rowClass]="rowClass"
+          (rowClick)="toggleSelect($event.symbol)"
           emptyText="No stocks match the current filter."
         ></app-stox-grid>
       </div>
@@ -348,6 +353,18 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
       padding: 8px;
       overflow-x: auto;
     }
+    .tm-checkbox {
+      width: 16px;
+      height: 16px;
+      padding: 0;
+      margin: 0;
+      cursor: pointer;
+      accent-color: #38bdf8;
+      vertical-align: middle;
+    }
+    :host ::ng-deep .stox-grid-table tbody tr.tm-row-selected td {
+      background: rgba(56, 189, 248, 0.14);
+    }
 
     :host-context([data-theme='light']) .tm-title { color: #0f172a; }
     :host-context([data-theme='light']) .tm-sub { color: #475569; }
@@ -442,6 +459,8 @@ export class TagManagerComponent implements OnInit {
   isSelected(sym: string): boolean {
     return this.selectedSymbols().has(sym);
   }
+
+  rowClass = (row: Stock): string => (this.isSelected(row.symbol) ? 'tm-row-selected' : '');
 
   toggleSelect(sym: string): void {
     const next = new Set(this.selectedSymbols());

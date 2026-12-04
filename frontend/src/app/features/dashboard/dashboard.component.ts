@@ -13,6 +13,7 @@ import { PreBreakoutRadarComponent } from './pre-breakout-radar.component';
 import { FundamentalPicksTableComponent } from './fundamental-picks-table.component';
 import { Stock } from '../../core/models/stock.model';
 import { stocksStore } from '../../core/stores/stocks.store';
+import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tree-dropdown.component';
 
 @Component({
   selector: 'app-dashboard',
@@ -25,7 +26,8 @@ import { stocksStore } from '../../core/stores/stocks.store';
     QuickPicksTableComponent,
     FundamentalPicksTableComponent,
     StockGridComponent,
-    AddSymbolModalComponent
+    AddSymbolModalComponent,
+    TagTreeDropdownComponent
   ],
   template: `
     <div class="dashboard-container">
@@ -58,21 +60,7 @@ import { stocksStore } from '../../core/stores/stocks.store';
             </span>
           </div>
           <div class="grid-actions">
-            <div class="tag-filter-pills" *ngIf="stocksStore.availableTags().length > 0">
-              <button
-                type="button"
-                class="btn-universe-toggle"
-                [class.active-tag-pill]="stocksStore.filter().tag === null"
-                (click)="stocksStore.setTagFilter(null)"
-              >All ({{ stocksStore.stocks().length }})</button>
-              <button
-                type="button"
-                class="btn-universe-toggle"
-                *ngFor="let t of stocksStore.availableTags()"
-                [class.active-tag-pill]="stocksStore.filter().tag === t.tag"
-                (click)="stocksStore.setTagFilter(t.tag)"
-              >{{ t.tag }} ({{ t.count }})</button>
-            </div>
+            <app-tag-tree-dropdown *ngIf="stocksStore.availableTags().length > 0"></app-tag-tree-dropdown>
             <a href="/news_reports/latest_market_news.md" target="_blank" rel="noopener noreferrer" class="btn-grid-link">
               <span>📰</span> Market News (.md) ↗
             </a>
@@ -295,10 +283,14 @@ export class DashboardComponent {
   }
 
   universeLabel(): string {
-    const activeTag = stocksStore.filter().tag;
-    return activeTag
-      ? `Tag: ${activeTag} (symbols.json)`
-      : `Unified Universe (${stocksStore.stocks().length} stocks in symbols.json)`;
+    const activeTags = stocksStore.filter().tags;
+    if (activeTags.length === 1) {
+      return `Tag: ${activeTags[0]} (symbols.json)`;
+    }
+    if (activeTags.length > 1) {
+      return `Tags (${activeTags.length}): ${activeTags.slice(0, 3).join(', ')}${activeTags.length > 3 ? '…' : ''}`;
+    }
+    return `Unified Universe (${stocksStore.stocks().length} stocks in symbols.json)`;
   }
 
   refreshData(): void {

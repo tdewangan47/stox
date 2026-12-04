@@ -12,6 +12,12 @@ import { verdictToBucket, VerdictBucket, getStockBucket } from '../utils/verdict
 export type HorizonStrategy = 'ALL' | 'SHORT' | 'LONG';
 export type StockUniverse = 'curated' | 'midcap250' | 'all_nse';
 
+export interface TagTreeGroup {
+  id: string;
+  label: string;
+  children: { tag: string; count: number }[];
+}
+
 interface StocksStoreState {
   stocks: Stock[];
   loading: boolean;
@@ -22,7 +28,7 @@ interface StocksStoreState {
   horizonStrategy: HorizonStrategy;
   activeUniverse: StockUniverse;
   filter: {
-    tag: string | null;
+    tags: string[];
     sector: string | null;
     verdict: VerdictBucket | null;
     search: string;
@@ -39,7 +45,7 @@ const initialState: StocksStoreState = {
   horizonStrategy: 'ALL',
   activeUniverse: 'curated',
   filter: {
-    tag: null,
+    tags: [],
     sector: null,
     verdict: null,
     search: ''
@@ -107,6 +113,87 @@ class StocksStore {
       });
   });
 
+  tagTree = computed<TagTreeGroup[]>(() => {
+    const stocks = this.state().stocks;
+    const tagCounts = new Map<string, number>();
+    const tagSectors = new Map<string, Map<string, number>>();
+
+    for (const stock of stocks) {
+      const sec = (stock.sector || '').trim() || 'Other';
+      for (const t of stock.tags ?? []) {
+        tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+        let secMap = tagSectors.get(t);
+        if (!secMap) {
+          secMap = new Map<string, number>();
+          tagSectors.set(t, secMap);
+        }
+        secMap.set(sec, (secMap.get(sec) ?? 0) + 1);
+      }
+    }
+
+    const indexTags = new Set([
+      'Watchlist', 'Nifty 50', 'Nifty 100', 'Nifty 200', 'Nifty 500',
+      'Midcap 100', 'Midcap 150', 'Midcap 250', 'Smallcap 100', 'Smallcap 250'
+    ]);
+    const indexOrder = ['Watchlist', 'Nifty 50', 'Nifty 100', 'Midcap 100', 'Midcap 250'];
+
+    const indicesGroup: { tag: string; count: number }[] = [];
+    const themesGroup: { tag: string; count: number }[] = [];
+    const sectorGroups = new Map<string, { tag: string; count: number }[]>();
+
+    for (const [tag, count] of tagCounts.entries()) {
+      if (indexTags.has(tag) || /^(Nifty|Midcap|Smallcap|Sensex|Watchlist)/i.test(tag)) {
+        indicesGroup.push({ tag, count });
+        continue;
+      }
+      const secMap = tagSectors.get(tag)!;
+      if (secMap.size >= 3) {
+        themesGroup.push({ tag, count });
+      } else {
+        // Assign to the primary sector where this tag appears most
+        let topSector = 'Other';
+        let topCount = -1;
+        for (const [sec, c] of secMap.entries()) {
+          if (c > topCount) {
+            topCount = c;
+            topSector = sec;
+          }
+        }
+        const arr = sectorGroups.get(topSector) ?? [];
+        arr.push({ tag, count });
+        sectorGroups.set(topSector, arr);
+      }
+    }
+
+    const groups: TagTreeGroup[] = [];
+
+    if (indicesGroup.length > 0) {
+      indicesGroup.sort((a, b) => {
+        const ia = indexOrder.indexOf(a.tag);
+        const ib = indexOrder.indexOf(b.tag);
+        if (ia !== -1 && ib !== -1) return ia - ib;
+        if (ia !== -1) return -1;
+        if (ib !== -1) return 1;
+        return a.tag.localeCompare(b.tag);
+      });
+      groups.push({ id: 'indices', label: 'Indices & Lists', children: indicesGroup });
+    }
+
+    if (themesGroup.length > 0) {
+      themesGroup.sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+      groups.push({ id: 'themes', label: 'Themes & Cross-Sector', children: themesGroup });
+    }
+
+    const sortedSectors = Array.from(sectorGroups.keys()).sort((a, b) => a.localeCompare(b));
+    for (const sec of sortedSectors) {
+      const children = sectorGroups.get(sec)!;
+      children.sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+      groups.push({ id: `sector:${sec}`, label: sec, children });
+    }
+
+    return groups;
+  });
+
   sectors = computed(() => {
     const sectors = new Set(this.state().stocks.map(s => s.sector).filter(Boolean));
     return Array.from(sectors).sort();
@@ -150,9 +237,10 @@ class StocksStore {
       });
     }
 
-    // Filter by tag
-    if (filter.tag) {
-      result = result.filter(s => (s.tags ?? []).includes(filter.tag!));
+    // Filter by tags (OR multiselect)
+    if (filter.tags.length > 0) {
+      const selected = new Set(filter.tags);
+      result = result.filter(s => (s.tags ?? []).some(t => selected.has(t)));
     }
 
     // Filter by sector
@@ -250,8 +338,20 @@ class StocksStore {
     }));
   }
 
-  setTagFilter(tag: string | null): void {
-    this.updateState(s => ({ ...s, filter: { ...s.filter, tag } }));
+  setTagsFilter(tags: string[]): void {
+    this.updateState(s => ({ ...s, filter: { ...s.filter, tags: Array.from(new Set(tags)) } }));
+  }
+
+  toggleTagFilter(tag: string): void {
+    this.updateState(s => {
+      const exists = s.filter.tags.includes(tag);
+      const next = exists ? s.filter.tags.filter(t => t !== tag) : [...s.filter.tags, tag];
+      return { ...s, filter: { ...s.filter, tags: next } };
+    });
+  }
+
+  clearTagsFilter(): void {
+    this.updateState(s => ({ ...s, filter: { ...s.filter, tags: [] } }));
   }
 
   setHorizonStrategy(horizonStrategy: HorizonStrategy): void {
@@ -259,7 +359,7 @@ class StocksStore {
   }
 
   setActiveUniverse(activeUniverse: StockUniverse): void {
-    this.updateState(s => ({ ...s, activeUniverse, filter: { tag: null, sector: null, verdict: null, search: '' }, selectedSymbol: null }));
+    this.updateState(s => ({ ...s, activeUniverse, filter: { tags: [], sector: null, verdict: null, search: '' }, selectedSymbol: null }));
   }
 
   async loadUniverse(universe: StockUniverse): Promise<void> {
@@ -268,7 +368,7 @@ class StocksStore {
       ...s,
       activeUniverse: universe,
       horizonStrategy: 'ALL',
-      filter: { tag: null, sector: null, verdict: null, search: '' },
+      filter: { tags: [], sector: null, verdict: null, search: '' },
       selectedSymbol: null,
       loading: true,
       error: null
@@ -327,7 +427,7 @@ class StocksStore {
   clearFilters(): void {
     this.updateState(s => ({
       ...s,
-      filter: { tag: null, sector: null, verdict: null, search: '' }
+      filter: { tags: [], sector: null, verdict: null, search: '' }
     }));
   }
 

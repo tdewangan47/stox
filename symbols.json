@@ -1,36 +1,46 @@
 {
-  "description": "Unified NSE stock universe logically grouped by tags (Watchlist, Nifty 100, Midcap 100)",
-  "updated_at": "2026-11-27",
+  "description": "NSE stock universe with concise sector, sub-sector and investment-theme tags; index membership tags retained.",
+  "updated_at": "2026-12-04",
   "default_timeframe_days": 1825,
   "symbols": [
     {
       "symbol": "360ONE",
       "name": "360 ONE WAM Ltd.",
-      "sector": "Banking & Financial Services",
+      "sector": "Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Financial Svc",
+        "Wealth and Asset",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Wealth & Asset Management"
     },
     {
       "symbol": "ABB",
       "name": "ABB India Limited",
       "sector": "Capital Goods & Electricals",
-      "sub_sector": "Electrification, Motion & Industrial Automation",
+      "sub_sector": "Industrial Automation & Electrical Equipment",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Capital Goods",
+        "Ind Automation and",
+        "AI & Data Centres"
       ]
     },
     {
       "symbol": "ABCAPITAL",
       "name": "Aditya Birla Capital Ltd.",
-      "sector": "Banking & Financial Services",
+      "sector": "Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Financial Svc",
+        "Div. NBFC and",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Diversified NBFC & Financial Services"
     },
     {
       "symbol": "ADANIENSOL",
@@ -38,36 +48,50 @@
       "sector": "Power & Utilities",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Power and",
+        "Power Transmission and",
+        "Grid & Electrification"
+      ],
+      "sub_sector": "Power Transmission & Distribution"
     },
     {
       "symbol": "ADANIENT",
       "name": "Adani Enterprises Ltd.",
-      "sector": "Metals & Mining",
+      "sector": "Diversified Conglomerate",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Div. Conglomerate",
+        "Incubation, Airports, Roads",
+        "Industrial Buildout"
+      ],
+      "sub_sector": "Incubation, Airports, Roads & New Energy"
     },
     {
       "symbol": "ADANIGREEN",
       "name": "Adani Green Energy Ltd.",
-      "sector": "Power & Utilities",
+      "sector": "Renewable Energy",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Renewable Energy",
+        "Utility-scale Solar and",
+        "Renewables"
+      ],
+      "sub_sector": "Utility-scale Solar & Wind"
     },
     {
       "symbol": "ADANIPORTS",
       "name": "Adani Ports and Special Economic Zone Limited",
       "sector": "Infrastructure & Logistics",
-      "sub_sector": "Ports & Terminals",
+      "sub_sector": "Ports & Logistics",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Infra and",
+        "Ports and Logistics",
+        "Infra Buildout"
       ]
     },
     {
@@ -76,75 +100,98 @@
       "sector": "Power & Utilities",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Power and",
+        "Thermal Power Generation",
+        "Power Demand"
+      ],
+      "sub_sector": "Thermal Power Generation"
     },
     {
       "symbol": "AEQUS",
       "name": "Aequs Limited",
-      "sector": "Indian Equities",
+      "sector": "Aerospace & Auto Components",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Aerospace and",
+        "Precision Mfg and",
+        "Semiconductors"
+      ],
+      "sub_sector": "Precision Manufacturing & Aerospace Components"
     },
     {
       "symbol": "AETHER",
       "name": "Aether Industries Limited",
-      "sector": "Chemicals",
-      "sub_sector": "Specialty Chemicals",
+      "sector": "Specialty Chemicals",
+      "sub_sector": "Pharma & Industrial Intermediates",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Spec Chemicals",
+        "Pharma and Ind",
+        "Specialty Chemicals"
       ]
     },
     {
       "symbol": "AGI",
       "name": "AGI Greenpac Limited",
       "sector": "Packaging",
-      "sub_sector": "Glass Containers & Plastic Packaging",
+      "sub_sector": "Glass Containers",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Packaging",
+        "Glass Containers"
       ]
     },
     {
       "symbol": "AMBUJACEM",
       "name": "Ambuja Cements Limited",
-      "sector": "Construction Materials",
-      "sub_sector": "Cement",
+      "sector": "Real Estate & Construction",
+      "sub_sector": "Real Estate & Building Materials",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Real Estate",
+        "Real Estate and",
+        "Infra Buildout"
       ]
     },
     {
       "symbol": "APARINDS",
       "name": "Apar Industries Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Electrical Equipment",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Electrical Equip",
+        "Conductors, Cables and",
+        "Grid & Electrification"
+      ],
+      "sub_sector": "Conductors, Cables & Specialty Oils"
     },
     {
       "symbol": "APLAPOLLO",
       "name": "APL Apollo Tubes Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Steel Products",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Steel Products",
+        "Structural Steel Tubes",
+        "Infra Buildout"
+      ],
+      "sub_sector": "Structural Steel Tubes"
     },
     {
       "symbol": "APOLLO",
       "name": "Apollo Micro Systems Limited",
-      "sector": "Indian Equities",
+      "sector": "Defence Electronics",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Defence Electronics",
+        "Embedded Sys and",
+        "Defence"
+      ],
+      "sub_sector": "Embedded Systems & Electronic Warfare"
     },
     {
       "symbol": "APOLLOHOSP",
@@ -152,54 +199,76 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "ASHOKLEY",
       "name": "Ashok Leyland Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "ASIANPAINT",
       "name": "Asian Paints Ltd.",
-      "sector": "Consumer Durables",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "ASTRAL",
       "name": "Astral Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Building Materials",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Building Mats",
+        "Pipes, Adhesives and",
+        "Urbanisation"
+      ],
+      "sub_sector": "Pipes, Adhesives & Plumbing"
     },
     {
       "symbol": "ASTRAMICRO",
       "name": "Astra Microwave Products Limited",
-      "sector": "Aerospace & Defence",
+      "sector": "Defence Electronics",
       "sub_sector": "Radar & RF/Microwave Systems",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Defence Electronics",
+        "Radar and RF",
+        "Defence"
       ]
     },
     {
       "symbol": "ATGL",
       "name": "Adani Total Gas Ltd.",
-      "sector": "Oil, Gas & Consumable Fuels",
+      "sector": "Gas Utilities",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Gas Utilities",
+        "City Gas Distribution",
+        "Energy Security"
+      ],
+      "sub_sector": "City Gas Distribution"
     },
     {
       "symbol": "AUBANK",
@@ -207,8 +276,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "AUROPHARMA",
@@ -216,8 +289,12 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "AXISBANK",
@@ -225,17 +302,25 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "BAJAJ-AUTO",
       "name": "Bajaj Auto Ltd.",
-      "sector": "Automobiles",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "BAJAJFINSV",
@@ -243,8 +328,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "BAJAJHLDNG",
@@ -252,8 +341,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "BAJFINANCE",
@@ -261,8 +354,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "BANKBARODA",
@@ -270,8 +367,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "BANKINDIA",
@@ -279,94 +380,125 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "BCG",
       "name": "Brightcom Group Limited",
-      "sector": "Indian Equities",
+      "sector": "IT & Digital",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
+      ],
+      "sub_sector": "IT Services, Software & Digital Platforms"
     },
     {
       "symbol": "BDL",
       "name": "Bharat Dynamics Limited",
-      "sector": "Capital Goods",
+      "sector": "Aerospace & Defence",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Aerospace and",
+        "Defence, Aerospace and",
+        "Defence"
+      ],
+      "sub_sector": "Defence, Aerospace & Shipbuilding"
     },
     {
       "symbol": "BEL",
       "name": "Bharat Electronics Limited",
       "sector": "Aerospace & Defence",
-      "sub_sector": "Defence Electronics (PSU)",
+      "sub_sector": "Defence, Aerospace & Shipbuilding",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Aerospace and",
+        "Defence, Aerospace and",
+        "Defence"
       ]
     },
     {
       "symbol": "BELRISE",
       "name": "BELRISE INDUSTRIES LTD",
-      "sector": "Consumer Cyclical",
+      "sector": "Auto Ancillaries",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Auto Ancillaries",
+        "Automotive Sys and",
+        "Auto & Mobility"
+      ],
+      "sub_sector": "Automotive Systems & Components"
     },
     {
       "symbol": "BEML",
       "name": "BEML Limited",
-      "sector": "Indian Equities",
+      "sector": "Capital Goods",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Capital Goods",
+        "Mining, Rail and",
+        "Defence"
+      ],
+      "sub_sector": "Mining, Rail & Defence Equipment"
     },
     {
       "symbol": "BHARATFORG",
       "name": "Bharat Forge Ltd.",
-      "sector": "Automobiles",
+      "sector": "Auto & Industrial Components",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Auto and",
+        "Forgings and Defence",
+        "Defence"
+      ],
+      "sub_sector": "Forgings and Defence Components"
     },
     {
       "symbol": "BHARTFO",
       "name": "BHARTFO Limited",
-      "sector": "Indian Equities",
+      "sector": "Unclassified / Verify",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Unclassified Verify",
+        "Ticker and issuer",
+        "Company Growth"
+      ],
+      "sub_sector": "Ticker and issuer identity require verification"
     },
     {
       "symbol": "BHARTIARTL",
       "name": "Bharti Airtel Limited",
-      "sector": "Telecommunication",
-      "sub_sector": "Telecom Services",
+      "sector": "Telecom",
+      "sub_sector": "Telecom Services & Infrastructure",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Telecom",
+        "Telecom Svc and",
+        "Telecom & Data"
       ]
     },
     {
       "symbol": "BHEL",
       "name": "Bharat Heavy Electricals Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Capital Goods & Electricals",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Capital Goods",
+        "Ind Automation and",
+        "Grid & Electrification"
+      ],
+      "sub_sector": "Industrial Automation & Electrical Equipment"
     },
     {
       "symbol": "BIOCON",
@@ -374,8 +506,12 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "BLUESTARCO",
@@ -383,45 +519,63 @@
       "sector": "Consumer Durables",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer Durables",
+        "Commercial and Residential",
+        "AI & Data Centres"
+      ],
+      "sub_sector": "Commercial & Residential HVAC"
     },
     {
       "symbol": "BOSCHLTD",
       "name": "Bosch Ltd.",
-      "sector": "Automobiles",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "BPCL",
       "name": "Bharat Petroleum Corporation Ltd.",
-      "sector": "Oil, Gas & Consumable Fuels",
+      "sector": "Oil Gas & Energy",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Oil Gas",
+        "Oil, Gas, Refining",
+        "Energy Security"
+      ],
+      "sub_sector": "Oil, Gas, Refining & Fuels"
     },
     {
       "symbol": "BRITANNIA",
       "name": "Britannia Industries Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "BSE",
       "name": "BSE Limited",
       "sector": "Capital Markets",
-      "sub_sector": "Stock Exchange",
+      "sub_sector": "Diversified / business model-specific",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Capital Markets",
+        "Div. business model-specific",
+        "Credit & Finance"
       ]
     },
     {
@@ -430,17 +584,23 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "CARBORUNIV",
       "name": "Carborundum Universal Limited",
-      "sector": "Industrial Products",
-      "sub_sector": "Abrasives & Industrial Ceramics",
+      "sector": "Industrial Materials",
+      "sub_sector": "Abrasives & Technical Ceramics",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Ind Mats",
+        "Abrasives and Technical",
+        "Capex & Automation"
       ]
     },
     {
@@ -450,18 +610,22 @@
       "sub_sector": "Depository Services",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Capital Markets",
+        "Depository Svc",
+        "Credit & Finance"
       ]
     },
     {
       "symbol": "CGPOWER",
       "name": "CG Power and Industrial Solutions Limited",
-      "sector": "Capital Goods & Electricals",
+      "sector": "Electrical Equipment",
       "sub_sector": "Motors, Transformers & Switchgear",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Electrical Equip",
+        "Motors, Transformers and",
+        "AI & Data Centres"
       ]
     },
     {
@@ -470,8 +634,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "CIPLA",
@@ -479,55 +647,77 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "COALINDIA",
       "name": "Coal India Ltd.",
-      "sector": "Oil, Gas & Consumable Fuels",
+      "sector": "Oil Gas & Energy",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Oil Gas",
+        "Oil, Gas, Refining",
+        "Energy Security"
+      ],
+      "sub_sector": "Oil, Gas, Refining & Fuels"
     },
     {
       "symbol": "COCHINSHIP",
       "name": "Cochin Shipyard Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Aerospace & Defence",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Aerospace and",
+        "Defence, Aerospace and",
+        "Defence"
+      ],
+      "sub_sector": "Defence, Aerospace & Shipbuilding"
     },
     {
       "symbol": "COFORGE",
       "name": "Coforge Limited",
-      "sector": "Information Technology",
-      "sub_sector": "IT Services & Consulting",
+      "sector": "IT & Digital",
+      "sub_sector": "IT Services, Software & Digital Platforms",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Midcap 100"
+        "Midcap 100",
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
       ]
     },
     {
       "symbol": "COLPAL",
       "name": "Colgate Palmolive (India) Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "CONCOR",
       "name": "Container Corporation of India Ltd.",
-      "sector": "Services & Logistics",
+      "sector": "Logistics",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Logistics",
+        "Rail-based Container Logistics",
+        "Infra Buildout"
+      ],
+      "sub_sector": "Rail-based Container Logistics"
     },
     {
       "symbol": "CUMMINSIND",
@@ -535,26 +725,36 @@
       "sector": "Capital Goods",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Capital Goods",
+        "Power Generation and",
+        "AI & Data Centres"
+      ],
+      "sub_sector": "Power Generation & Engines"
     },
     {
       "symbol": "DABUR",
       "name": "Dabur India Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "DATAPATTNS",
       "name": "Data Patterns (India) Limited",
-      "sector": "Aerospace & Defence",
-      "sub_sector": "Defence & Aerospace Electronics",
+      "sector": "Defence Electronics",
+      "sub_sector": "Radar, Avionics & Electronic Systems",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Defence Electronics",
+        "Radar, Avionics and",
+        "Defence"
       ]
     },
     {
@@ -563,37 +763,50 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "DIXON",
       "name": "Dixon Technologies (India) Limited",
       "sector": "Electronics Manufacturing",
-      "sub_sector": "Consumer Electronics & EMS",
+      "sub_sector": "EMS & Consumer Electronics",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Midcap 100"
+        "Midcap 100",
+        "Electronics Mfg",
+        "EMS and Consumer",
+        "Semiconductors"
       ]
     },
     {
       "symbol": "DLF",
       "name": "DLF Ltd.",
-      "sector": "Real Estate",
+      "sector": "Real Estate & Construction",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Real Estate",
+        "Real Estate and"
+      ],
+      "sub_sector": "Real Estate & Building Materials"
     },
     {
       "symbol": "DMART",
       "name": "Avenue Supermarts Ltd.",
-      "sector": "Consumer Services",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "DRREDDY",
@@ -601,54 +814,76 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "DWARKESH",
       "name": "Dwarikesh Sugar Industries Limited",
-      "sector": "Indian Equities",
+      "sector": "Food & Agri",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Food and",
+        "Food Processing, Agriculture",
+        "Food & Exports"
+      ],
+      "sub_sector": "Food Processing, Agriculture & Exports"
     },
     {
       "symbol": "EICHERMOT",
       "name": "Eicher Motors Ltd.",
-      "sector": "Automobiles",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & Mobility"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "ENRIN",
       "name": "Siemens Energy India Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Power Equipment",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Power Equip",
+        "Grid Equip and",
+        "Grid & Electrification"
+      ],
+      "sub_sector": "Grid Equipment & Power Systems"
     },
     {
       "symbol": "ETERNAL",
       "name": "ETERNAL LIMITED",
-      "sector": "Consumer Services",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "EXIDEIND",
       "name": "Exide Industries Ltd.",
-      "sector": "Automobiles",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "FEDERALBNK",
@@ -656,17 +891,24 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "FIRSTCRY",
       "name": "Brainbees Solutions Limited",
-      "sector": "Indian Equities",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "FORTIS",
@@ -674,27 +916,37 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "GABRIEL",
       "name": "Gabriel India Limited",
       "sector": "Auto Ancillaries",
-      "sub_sector": "Ride Control (Shock Absorbers & Struts)",
+      "sub_sector": "Ride Control & Suspension",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Auto Ancillaries",
+        "Ride Control and",
+        "Auto & Mobility"
       ]
     },
     {
       "symbol": "GAIL",
       "name": "GAIL (India) Ltd.",
-      "sector": "Oil, Gas & Consumable Fuels",
+      "sector": "Oil Gas & Energy",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Oil Gas",
+        "Oil, Gas, Refining",
+        "Energy Security"
+      ],
+      "sub_sector": "Oil, Gas, Refining & Fuels"
     },
     {
       "symbol": "GLENMARK",
@@ -702,139 +954,189 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "GMRAIRPORT",
       "name": "GMR Airports Ltd.",
-      "sector": "Services & Logistics",
+      "sector": "Infrastructure & Logistics",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Infra and",
+        "Transport, EPC and",
+        "Infra Buildout"
+      ],
+      "sub_sector": "Transport, EPC & Logistics"
     },
     {
       "symbol": "GODFRYPHLP",
       "name": "Godfrey Phillips India Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "GODREJCP",
       "name": "Godrej Consumer Products Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "GODREJPROP",
       "name": "Godrej Properties Ltd.",
-      "sector": "Real Estate",
+      "sector": "Real Estate & Construction",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Real Estate",
+        "Real Estate and"
+      ],
+      "sub_sector": "Real Estate & Building Materials"
     },
     {
       "symbol": "GRASIM",
       "name": "Grasim Industries Ltd.",
-      "sector": "Cement & Construction Materials",
+      "sector": "Real Estate & Construction",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Real Estate",
+        "Real Estate and",
+        "Urbanisation"
+      ],
+      "sub_sector": "Real Estate & Building Materials"
     },
     {
       "symbol": "GREAVESCOT",
       "name": "Greaves Cotton Limited",
-      "sector": "Indian Equities",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & Mobility"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "GROWW",
       "name": "Groww (Nextbillion Technology)",
       "sector": "Capital Markets & Fintech",
-      "sub_sector": "Discount Broking & WealthTech Platform",
+      "sub_sector": "Digital Broking & WealthTech",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Midcap 100"
+        "Midcap 100",
+        "Capital Markets",
+        "Digital Broking and",
+        "Credit & Finance"
       ]
     },
     {
       "symbol": "GRSE",
       "name": "Garden Reach Shipbuilders & Engineers Limited",
-      "sector": "Indian Equities",
+      "sector": "Aerospace & Defence",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Aerospace and",
+        "Defence, Aerospace and",
+        "Defence"
+      ],
+      "sub_sector": "Defence, Aerospace & Shipbuilding"
     },
     {
       "symbol": "GVT&D",
       "name": "GE Vernova T&D India Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Power Equipment",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Power Equip",
+        "Transmission and Grid",
+        "AI & Data Centres"
+      ],
+      "sub_sector": "Transmission & Grid Automation"
     },
     {
       "symbol": "HAL",
       "name": "Hindustan Aeronautics Limited",
-      "sector": "Capital Goods",
+      "sector": "Aerospace & Defence",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Aerospace and",
+        "Defence, Aerospace and",
+        "Defence"
+      ],
+      "sub_sector": "Defence, Aerospace & Shipbuilding"
     },
     {
       "symbol": "HAPPSTMNDS",
       "name": "Happiest Minds Technologies Limited",
-      "sector": "Information Technology",
-      "sub_sector": "Digital Transformation & Cloud Services",
+      "sector": "IT & Digital",
+      "sub_sector": "IT Services, Software & Digital Platforms",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
       ]
     },
     {
       "symbol": "HARSHA",
       "name": "Harsha Engineers International Limited",
-      "sector": "Industrial Products",
+      "sector": "Industrial Components",
       "sub_sector": "Precision Bearing Cages",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Ind Comps",
+        "Precision Bearing Cages",
+        "Capex & Automation"
       ]
     },
     {
       "symbol": "HAVELLS",
       "name": "Havells India Ltd.",
-      "sector": "Consumer Durables",
+      "sector": "Other / diversified",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Other Div.",
+        "Div. business model-specific",
+        "Company Growth"
+      ],
+      "sub_sector": "Diversified / business model-specific"
     },
     {
       "symbol": "HCLTECH",
       "name": "HCL Technologies Ltd.",
-      "sector": "Information Technology",
+      "sector": "IT & Digital",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
+      ],
+      "sub_sector": "IT Services, Software & Digital Platforms"
     },
     {
       "symbol": "HDFCAMC",
@@ -842,18 +1144,24 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "HDFCBANK",
       "name": "HDFC Bank Limited",
       "sector": "Banking & Financial Services",
-      "sub_sector": "Private Sector Bank",
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
       ]
     },
     {
@@ -862,18 +1170,25 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "HEROMOTOCO",
       "name": "Hero MotoCorp Limited",
-      "sector": "Automobiles",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "HINDALCO",
@@ -881,8 +1196,12 @@
       "sector": "Metals & Mining",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Metals and",
+        "Metals, Mining and",
+        "Critical Minerals"
+      ],
+      "sub_sector": "Metals, Mining & Smelting"
     },
     {
       "symbol": "HINDCOPPER",
@@ -890,26 +1209,38 @@
       "sector": "Metals & Mining",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Metals and",
+        "Copper Mining and",
+        "Critical Minerals"
+      ],
+      "sub_sector": "Copper Mining & Smelting"
     },
     {
       "symbol": "HINDPETRO",
       "name": "Hindustan Petroleum Corporation Ltd.",
-      "sector": "Oil, Gas & Consumable Fuels",
+      "sector": "Oil Gas & Energy",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Oil Gas",
+        "Oil, Gas, Refining",
+        "Energy Security"
+      ],
+      "sub_sector": "Oil, Gas, Refining & Fuels"
     },
     {
       "symbol": "HINDUNILVR",
       "name": "Hindustan Unilever Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "HINDZINC",
@@ -917,26 +1248,37 @@
       "sector": "Metals & Mining",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Metals and",
+        "Zinc, Lead and",
+        "Critical Minerals"
+      ],
+      "sub_sector": "Zinc, Lead & Silver"
     },
     {
       "symbol": "HSCL",
       "name": "HIMADRI SPECIALITY CHEM L",
-      "sector": "Basic Materials",
+      "sector": "Specialty Chemicals",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Spec Chemicals",
+        "Carbon Mats and",
+        "Critical Minerals"
+      ],
+      "sub_sector": "Carbon Materials & Advanced Battery Materials"
     },
     {
       "symbol": "HYUNDAI",
       "name": "Hyundai Motor India Ltd.",
-      "sector": "Automobiles",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "ICICIAMC",
@@ -944,18 +1286,24 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "ICICIBANK",
       "name": "ICICI Bank Limited",
       "sector": "Banking & Financial Services",
-      "sub_sector": "Private Sector Bank",
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
       ]
     },
     {
@@ -964,8 +1312,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "IDEA",
@@ -973,8 +1325,12 @@
       "sector": "Telecom",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Telecom",
+        "Telecom Svc and",
+        "Telecom & Data"
+      ],
+      "sub_sector": "Telecom Services & Infrastructure"
     },
     {
       "symbol": "IDFCFIRSTB",
@@ -982,17 +1338,25 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "INDHOTEL",
       "name": "Indian Hotels Co. Ltd.",
-      "sector": "Consumer Services",
+      "sector": "Hospitality & Travel",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Hospitality and",
+        "Hotels, Travel and",
+        "Consumption"
+      ],
+      "sub_sector": "Hotels, Travel & Rail Services"
     },
     {
       "symbol": "INDIANB",
@@ -1000,17 +1364,25 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "INDIGO",
       "name": "InterGlobe Aviation Ltd.",
-      "sector": "Services & Logistics",
+      "sector": "Infrastructure & Logistics",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Infra and",
+        "Transport, EPC and",
+        "Travel & Tourism"
+      ],
+      "sub_sector": "Transport, EPC & Logistics"
     },
     {
       "symbol": "INDUSINDBK",
@@ -1018,8 +1390,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "INDUSTOWER",
@@ -1027,46 +1403,64 @@
       "sector": "Telecom",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Telecom",
+        "Telecom Svc and",
+        "Telecom & Data"
+      ],
+      "sub_sector": "Telecom Services & Infrastructure"
     },
     {
       "symbol": "INFY",
       "name": "Infosys Ltd.",
-      "sector": "Information Technology",
+      "sector": "IT & Digital",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
+      ],
+      "sub_sector": "IT Services, Software & Digital Platforms"
     },
     {
       "symbol": "IOC",
       "name": "Indian Oil Corporation Ltd.",
-      "sector": "Oil, Gas & Consumable Fuels",
+      "sector": "Oil Gas & Energy",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Oil Gas",
+        "Oil, Gas, Refining",
+        "Energy Security"
+      ],
+      "sub_sector": "Oil, Gas, Refining & Fuels"
     },
     {
       "symbol": "IRCTC",
       "name": "Indian Railway Catering And Tourism Corporation Ltd.",
-      "sector": "Consumer Services",
+      "sector": "Hospitality & Travel",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Hospitality and",
+        "Hotels, Travel and",
+        "Travel & Tourism"
+      ],
+      "sub_sector": "Hotels, Travel & Rail Services"
     },
     {
       "symbol": "IREDA",
       "name": "INDIAN RENEWABLE ENERGY",
-      "sector": "Financial Services",
+      "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Renewables"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "IRFC",
@@ -1074,27 +1468,37 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "ITC",
       "name": "ITC Limited",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "ITCHOTELS",
       "name": "ITC Hotels Limited",
-      "sector": "Indian Equities",
+      "sector": "Hospitality & Travel",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Hospitality and",
+        "Hotels, Travel and",
+        "Travel & Tourism"
+      ],
+      "sub_sector": "Hotels, Travel & Rail Services"
     },
     {
       "symbol": "JINDALSTEL",
@@ -1102,8 +1506,12 @@
       "sector": "Metals & Mining",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Metals and",
+        "Metals, Mining and",
+        "Industrial Buildout"
+      ],
+      "sub_sector": "Metals, Mining & Smelting"
     },
     {
       "symbol": "JIOFIN",
@@ -1111,8 +1519,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "JSWENERGY",
@@ -1120,8 +1532,12 @@
       "sector": "Power & Utilities",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Power and",
+        "Power Generation and",
+        "Renewables"
+      ],
+      "sub_sector": "Power Generation & Utilities"
     },
     {
       "symbol": "JSWSTEEL",
@@ -1129,73 +1545,99 @@
       "sector": "Metals & Mining",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Metals and",
+        "Metals, Mining and",
+        "Industrial Buildout"
+      ],
+      "sub_sector": "Metals, Mining & Smelting"
     },
     {
       "symbol": "JUBLFOOD",
       "name": "Jubilant Foodworks Ltd.",
-      "sector": "Consumer Services",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "KALYANKJIL",
       "name": "Kalyan Jewellers India Ltd.",
-      "sector": "Consumer Durables",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "KAYNES",
       "name": "Kaynes Technology India Limited",
       "sector": "Electronics Manufacturing",
-      "sub_sector": "EMS & OSAT",
+      "sub_sector": "EMS, Design & OSAT",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Electronics Mfg",
+        "EMS, Design and",
+        "Semiconductors"
       ]
     },
     {
       "symbol": "KEI",
       "name": "KEI Industries Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Electrical Equipment",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Electrical Equip",
+        "Wires and Cables",
+        "Grid & Electrification"
+      ],
+      "sub_sector": "Wires & Cables"
     },
     {
       "symbol": "KOTAKBANK",
       "name": "KOTAK MAHINDRA BANK LTD",
-      "sector": "Financial Services",
+      "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "KPITTECH",
       "name": "KPIT TECHNOLOGIES LIMITED",
-      "sector": "Technology",
+      "sector": "Automotive Technology",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Automotive Tech",
+        "Software-defined Vehicles and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Software-defined Vehicles & Mobility Engineering"
     },
     {
       "symbol": "KRBL",
       "name": "KRBL Limited",
-      "sector": "FMCG & Agri",
-      "sub_sector": "Basmati Rice",
+      "sector": "Food & Agri",
+      "sub_sector": "Basmati Rice Processing & Exports",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Food and",
+        "Basmati Rice Processing",
+        "Food & Exports"
       ]
     },
     {
@@ -1204,26 +1646,38 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "LENSKART",
       "name": "Lenskart Solutions Ltd.",
-      "sector": "Consumer Services",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "LGEINDIA",
       "name": "LG Electronics India Ltd.",
-      "sector": "Consumer Durables",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "LICHSGFIN",
@@ -1231,8 +1685,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "LICI",
@@ -1240,47 +1698,60 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "LINDEINDIA",
       "name": "Linde India Limited",
-      "sector": "Chemicals",
-      "sub_sector": "Industrial Gases",
+      "sector": "Industrial Gases",
+      "sub_sector": "Bulk & Specialty Industrial Gases",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Ind Gases",
+        "Bulk and Spec",
+        "Specialty Chemicals"
       ]
     },
     {
       "symbol": "LLOYDSENGG",
       "name": "Lloyds Engineering Works Limited",
-      "sector": "Capital Goods & Electricals",
-      "sub_sector": "Heavy Engineering & Process Equipment",
+      "sector": "Heavy Engineering",
+      "sub_sector": "Process Equipment & Industrial EPC",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Heavy Engg",
+        "Process Equip and",
+        "Capex & Automation"
       ]
     },
     {
       "symbol": "LODHA",
       "name": "Lodha Developers Ltd.",
-      "sector": "Real Estate",
+      "sector": "Real Estate & Construction",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Real Estate",
+        "Real Estate and"
+      ],
+      "sub_sector": "Real Estate & Building Materials"
     },
     {
       "symbol": "LT",
       "name": "Larsen & Toubro Limited",
-      "sector": "Capital Goods & Construction",
-      "sub_sector": "EPC & Infrastructure",
+      "sector": "EPC & Infrastructure",
+      "sub_sector": "Engineering, Construction & Defence",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "EPC and",
+        "Engg, Construction and",
+        "Infra Buildout"
       ]
     },
     {
@@ -1289,26 +1760,37 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "LTFOODS",
       "name": "LT FOODS LIMITED",
-      "sector": "Consumer Defensive",
+      "sector": "Food & Agri",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Food and",
+        "Rice, Convenience Foods",
+        "Food & Exports"
+      ],
+      "sub_sector": "Rice, Convenience Foods & Exports"
     },
     {
       "symbol": "LTM",
       "name": "LTM Ltd.",
-      "sector": "Information Technology",
+      "sector": "IT Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "IT Svc",
+        "Digital Engg and",
+        "Digital & AI"
+      ],
+      "sub_sector": "Digital Engineering & Consulting"
     },
     {
       "symbol": "LUPIN",
@@ -1316,17 +1798,25 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "M&M",
       "name": "Mahindra & Mahindra Ltd.",
-      "sector": "Automobiles",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "M&MFIN",
@@ -1334,8 +1824,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "MAHABANK",
@@ -1343,8 +1837,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "MANKIND",
@@ -1352,26 +1850,38 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "MARICO",
       "name": "Marico Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "MARUTI",
       "name": "Maruti Suzuki India Ltd.",
-      "sector": "Automobiles",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "MAXHEALTH",
@@ -1379,37 +1889,51 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "MAZDOCK",
       "name": "Mazagon Dock Shipbuilders Limited",
-      "sector": "Aerospace & Defence",
-      "sub_sector": "Naval Shipbuilding (PSU)",
+      "sector": "Defence & Shipbuilding",
+      "sub_sector": "Naval Shipbuilding",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Defence and",
+        "Naval Shipbuilding",
+        "Defence"
       ]
     },
     {
       "symbol": "MCX",
       "name": "Multi Commodity Exchange of India Ltd.",
-      "sector": "Banking & Financial Services",
+      "sector": "Capital Markets",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Capital Markets",
+        "Div. business model-specific",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Diversified / business model-specific"
     },
     {
       "symbol": "MEESHO",
       "name": "Meesho Ltd.",
-      "sector": "Consumer Services",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "MFSL",
@@ -1417,47 +1941,58 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "MIDHANI",
       "name": "Mishra Dhatu Nigam Limited",
-      "sector": "Indian Equities",
+      "sector": "Advanced Materials",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Advanced Mats",
+        "Spec Alloys and",
+        "Defence"
+      ],
+      "sub_sector": "Specialty Alloys & Superalloys"
     },
     {
       "symbol": "MOLDTKPAC",
       "name": "Mold-Tek Packaging Limited",
       "sector": "Packaging",
-      "sub_sector": "Rigid Plastic Containers",
+      "sub_sector": "Rigid Plastic Packaging",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Packaging",
+        "Rigid Plastic Packaging"
       ]
     },
     {
       "symbol": "MOSCHIP",
       "name": "MosChip Technologies Limited",
-      "sector": "Semiconductors & Electronics",
-      "sub_sector": "Chip Design & VLSI Services",
+      "sector": "Semiconductors",
+      "sub_sector": "Chip Design, VLSI & Embedded Systems",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Semiconductors",
+        "Chip Design, VLSI"
       ]
     },
     {
       "symbol": "MOTHERSON",
       "name": "Samvardhana Motherson International Limited",
-      "sector": "Auto Ancillaries",
-      "sub_sector": "Wiring Harness & Auto Components",
+      "sector": "Auto & Mobility",
+      "sub_sector": "Vehicles, EVs & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
       ]
     },
     {
@@ -1466,46 +2001,62 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "MPHASIS",
       "name": "MphasiS Ltd.",
-      "sector": "Information Technology",
+      "sector": "IT & Digital",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
+      ],
+      "sub_sector": "IT Services, Software & Digital Platforms"
     },
     {
       "symbol": "MRF",
       "name": "MRF Ltd.",
-      "sector": "Automobiles",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & Mobility"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "MTARTECH",
       "name": "MTAR Technologies Limited",
-      "sector": "Aerospace & Defence",
-      "sub_sector": "Precision Engineering (Nuclear, Space, Clean Energy)",
+      "sector": "Precision Engineering",
+      "sub_sector": "Aerospace, Nuclear & Clean Energy Components",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Precision Engg",
+        "Aerospace, Nuclear and",
+        "Defence"
       ]
     },
     {
       "symbol": "MUTHOOTFIN",
       "name": "Muthoot Finance Limited",
       "sector": "Banking & Financial Services",
-      "sub_sector": "NBFC (Gold Loans)",
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
       ]
     },
     {
@@ -1514,35 +2065,50 @@
       "sector": "Metals & Mining",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Metals and",
+        "Metals, Mining and",
+        "Critical Minerals"
+      ],
+      "sub_sector": "Metals, Mining & Smelting"
     },
     {
       "symbol": "NAUKRI",
       "name": "Info Edge (India) Ltd.",
-      "sector": "Consumer Services",
+      "sector": "Other / diversified",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Other Div.",
+        "Div. business model-specific",
+        "Company Growth"
+      ],
+      "sub_sector": "Diversified / business model-specific"
     },
     {
       "symbol": "NESTLEIND",
       "name": "Nestle India Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "NETWEB",
       "name": "NETWEB TECH INDIA LTD",
-      "sector": "Technology",
+      "sector": "Technology Hardware",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Tech Hardware",
+        "HPC, AI Servers",
+        "AI & Data Centres"
+      ],
+      "sub_sector": "HPC, AI Servers & Data Centre Systems"
     },
     {
       "symbol": "NHPC",
@@ -1550,8 +2116,12 @@
       "sector": "Power & Utilities",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Power and",
+        "Power Generation and",
+        "Renewables"
+      ],
+      "sub_sector": "Power Generation & Utilities"
     },
     {
       "symbol": "NLCINDIA",
@@ -1559,8 +2129,12 @@
       "sector": "Power & Utilities",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Power and",
+        "Power Generation and",
+        "Renewables"
+      ],
+      "sub_sector": "Power Generation & Utilities"
     },
     {
       "symbol": "NMDC",
@@ -1568,8 +2142,12 @@
       "sector": "Metals & Mining",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Metals and",
+        "Metals, Mining and",
+        "Critical Minerals"
+      ],
+      "sub_sector": "Metals, Mining & Smelting"
     },
     {
       "symbol": "NSE",
@@ -1578,7 +2156,9 @@
       "sub_sector": "Stock Exchange",
       "exchange": "BSE",
       "tags": [
-        "Watchlist"
+        "Capital Markets",
+        "Stock Exchange",
+        "Credit & Finance"
       ]
     },
     {
@@ -1587,98 +2167,138 @@
       "sector": "Power & Utilities",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Power and",
+        "Power Generation and",
+        "Renewables"
+      ],
+      "sub_sector": "Power Generation & Utilities"
     },
     {
       "symbol": "NYKAA",
       "name": "FSN E-Commerce Ventures Ltd.",
-      "sector": "Consumer Services",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "OBEROIRLTY",
       "name": "Oberoi Realty Ltd.",
-      "sector": "Real Estate",
+      "sector": "Real Estate & Construction",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Real Estate",
+        "Real Estate and"
+      ],
+      "sub_sector": "Real Estate & Building Materials"
     },
     {
       "symbol": "OFSS",
       "name": "Oracle Financial Services Software Ltd.",
-      "sector": "Information Technology",
+      "sector": "IT & Digital",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
+      ],
+      "sub_sector": "IT Services, Software & Digital Platforms"
     },
     {
       "symbol": "OIL",
       "name": "Oil India Ltd.",
-      "sector": "Oil, Gas & Consumable Fuels",
+      "sector": "Oil Gas & Energy",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Oil Gas",
+        "Oil, Gas, Refining",
+        "Energy Security"
+      ],
+      "sub_sector": "Oil, Gas, Refining & Fuels"
     },
     {
       "symbol": "OLAELEC",
       "name": "Ola Electric Mobility Limited",
-      "sector": "Electrical Equipment",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "OLECTRA",
       "name": "Olectra Greentech Limited",
-      "sector": "Information Technology",
+      "sector": "Electric Mobility",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Electric Mobility",
+        "Electric Buses and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Electric Buses & Mobility Systems"
     },
     {
       "symbol": "ONGC",
       "name": "Oil & Natural Gas Corporation Ltd.",
-      "sector": "Oil, Gas & Consumable Fuels",
+      "sector": "Oil Gas & Energy",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Oil Gas",
+        "Oil, Gas, Refining",
+        "Energy Security"
+      ],
+      "sub_sector": "Oil, Gas, Refining & Fuels"
     },
     {
       "symbol": "PAGEIND",
       "name": "Page Industries Ltd.",
-      "sector": "Textiles",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "PARAS",
       "name": "Paras Defence and Space Technologies Limited",
-      "sector": "Information Technology",
+      "sector": "Defence & Space",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Defence and",
+        "Optics, Defence Electronics",
+        "Defence"
+      ],
+      "sub_sector": "Optics, Defence Electronics & Space Systems"
     },
     {
       "symbol": "PATANJALI",
       "name": "Patanjali Foods Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Food & Exports"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "PAYTM",
@@ -1686,17 +2306,25 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "PERSISTENT",
       "name": "Persistent Systems Ltd.",
-      "sector": "Information Technology",
+      "sector": "IT & Digital",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
+      ],
+      "sub_sector": "IT Services, Software & Digital Platforms"
     },
     {
       "symbol": "PFC",
@@ -1704,36 +2332,50 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "PHOENIXLTD",
       "name": "Phoenix Mills Ltd.",
-      "sector": "Real Estate",
+      "sector": "Real Estate & Construction",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Real Estate",
+        "Real Estate and"
+      ],
+      "sub_sector": "Real Estate & Building Materials"
     },
     {
       "symbol": "PIDILITIND",
       "name": "Pidilite Industries Ltd.",
-      "sector": "Chemicals",
+      "sector": "Chemicals & Materials",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Chemicals and",
+        "Spec and Performance",
+        "Specialty Chemicals"
+      ],
+      "sub_sector": "Specialty & Performance Chemicals"
     },
     {
       "symbol": "PIIND",
       "name": "PI Industries Ltd.",
-      "sector": "Chemicals",
+      "sector": "Chemicals & Materials",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Chemicals and",
+        "Spec and Performance",
+        "Specialty Chemicals"
+      ],
+      "sub_sector": "Specialty & Performance Chemicals"
     },
     {
       "symbol": "PNB",
@@ -1741,8 +2383,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "POLICYBZR",
@@ -1750,18 +2396,24 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "POLYCAB",
       "name": "Polycab India Limited",
       "sector": "Capital Goods & Electricals",
-      "sub_sector": "Wires, Cables & FMEG",
+      "sub_sector": "Industrial Automation & Electrical Equipment",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Capital Goods",
+        "Ind Automation and",
+        "Grid & Electrification"
       ]
     },
     {
@@ -1770,47 +2422,63 @@
       "sector": "Power & Utilities",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Power and",
+        "Power Generation and",
+        "Grid & Electrification"
+      ],
+      "sub_sector": "Power Generation & Utilities"
     },
     {
       "symbol": "POWERINDIA",
       "name": "Hitachi Energy India Limited",
-      "sector": "Capital Goods & Electricals",
-      "sub_sector": "Power Transmission Equipment (HVDC, Transformers)",
+      "sector": "Power Equipment",
+      "sub_sector": "HVDC, Transformers & Grid Solutions",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Power Equip",
+        "HVDC, Transformers and",
+        "AI & Data Centres"
       ]
     },
     {
       "symbol": "PREMIERENE",
       "name": "Premier Energies Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Renewable Energy Manufacturing",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Renewable Energy",
+        "Solar Cells and",
+        "Renewables"
+      ],
+      "sub_sector": "Solar Cells & Modules"
     },
     {
       "symbol": "PRESTIGE",
       "name": "Prestige Estates Projects Ltd.",
-      "sector": "Real Estate",
+      "sector": "Real Estate & Construction",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Real Estate",
+        "Real Estate and"
+      ],
+      "sub_sector": "Real Estate & Building Materials"
     },
     {
       "symbol": "RADICO",
       "name": "RADICO KHAITAN LTD",
-      "sector": "Consumer Defensive",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "RECLTD",
@@ -1818,59 +2486,73 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "RELIANCE",
       "name": "Reliance Industries Limited",
-      "sector": "Energy & Conglomerate",
-      "sub_sector": "Refining, Petrochemicals, Retail & Telecom",
+      "sector": "Oil Gas & Energy",
+      "sub_sector": "Oil, Gas, Refining & Fuels",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Oil Gas",
+        "Oil, Gas, Refining",
+        "Energy Security"
       ]
     },
     {
       "symbol": "RIR",
       "name": "RIR Power Electronics Limited",
-      "sector": "Semiconductors & Electronics",
-      "sub_sector": "Power Semiconductors (SiC)",
+      "sector": "Semiconductors",
+      "sub_sector": "Power Semiconductors & SiC Devices",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Semiconductors",
+        "Power Semiconductors and"
       ]
     },
     {
       "symbol": "RML",
       "name": "Rane (Madras) Limited",
-      "sector": "Auto Ancillaries",
-      "sub_sector": "Steering, Linkages & Aluminium Die Casting",
+      "sector": "Auto & Mobility",
+      "sub_sector": "Vehicles, EVs & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & Mobility"
       ]
     },
     {
       "symbol": "RTNINDIA",
       "name": "RattanIndia Enterprises Limited",
-      "sector": "Indian Equities",
+      "sector": "Other / diversified",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Other Div.",
+        "Div. business model-specific",
+        "Company Growth"
+      ],
+      "sub_sector": "Diversified / business model-specific"
     },
     {
       "symbol": "RVNL",
       "name": "Rail Vikas Nigam Limited",
-      "sector": "Infrastructure & Construction",
+      "sector": "Infrastructure & Logistics",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Infra and",
+        "Transport, EPC and",
+        "Infra Buildout"
+      ],
+      "sub_sector": "Transport, EPC & Logistics"
     },
     {
       "symbol": "SAIL",
@@ -1878,8 +2560,12 @@
       "sector": "Metals & Mining",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Metals and",
+        "Metals, Mining and",
+        "Industrial Buildout"
+      ],
+      "sub_sector": "Metals, Mining & Smelting"
     },
     {
       "symbol": "SBICARD",
@@ -1887,8 +2573,12 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "SBILIFE",
@@ -1896,28 +2586,37 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "SBIN",
       "name": "State Bank of India",
       "sector": "Banking & Financial Services",
-      "sub_sector": "Public Sector Bank",
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
       ]
     },
     {
       "symbol": "SCI",
       "name": "Shipping Corporation Of India Limited",
-      "sector": "Indian Equities",
+      "sector": "Infrastructure & Logistics",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Infra and",
+        "Transport, EPC and",
+        "Logistics"
+      ],
+      "sub_sector": "Transport, EPC & Logistics"
     },
     {
       "symbol": "SHRIRAMFIN",
@@ -1925,54 +2624,74 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "SIEMENS",
       "name": "Siemens Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Capital Goods & Electricals",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Capital Goods",
+        "Ind Automation and",
+        "Grid & Electrification"
+      ],
+      "sub_sector": "Industrial Automation & Electrical Equipment"
     },
     {
       "symbol": "SOLARINDS",
       "name": "Solar Industries India Limited",
-      "sector": "Chemicals",
+      "sector": "Aerospace & Defence",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Aerospace and",
+        "Defence, Aerospace and",
+        "Defence"
+      ],
+      "sub_sector": "Defence, Aerospace & Shipbuilding"
     },
     {
       "symbol": "SOLARINDU",
       "name": "SOLARINDU Limited",
-      "sector": "Indian Equities",
+      "sector": "Unclassified / Verify",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Unclassified Verify",
+        "Ticker and issuer",
+        "Company Growth"
+      ],
+      "sub_sector": "Ticker and issuer identity require verification"
     },
     {
       "symbol": "SRF",
       "name": "SRF Ltd.",
-      "sector": "Chemicals",
+      "sector": "Chemicals & Materials",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Chemicals and",
+        "Spec and Performance",
+        "Specialty Chemicals"
+      ],
+      "sub_sector": "Specialty & Performance Chemicals"
     },
     {
       "symbol": "STLTECH",
       "name": "Sterlite Technologies Limited",
-      "sector": "Telecommunication Equipment",
-      "sub_sector": "Optical Fibre & Network Solutions",
+      "sector": "Telecom Infrastructure",
+      "sub_sector": "Optical Fibre & Connectivity",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Telecom Infra",
+        "Optical Fibre and",
+        "Telecom & Data"
       ]
     },
     {
@@ -1981,84 +2700,112 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "SUPREMEIND",
       "name": "Supreme Industries Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Packaging & Industrial Products",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Packaging and",
+        "Packaging and Ind",
+        "Packaging"
+      ],
+      "sub_sector": "Packaging & Industrial Materials"
     },
     {
       "symbol": "SUPRIYA",
       "name": "Supriya Lifescience Limited",
-      "sector": "Healthcare & Pharmaceuticals",
-      "sub_sector": "Active Pharmaceutical Ingredients (API)",
+      "sector": "Chemicals & Materials",
+      "sub_sector": "Specialty & Performance Chemicals",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Chemicals and",
+        "Spec and Performance",
+        "Specialty Chemicals"
       ]
     },
     {
       "symbol": "SUZLON",
       "name": "Suzlon Energy Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Power & Utilities",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Power and",
+        "Power Generation and",
+        "Renewables"
+      ],
+      "sub_sector": "Power Generation & Utilities"
     },
     {
       "symbol": "SWIGGY",
       "name": "Swiggy Ltd.",
-      "sector": "Consumer Services",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "SYRMA",
       "name": "Syrma SGS Technology Limited",
       "sector": "Electronics Manufacturing",
-      "sub_sector": "EMS & Magnetics",
+      "sub_sector": "EMS & Electronic Components",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Electronics Mfg",
+        "EMS and Electronic",
+        "Semiconductors"
       ]
     },
     {
       "symbol": "TANLA",
       "name": "Tanla Platforms Limited",
-      "sector": "Information Technology",
-      "sub_sector": "CPaaS & Enterprise Cloud Communications",
+      "sector": "IT & Digital",
+      "sub_sector": "IT Services, Software & Digital Platforms",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
       ]
     },
     {
       "symbol": "TARIL",
       "name": "Transformers and Rectifiers (India) Limited",
-      "sector": "Capital Goods & Electricals",
+      "sector": "Electrical Equipment",
       "sub_sector": "Power & Distribution Transformers",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Electrical Equip",
+        "Power and Distribution",
+        "Grid & Electrification"
       ]
     },
     {
       "symbol": "TATACAP",
       "name": "Tata Capital Ltd.",
-      "sector": "Banking & Financial Services",
+      "sector": "Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Financial Svc",
+        "Div. Lending and",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Diversified Lending & Financial Services"
     },
     {
       "symbol": "TATACOMM",
@@ -2066,26 +2813,37 @@
       "sector": "Telecom",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Telecom",
+        "Telecom Svc and",
+        "Telecom & Data"
+      ],
+      "sub_sector": "Telecom Services & Infrastructure"
     },
     {
       "symbol": "TATACONSUM",
       "name": "Tata Consumer Products Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "TATAELXSI",
       "name": "Tata Elxsi Limited",
-      "sector": "Technology",
+      "sector": "IT & Digital",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
+      ],
+      "sub_sector": "IT Services, Software & Digital Platforms"
     },
     {
       "symbol": "TATAPOWER",
@@ -2093,86 +2851,114 @@
       "sector": "Power & Utilities",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Power and",
+        "Power Generation and",
+        "Renewables"
+      ],
+      "sub_sector": "Power Generation & Utilities"
     },
     {
       "symbol": "TATASTEEL",
       "name": "Tata Steel Limited",
       "sector": "Metals & Mining",
-      "sub_sector": "Integrated Steel",
+      "sub_sector": "Metals, Mining & Smelting",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Metals and",
+        "Metals, Mining and",
+        "Industrial Buildout"
       ]
     },
     {
       "symbol": "TATATECH",
       "name": "Tata Technologies Limited",
-      "sector": "Information Technology",
-      "sub_sector": "Engineering R&D Services",
+      "sector": "IT & Digital",
+      "sub_sector": "IT Services, Software & Digital Platforms",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
       ]
     },
     {
       "symbol": "TCS",
       "name": "Tata Consultancy Services Ltd.",
-      "sector": "Information Technology",
+      "sector": "IT & Digital",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
+      ],
+      "sub_sector": "IT Services, Software & Digital Platforms"
     },
     {
       "symbol": "TECHM",
       "name": "Tech Mahindra Limited",
-      "sector": "Information Technology",
-      "sub_sector": "IT Services & Consulting",
+      "sector": "IT & Digital",
+      "sub_sector": "IT Services, Software & Digital Platforms",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
       ]
     },
     {
       "symbol": "TIINDIA",
       "name": "Tube Investments of India Ltd.",
-      "sector": "Automobiles",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "TITAN",
       "name": "Titan Company Ltd.",
-      "sector": "Consumer Durables",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "TMCV",
       "name": "Tata Motors Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Automobiles",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Automobiles",
+        "Commercial Vehicles",
+        "Auto & Mobility"
+      ],
+      "sub_sector": "Commercial Vehicles"
     },
     {
       "symbol": "TMPV",
       "name": "Tata Motors Passenger Vehicles Ltd",
-      "sector": "Automobile",
-      "sub_sector": "Passenger & EV Vehicles",
+      "sector": "Automobiles",
+      "sub_sector": "Passenger Vehicles & EVs",
       "exchange": "NSE",
       "tags": [
-        "Watchlist",
-        "Nifty 100"
+        "Nifty 100",
+        "Automobiles",
+        "Passenger Vehicles and",
+        "Auto & Mobility"
       ]
     },
     {
@@ -2181,62 +2967,87 @@
       "sector": "Pharma & Healthcare",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Pharma and",
+        "Pharmaceuticals, Biologics and",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
       "symbol": "TRENT",
       "name": "Trent Ltd.",
-      "sector": "Consumer Services",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "TRIDENT",
       "name": "Trident Limited",
-      "sector": "Indian Equities",
+      "sector": "Food & Agri",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Food and",
+        "Food Processing, Agriculture",
+        "Food & Exports"
+      ],
+      "sub_sector": "Food Processing, Agriculture & Exports"
     },
     {
       "symbol": "TTML",
       "name": "Tata Teleservices (Maharashtra) Limited",
-      "sector": "Telecommunications",
+      "sector": "Telecom",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Telecom",
+        "Telecom Svc and",
+        "Telecom & Data"
+      ],
+      "sub_sector": "Telecom Services & Infrastructure"
     },
     {
       "symbol": "TVSMOTOR",
       "name": "TVS Motor Company Ltd.",
-      "sector": "Automobiles",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "ULTRACEMCO",
       "name": "UltraTech Cement Ltd.",
-      "sector": "Cement & Construction Materials",
+      "sector": "Real Estate & Construction",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Real Estate",
+        "Real Estate and",
+        "Infra Buildout"
+      ],
+      "sub_sector": "Real Estate & Building Materials"
     },
     {
       "symbol": "UNIECOM",
       "name": "Unicommerce Esolutions Limited",
-      "sector": "Indian Equities",
+      "sector": "Enterprise Software",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Enterprise Software",
+        "E-commerce Supply Chain",
+        "Company Growth"
+      ],
+      "sub_sector": "E-commerce Supply Chain SaaS"
     },
     {
       "symbol": "UNIONBANK",
@@ -2244,35 +3055,50 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "UNITDSPR",
       "name": "United Spirits Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "UNOMINDA",
       "name": "UNO MINDA LIMITED",
-      "sector": "Consumer Cyclical",
+      "sector": "Auto & Mobility",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Auto and",
+        "Vehicles, EVs and",
+        "Auto & EV"
+      ],
+      "sub_sector": "Vehicles, EVs & Mobility"
     },
     {
       "symbol": "UPL",
       "name": "UPL Ltd.",
-      "sector": "Chemicals",
+      "sector": "Chemicals & Materials",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Chemicals and",
+        "Spec and Performance",
+        "Specialty Chemicals"
+      ],
+      "sub_sector": "Specialty & Performance Chemicals"
     },
     {
       "symbol": "VAML",
@@ -2280,17 +3106,25 @@
       "sector": "Metals & Mining",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Metals and",
+        "Aluminium Production",
+        "Critical Minerals"
+      ],
+      "sub_sector": "Aluminium Production"
     },
     {
       "symbol": "VBL",
       "name": "Varun Beverages Ltd.",
-      "sector": "FMCG",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "VEDL",
@@ -2298,62 +3132,87 @@
       "sector": "Metals & Mining",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Metals and",
+        "Metals, Mining and",
+        "Critical Minerals"
+      ],
+      "sub_sector": "Metals, Mining & Smelting"
     },
     {
       "symbol": "VMM",
       "name": "Vishal Mega Mart Ltd.",
-      "sector": "Consumer Services",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "Consumption"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "VOLTAS",
       "name": "Voltas Ltd.",
-      "sector": "Consumer Durables",
+      "sector": "Consumer & Retail",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Consumer and",
+        "Consumer Brands, Retail",
+        "AI & Data Centres"
+      ],
+      "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
       "symbol": "WAAREEENER",
       "name": "Waaree Energies Ltd.",
-      "sector": "Capital Goods",
+      "sector": "Renewable Energy Manufacturing",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Renewable Energy",
+        "Solar Modules and",
+        "Renewables"
+      ],
+      "sub_sector": "Solar Modules & Cells"
     },
     {
       "symbol": "WABAG",
       "name": "VA TECH WABAG LTD",
-      "sector": "Industrials",
+      "sector": "Water Infrastructure",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
-      ]
+        "Water Infra",
+        "Water and Wastewater",
+        "Infra Buildout"
+      ],
+      "sub_sector": "Water & Wastewater Treatment"
     },
     {
       "symbol": "WIPRO",
       "name": "Wipro Ltd.",
-      "sector": "Information Technology",
+      "sector": "IT & Digital",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "IT and",
+        "IT Svc, Software",
+        "Digital & AI"
+      ],
+      "sub_sector": "IT Services, Software & Digital Platforms"
     },
     {
       "symbol": "XPROINDIA",
       "name": "Xpro India Limited",
-      "sector": "Industrial Products",
-      "sub_sector": "Polymer Films & Capacitor Films",
+      "sector": "Specialty Materials",
+      "sub_sector": "Polymer Films & Industrial Materials",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Spec Mats",
+        "Polymer Films and",
+        "Packaging"
       ]
     },
     {
@@ -2362,28 +3221,195 @@
       "sector": "Banking & Financial Services",
       "exchange": "NSE",
       "tags": [
-        "Midcap 100"
-      ]
+        "Midcap 100",
+        "Banking and",
+        "Banks, NBFCs, Insurance",
+        "Credit & Finance"
+      ],
+      "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
       "symbol": "ZENTEC",
       "name": "Zen Technologies Limited",
       "sector": "Aerospace & Defence",
-      "sub_sector": "Simulators & Anti-Drone Systems",
+      "sub_sector": "Defence, Aerospace & Shipbuilding",
       "exchange": "NSE",
       "tags": [
-        "Watchlist"
+        "Aerospace and",
+        "Defence, Aerospace and",
+        "Defence"
       ]
     },
     {
       "symbol": "ZYDUSLIFE",
       "name": "Zydus Lifesciences Ltd.",
-      "sector": "Pharma & Healthcare",
+      "sector": "Chemicals & Materials",
       "exchange": "NSE",
       "tags": [
-        "Nifty 100"
-      ]
+        "Nifty 100",
+        "Chemicals and",
+        "Spec and Performance",
+        "Healthcare & Pharma"
+      ],
+      "sub_sector": "Specialty & Performance Chemicals"
+    },
+    {
+      "symbol": "AZAD",
+      "name": "Azad Engineering Limited",
+      "sector": "Precision Engineering",
+      "exchange": "NSE",
+      "tags": [
+        "Precision Engg",
+        "Aerospace and Defence",
+        "Defence"
+      ],
+      "sub_sector": "Aerospace & Defence Components"
+    },
+    {
+      "symbol": "DYNAMATECH",
+      "name": "Dynamatic Technologies Limited",
+      "sector": "Precision Engineering",
+      "exchange": "NSE",
+      "tags": [
+        "Precision Engg",
+        "Aerospace and Automotive",
+        "Defence"
+      ],
+      "sub_sector": "Aerospace & Automotive Structures"
+    },
+    {
+      "symbol": "JYOTICNC",
+      "name": "Jyoti CNC Automation Limited",
+      "sector": "Industrial Machinery",
+      "exchange": "NSE",
+      "tags": [
+        "Ind Machinery",
+        "CNC Machine Tools",
+        "Capex & Automation"
+      ],
+      "sub_sector": "CNC Machine Tools"
+    },
+    {
+      "symbol": "CENTUM",
+      "name": "Centum Electronics Limited",
+      "sector": "Defence & Industrial Electronics",
+      "exchange": "NSE",
+      "tags": [
+        "Defence and",
+        "High-reliability Electronics and",
+        "Semiconductors"
+      ],
+      "sub_sector": "High-reliability Electronics & Subsystems"
+    },
+    {
+      "symbol": "PCBL",
+      "name": "PCBL Chemical Limited",
+      "sector": "Specialty Chemicals",
+      "exchange": "NSE",
+      "tags": [
+        "Spec Chemicals",
+        "Carbon Black and",
+        "Semiconductors"
+      ],
+      "sub_sector": "Carbon Black & Battery Materials"
+    },
+    {
+      "symbol": "PERMAGN",
+      "name": "Permanent Magnets Limited",
+      "sector": "Electrical Components",
+      "exchange": "NSE",
+      "tags": [
+        "Electrical Comps",
+        "Permanent Magnets and",
+        "Critical Minerals"
+      ],
+      "sub_sector": "Permanent Magnets & Magnetic Assemblies"
+    },
+    {
+      "symbol": "ACUTAAS",
+      "name": "Acutaas Chemicals Limited",
+      "sector": "Specialty Chemicals",
+      "exchange": "NSE",
+      "tags": [
+        "Spec Chemicals",
+        "Pharma Intermediates and",
+        "Semiconductors"
+      ],
+      "sub_sector": "Pharma Intermediates & Battery Electrolyte Additives"
+    },
+    {
+      "symbol": "SWSOLAR",
+      "name": "Sterling and Wilson Renewable Energy Limited",
+      "sector": "Renewable Energy EPC",
+      "exchange": "NSE",
+      "tags": [
+        "Renewable Energy",
+        "Solar EPC and",
+        "Renewables"
+      ],
+      "sub_sector": "Solar EPC & O&M"
+    },
+    {
+      "symbol": "CYIENT",
+      "name": "Cyient Limited",
+      "sector": "Engineering R&D Services",
+      "exchange": "NSE",
+      "tags": [
+        "Engg RandD",
+        "Aerospace, Telecom and",
+        "Digital & AI"
+      ],
+      "sub_sector": "Aerospace, Telecom & Digital Engineering"
+    },
+    {
+      "symbol": "AVALON",
+      "name": "Avalon Technologies Limited",
+      "sector": "Electronics Manufacturing",
+      "exchange": "NSE",
+      "tags": [
+        "Electronics Mfg",
+        "Integrated Electronics Mfg",
+        "Semiconductors"
+      ],
+      "sub_sector": "Integrated Electronics Manufacturing"
+    },
+    {
+      "symbol": "KIRLOSENG",
+      "name": "Kirloskar Oil Engines Limited",
+      "sector": "Capital Goods",
+      "exchange": "NSE",
+      "tags": [
+        "Capital Goods",
+        "Engines, Gensets and",
+        "AI & Data Centres"
+      ],
+      "sub_sector": "Engines, Gensets & Data Centre Backup Power"
+    },
+    {
+      "symbol": "KRN",
+      "name": "KRN Heat Exchanger and Refrigeration Limited",
+      "sector": "Industrial Cooling",
+      "exchange": "NSE",
+      "tags": [
+        "Ind Cooling",
+        "Heat Exchangers and",
+        "AI & Data Centres"
+      ],
+      "sub_sector": "Heat Exchangers & HVAC Systems"
+    },
+    {
+      "symbol": "VOLTAMP",
+      "name": "Voltamp Transformers Limited",
+      "sector": "Electrical Equipment",
+      "exchange": "NSE",
+      "tags": [
+        "Electrical Equip",
+        "Power and Distribution",
+        "AI & Data Centres"
+      ],
+      "sub_sector": "Power & Distribution Transformers"
     }
   ],
-  "count": 255
+  "count": 255,
+  "tagging_methodology": "Concise tags represent sector, sub-sector and investment theme, plus existing index membership where applicable. Watchlist tag removed."
 }
