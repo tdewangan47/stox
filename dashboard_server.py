@@ -1075,6 +1075,11 @@ def start_dashboard_server(port=None, open_browser=True):
             "message": "Valkey is not available on localhost:6379. Running in SQLite fallback mode.",
         })
     quote_poller.start()
+    try:
+        from api.services import start_background_cache_warmer
+        start_background_cache_warmer(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine)
+    except Exception as _cw_err:
+        print(f"⚠️ [CacheWarmer] Failed to start: {_cw_err}", flush=True)
     if AUTO_SCHEDULE:
         global _scheduler
         _scheduler = Scheduler(

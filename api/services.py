@@ -43,12 +43,34 @@ FUND_AGENT = "Fundamental Analyst Agent"
 
 STALE_SYNTH_HOURS = 72          # older synthesizer output is still shown, flagged as "previous run"
 STOCKS_CACHE_SECONDS = 60       # /api/stocks response is rebuilt at least this often (prices, sparklines)
+BACKGROUND_CACHE_REFRESH_SECONDS = 60
 _stocks_lock = threading.Lock()
 _stocks_cache = {}
 _pattern_memo = {}              # (symbol, newest candle date) -> detected patterns
 _pattern_memo_lock = threading.Lock()
 _symbols_cache: Dict[str, Dict[str, Any]] = {}
 _symbols_cache_lock = threading.Lock()
+_bg_refresh_lock = threading.Lock()
+_bg_refreshing: set = set()
+
+
+def _trigger_bg_refresh(task_key: str, fn) -> None:
+    """Spawn a deduplicated daemon thread to refresh a stale cache entry in the background."""
+    with _bg_refresh_lock:
+        if task_key in _bg_refreshing:
+            return
+        _bg_refreshing.add(task_key)
+
+    def _runner():
+        try:
+            fn()
+        except Exception as e:
+            print(f"⚠️ [CacheWarmer] Background refresh failed for {task_key}: {e}", flush=True)
+        finally:
+            with _bg_refresh_lock:
+                _bg_refreshing.discard(task_key)
+
+    threading.Thread(target=_runner, daemon=True, name=f"cache-refresh-{task_key}").start()
 
 
 # ===================================================================================== Utilities
@@ -543,8 +565,10 @@ def get_all_stock_data(cache_mgr, queue_mgr, hist_engine, tech_engine, events_en
 
 def get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe: str = "curated") -> bytes:
     """
-    JSON body for /api/stocks. Rebuilt only when something changed (new analysis written, queue status or
-    symbols file changed) or after STOCKS_CACHE_SECONDS, so repeated polling is nearly free.
+    JSON body for /api/stocks with Stale-While-Revalidate (SWR):
+    - If a fresh cached body exists, return it immediately.
+    - If a stale cached body exists (e.g. TTL expired), return it immediately and refresh in background.
+    - Only on a cold cache does it compute synchronously.
     """
     target_path = SYMBOLS_FILE_PATH
 
@@ -559,12 +583,22 @@ def get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, eve
         symbols_mtime,
         int(time.time() // STOCKS_CACHE_SECONDS),
     )
-    with _stocks_lock:   # concurrent requests wait for one build instead of each doing the work
-        cached_entry = _stocks_cache.get(universe)
-        if not cached_entry or cached_entry.get("key") != key:
-            body = safe_json_dumps(get_all_stock_data(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe=universe))
+
+    def _rebuild():
+        body = safe_json_dumps(get_all_stock_data(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe=universe))
+        with _stocks_lock:
             _stocks_cache[universe] = {"key": key, "body": body}
-        return _stocks_cache[universe]["body"]
+        return body
+
+    with _stocks_lock:
+        cached_entry = _stocks_cache.get(universe)
+        if cached_entry:
+            if cached_entry.get("key") != key:
+                _trigger_bg_refresh(f"stocks:{universe}", _rebuild)
+            return cached_entry["body"]
+
+    # Cold cache: compute synchronously once
+    return _rebuild()
 
 
 # /api/history: computed indicators + patterns memoized per (symbol, days, newest candle date)
@@ -631,22 +665,29 @@ def get_pre_breakout_projections(
         marker = None
     eff_limit = max(1, min(int(limit or 60), 200))
     cache_key = (universe, bool(include_fresh), bool(high_conviction_only), eff_limit, marker, int(time.time() // PICKS_CACHE_SECONDS))
+    bucket_key = (universe, bool(include_fresh), bool(high_conviction_only), eff_limit)
+
+    def _rebuild():
+        res = _compute_pre_breakout_projections(
+            cache_mgr,
+            tech_engine,
+            universe=universe,
+            include_fresh=include_fresh,
+            limit=eff_limit,
+            high_conviction_only=high_conviction_only,
+        )
+        with _pre_breakout_lock:
+            _pre_breakout_cache[bucket_key] = {"key": cache_key, "data": res}
+        return res
+
     with _pre_breakout_lock:
-        hit = _pre_breakout_cache.get(universe)
-        if hit and hit.get("key") == cache_key:
+        hit = _pre_breakout_cache.get(bucket_key)
+        if hit:
+            if hit.get("key") != cache_key:
+                _trigger_bg_refresh(f"pre_breakout:{bucket_key}", _rebuild)
             return hit["data"]
 
-    result = _compute_pre_breakout_projections(
-        cache_mgr,
-        tech_engine,
-        universe=universe,
-        include_fresh=include_fresh,
-        limit=eff_limit,
-        high_conviction_only=high_conviction_only,
-    )
-    with _pre_breakout_lock:
-        _pre_breakout_cache[universe] = {"key": cache_key, "data": result}
-    return result
+    return _rebuild()
 
 
 def _compute_pre_breakout_projections(
@@ -951,11 +992,25 @@ def get_top_pattern_picks(cache_mgr, tech_engine, min_upside: float = 0.0) -> Li
     except Exception:
         marker = None
     key = (marker, int(time.time() // PICKS_CACHE_SECONDS))
-    with _picks_lock:
-        if _picks_cache.get("key") != key:
-            _picks_cache["data"] = _compute_top_pattern_picks(cache_mgr, tech_engine, 0.0)
+
+    def _rebuild():
+        res = _compute_top_pattern_picks(cache_mgr, tech_engine, 0.0)
+        with _picks_lock:
+            _picks_cache["data"] = res
             _picks_cache["key"] = key
-        data = _picks_cache["data"]
+        return res
+
+    with _picks_lock:
+        if "data" in _picks_cache:
+            if _picks_cache.get("key") != key:
+                _trigger_bg_refresh("top_pattern_picks", _rebuild)
+            data = _picks_cache["data"]
+        else:
+            data = None
+
+    if data is None:
+        data = _rebuild()
+
     if min_upside and min_upside > 0:
         return [p for p in data if p["upside_pct"] >= min_upside]
     return list(data)
@@ -1191,14 +1246,21 @@ def get_fundamental_picks_data(cache_mgr, universe: str = "curated") -> Dict[str
     except Exception:
         marker = None
     fkey = (universe, marker, int(time.time() // PICKS_CACHE_SECONDS))
+
+    def _rebuild():
+        res = _compute_fundamental_picks(cache_mgr, universe)
+        with _picks_lock:
+            _picks_cache["fund_" + universe] = {"key": fkey, "data": res}
+        return res
+
     with _picks_lock:
         hit = _picks_cache.get("fund_" + universe)
-        if hit and hit["key"] == fkey:
+        if hit:
+            if hit["key"] != fkey:
+                _trigger_bg_refresh(f"fund_picks:{universe}", _rebuild)
             return hit["data"]
-    result = _compute_fundamental_picks(cache_mgr, universe)
-    with _picks_lock:
-        _picks_cache["fund_" + universe] = {"key": fkey, "data": result}
-    return result
+
+    return _rebuild()
 
 
 def _compute_fundamental_picks(cache_mgr, universe: str) -> Dict[str, Any]:
@@ -1315,3 +1377,56 @@ def _compute_fundamental_picks(cache_mgr, universe: str) -> Dict[str, Any]:
     picks.sort(key=lambda x: x["score"], reverse=True)
     top10 = picks[:10]
     return {"picks": top10, "count": len(top10), "universe": len(symbols_list)}
+
+
+_warmer_started = False
+_warmer_lock = threading.Lock()
+
+
+def start_background_cache_warmer(
+    cache_mgr,
+    queue_mgr,
+    hist_engine,
+    tech_engine,
+    events_engine,
+    interval_seconds: int = BACKGROUND_CACHE_REFRESH_SECONDS,
+) -> None:
+    """
+    Start a single daemon thread that immediately pre-warms all heavy non-realtime
+    dashboard caches on server startup and keeps them fresh in the background.
+    """
+    global _warmer_started
+    with _warmer_lock:
+        if _warmer_started:
+            return
+        _warmer_started = True
+
+    def _warm_once():
+        t0 = time.time()
+        try:
+            get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe="curated")
+        except Exception as e:
+            print(f"⚠️ [CacheWarmer] stocks warm error: {e}", flush=True)
+        try:
+            get_top_pattern_picks(cache_mgr, tech_engine, min_upside=0.0)
+        except Exception as e:
+            print(f"⚠️ [CacheWarmer] pattern picks warm error: {e}", flush=True)
+        try:
+            get_pre_breakout_projections(cache_mgr, tech_engine, universe="monitored", include_fresh=True, limit=60, high_conviction_only=True)
+        except Exception as e:
+            print(f"⚠️ [CacheWarmer] pre-breakout warm error: {e}", flush=True)
+        try:
+            get_fundamental_picks_data(cache_mgr, universe="curated")
+        except Exception as e:
+            print(f"⚠️ [CacheWarmer] fundamental picks warm error: {e}", flush=True)
+        elapsed = time.time() - t0
+        return elapsed
+
+    def _loop():
+        elapsed = _warm_once()
+        print(f"⚡ [CacheWarmer] Initial dashboard caches warmed in {elapsed:.2f}s (refresh every {interval_seconds}s).", flush=True)
+        while True:
+            time.sleep(max(15, int(interval_seconds)))
+            _warm_once()
+
+    threading.Thread(target=_loop, daemon=True, name="dashboard-cache-warmer").start()

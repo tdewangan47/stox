@@ -362,26 +362,53 @@ class StocksStore {
     this.updateState(s => ({ ...s, activeUniverse, filter: { tags: [], sector: null, verdict: null, search: '' }, selectedSymbol: null }));
   }
 
+  private readCachedUniverse(universe: StockUniverse): Stock[] | null {
+    try {
+      const raw = localStorage.getItem(`stox_cache_stocks_${universe}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.stocks) || parsed.stocks.length === 0) return null;
+      // Ignore snapshots older than 24 hours
+      if (typeof parsed.ts === 'number' && Date.now() - parsed.ts > 24 * 60 * 60 * 1000) return null;
+      return parsed.stocks as Stock[];
+    } catch {
+      return null;
+    }
+  }
+
+  private writeCachedUniverse(universe: StockUniverse, stocks: Stock[]): void {
+    try {
+      if (!stocks || stocks.length === 0) return;
+      localStorage.setItem(`stox_cache_stocks_${universe}`, JSON.stringify({ ts: Date.now(), stocks }));
+    } catch {
+      // Ignore storage quota / private mode errors
+    }
+  }
+
   async loadUniverse(universe: StockUniverse): Promise<void> {
     const seq = ++this.loadSeq;
+    const cached = this.readCachedUniverse(universe);
     this.updateState(s => ({
       ...s,
       activeUniverse: universe,
       horizonStrategy: 'ALL',
       filter: { tags: [], sector: null, verdict: null, search: '' },
       selectedSymbol: null,
-      loading: true,
+      stocks: cached ?? s.stocks,
+      loading: !cached,
       error: null
     }));
     try {
       const stocks = await ApiService.getStocks(universe);
       if (seq !== this.loadSeq) return;
-      this.setStocks(Array.isArray(stocks) ? stocks : []);
+      const list = Array.isArray(stocks) ? stocks : [];
+      this.setStocks(list);
+      this.writeCachedUniverse(universe, list);
     } catch (err: any) {
       if (seq !== this.loadSeq) return;
       this.updateState(s => ({
         ...s,
-        error: err?.message || 'Failed to load stock universe',
+        error: cached ? null : (err?.message || 'Failed to load stock universe'),
         loading: false
       }));
     } finally {
@@ -397,7 +424,9 @@ class StocksStore {
     try {
       const stocks = await ApiService.getStocks(universe);
       if (seq !== this.loadSeq) return;
-      this.setStocks(Array.isArray(stocks) ? stocks : []);
+      const list = Array.isArray(stocks) ? stocks : [];
+      this.setStocks(list);
+      this.writeCachedUniverse(universe, list);
     } catch (err) {
       console.error('[StocksStore] Failed to refresh current universe:', err);
     }
