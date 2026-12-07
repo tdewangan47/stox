@@ -162,9 +162,47 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
             Best Stocks Ranked by Stox Fundamental &amp; Technical Engines
           </div>
           <div *ngIf="run.stocks?.length">
+            <div class="stox-filter-bar">
+              <div class="stox-filter-pills" role="group" aria-label="Sector stock verdict filter">
+                <button type="button" class="stox-filter-pill" [class.active]="verdictFilter() === 'ALL'" (click)="verdictFilter.set('ALL')">All ({{ run.stocks.length }})</button>
+                <button type="button" class="stox-filter-pill pill-buy" [class.active]="verdictFilter() === 'BUY'" (click)="verdictFilter.set('BUY')">BUY</button>
+                <button type="button" class="stox-filter-pill pill-acc" [class.active]="verdictFilter() === 'ACCUMULATE'" (click)="verdictFilter.set('ACCUMULATE')">ACCUMULATE</button>
+                <button type="button" class="stox-filter-pill pill-hold" [class.active]="verdictFilter() === 'HOLD'" (click)="verdictFilter.set('HOLD')">HOLD</button>
+                <button type="button" class="stox-filter-pill pill-sell" [class.active]="verdictFilter() === 'SELL'" (click)="verdictFilter.set('SELL')">SELL</button>
+              </div>
+              <select
+                class="stox-filter-select"
+                [value]="roleFilter()"
+                (change)="onRoleChange($event)"
+                aria-label="Filter by value chain role"
+              >
+                <option value="ALL">All Roles</option>
+                <option *ngFor="let role of availableRoles()" [value]="role">{{ role }}</option>
+              </select>
+              <div class="stox-filter-search-wrap">
+                <input
+                  type="text"
+                  class="stox-filter-search"
+                  [value]="stockSearch()"
+                  (input)="onStockSearchInput($event)"
+                  placeholder="Search symbol or component…"
+                  aria-label="Search ranked sector stocks"
+                />
+                <button type="button" class="stox-filter-clear" *ngIf="stockSearch()" (click)="stockSearch.set('')" aria-label="Clear search">✕</button>
+              </div>
+              <button
+                type="button"
+                class="stox-filter-reset"
+                *ngIf="verdictFilter() !== 'ALL' || roleFilter() !== 'ALL' || stockSearch()"
+                (click)="resetStockFilters()"
+              >
+                Reset
+              </button>
+            </div>
             <app-stox-grid
-              [data]="run.stocks"
+              [data]="filteredRunStocks()"
               [columns]="stockGridColumns()"
+              [emptyText]="'No sector stocks match your filters.'"
               (rowClick)="openStock($event.symbol)"
             ></app-stox-grid>
           </div>
@@ -338,6 +376,55 @@ export class SectorResearchComponent implements OnInit {
   isRunning = signal<boolean>(false);
   isRescoring = signal<boolean>(false);
   errorMsg = signal<string>('');
+  stockSearch = signal<string>('');
+  roleFilter = signal<string>('ALL');
+  verdictFilter = signal<'ALL' | 'BUY' | 'ACCUMULATE' | 'HOLD' | 'SELL'>('ALL');
+
+  availableRoles = computed<string[]>(() => {
+    const stocks: any[] = this.activeRun()?.stocks || [];
+    const set = new Set<string>();
+    for (const r of stocks) {
+      const role = String(r.role_tag || '').trim();
+      if (role) set.add(role);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  });
+
+  filteredRunStocks = computed<any[]>(() => {
+    const stocks: any[] = this.activeRun()?.stocks || [];
+    const vf = this.verdictFilter();
+    const rf = this.roleFilter();
+    const q = this.stockSearch().trim().toLowerCase();
+    return stocks.filter(r => {
+      if (rf !== 'ALL' && String(r.role_tag || '').trim() !== rf) return false;
+      if (vf !== 'ALL') {
+        const v = String(r.verdict || '').toUpperCase();
+        if (vf === 'BUY' && !(v === 'BUY' || (v.includes('BUY') && !v.includes('ACCUMULATE')))) return false;
+        if (vf === 'ACCUMULATE' && !v.includes('ACCUMULATE')) return false;
+        if (vf === 'HOLD' && !(v.includes('HOLD') || v.includes('NEUTRAL') || v.includes('WATCH'))) return false;
+        if (vf === 'SELL' && !(v.includes('SELL') || v.includes('REDUCE') || v.includes('AVOID') || v.includes('EXIT'))) return false;
+      }
+      if (q) {
+        const hay = `${r.symbol || ''} ${r.component_name || ''} ${r.role_tag || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  });
+
+  onRoleChange(e: Event): void {
+    this.roleFilter.set((e.target as HTMLSelectElement).value);
+  }
+
+  onStockSearchInput(e: Event): void {
+    this.stockSearch.set((e.target as HTMLInputElement).value);
+  }
+
+  resetStockFilters(): void {
+    this.stockSearch.set('');
+    this.roleFilter.set('ALL');
+    this.verdictFilter.set('ALL');
+  }
 
   @ViewChild('srIdxTpl', { static: true }) srIdxTpl!: TemplateRef<any>;
   @ViewChild('srSymTpl', { static: true }) srSymTpl!: TemplateRef<any>;

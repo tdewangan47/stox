@@ -12,6 +12,7 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
 
 interface QuickPickRow {
   symbol: string;
+  verdict: 'BUY' | 'ACCUMULATE';
   last_price: number;
   entry_range: string;
   target: number;
@@ -43,9 +44,39 @@ interface QuickPickRow {
         </div>
 
         <div class="stox-banner-body" *ngIf="!collapsed()">
+          <div class="stox-filter-bar">
+            <div class="stox-filter-pills">
+              <button type="button" class="stox-filter-pill" [class.active]="verdictFilter() === 'ALL'" (click)="verdictFilter.set('ALL')">
+                All <span>{{ picks().length }}</span>
+              </button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="verdictFilter() === 'BUY'" (click)="verdictFilter.set('BUY')">
+                BUY <span>{{ verdictCounts().buy }}</span>
+              </button>
+              <button type="button" class="stox-filter-pill pill-acc" [class.active]="verdictFilter() === 'ACCUMULATE'" (click)="verdictFilter.set('ACCUMULATE')">
+                ACCUMULATE <span>{{ verdictCounts().accumulate }}</span>
+              </button>
+            </div>
+            <div class="stox-filter-pills">
+              <button type="button" class="stox-filter-pill" [class.active]="minRr() === 0" (click)="minRr.set(0)">All R:R</button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="minRr() === 2" (click)="minRr.set(2)">R:R ≥ 2x</button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="minRr() === 3" (click)="minRr.set(3)">R:R ≥ 3x</button>
+            </div>
+            <div class="stox-filter-search-wrap">
+              <input
+                type="text"
+                class="stox-filter-search"
+                [value]="searchQuery()"
+                (input)="onSearchInput($event)"
+                placeholder="Filter symbol or pattern…"
+              />
+              <button type="button" class="stox-filter-clear" *ngIf="searchQuery()" (click)="searchQuery.set('')" title="Clear">✕</button>
+            </div>
+          </div>
+
           <app-stox-grid
-            [data]="picks()"
+            [data]="filteredPicks()"
             [columns]="gridColumns()"
+            emptyText="No quick picks match the selected filters."
             (rowClick)="onSelect($event.symbol)"
           ></app-stox-grid>
 
@@ -57,6 +88,7 @@ interface QuickPickRow {
     </div>
     <ng-template #qpIdxTpl let-i="index"><span class="col-num">{{ i + 1 }}</span></ng-template>
     <ng-template #qpSymTpl let-p><button class="sym-pill">{{ p.symbol }} ↗</button></ng-template>
+    <ng-template #qpVerdTpl let-p><span class="verdict-badge" [class]="'verdict-' + p.verdict">{{ p.verdict }}</span></ng-template>
     <ng-template #qpLtpTpl let-p><span class="col-mono price-bold">Rs. {{ p.last_price | number:'1.2-2' }}</span></ng-template>
     <ng-template #qpEntryTpl let-p><span class="col-mono entry-chip">{{ p.entry_range }}</span></ng-template>
     <ng-template #qpTgtTpl let-p><span class="col-mono accent-green bold">Rs. {{ p.target | number:'1.2-2' }}</span></ng-template>
@@ -69,9 +101,13 @@ interface QuickPickRow {
 export class QuickPicksTableComponent {
   stocksStore = stocksStore;
   collapsed = signal(false);
+  verdictFilter = signal<'ALL' | 'BUY' | 'ACCUMULATE'>('ALL');
+  minRr = signal<number>(0);
+  searchQuery = signal<string>('');
 
   @ViewChild('qpIdxTpl', { static: true }) qpIdxTpl!: TemplateRef<any>;
   @ViewChild('qpSymTpl', { static: true }) qpSymTpl!: TemplateRef<any>;
+  @ViewChild('qpVerdTpl', { static: true }) qpVerdTpl!: TemplateRef<any>;
   @ViewChild('qpLtpTpl', { static: true }) qpLtpTpl!: TemplateRef<any>;
   @ViewChild('qpEntryTpl', { static: true }) qpEntryTpl!: TemplateRef<any>;
   @ViewChild('qpTgtTpl', { static: true }) qpTgtTpl!: TemplateRef<any>;
@@ -83,6 +119,7 @@ export class QuickPicksTableComponent {
   gridColumns = computed<StoxGridColumn<QuickPickRow>[]>(() => [
     { id: 'idx', header: '#', sortable: false, cellTemplate: this.qpIdxTpl, cellClass: 'col-num' },
     { id: 'symbol', header: 'Symbol', accessorFn: r => r.symbol, cellTemplate: this.qpSymTpl },
+    { id: 'verdict', header: 'Verdict', accessorFn: r => r.verdict, cellTemplate: this.qpVerdTpl },
     { id: 'last_price', header: 'Last Price', accessorFn: r => r.last_price, cellTemplate: this.qpLtpTpl },
     { id: 'entry_range', header: 'Entry Range', accessorFn: r => r.entry_range, cellTemplate: this.qpEntryTpl },
     { id: 'target', header: 'Target', accessorFn: r => r.target, cellTemplate: this.qpTgtTpl },
@@ -123,6 +160,7 @@ export class QuickPicksTableComponent {
 
         list.push({
           symbol: s.symbol,
+          verdict: verdict.includes('ACCUMULATE') ? 'ACCUMULATE' : 'BUY',
           last_price: lp,
           entry_range: synth.when_to_buy_entry || `${fmtPrice(lp * 0.98)} - ${fmtPrice(lp * 1.01).replace(/^Rs\.\s*/, '')}`,
           target: tgt,
@@ -136,8 +174,37 @@ export class QuickPicksTableComponent {
     }
 
     list.sort((a, b) => b.rr - a.rr);
-    return list.slice(0, 8);
+    return list.slice(0, 20);
   });
+
+  verdictCounts = computed(() => {
+    const list = this.picks();
+    return {
+      buy: list.filter(p => p.verdict === 'BUY').length,
+      accumulate: list.filter(p => p.verdict === 'ACCUMULATE').length,
+    };
+  });
+
+  filteredPicks = computed<QuickPickRow[]>(() => {
+    let list = this.picks();
+    const vf = this.verdictFilter();
+    const rr = this.minRr();
+    const q = this.searchQuery().trim().toLowerCase();
+    if (vf !== 'ALL') {
+      list = list.filter(p => p.verdict === vf);
+    }
+    if (rr > 0) {
+      list = list.filter(p => p.rr >= rr);
+    }
+    if (q) {
+      list = list.filter(p => p.symbol.toLowerCase().includes(q) || p.pattern.toLowerCase().includes(q));
+    }
+    return list;
+  });
+
+  onSearchInput(e: Event): void {
+    this.searchQuery.set((e.target as HTMLInputElement).value);
+  }
 
   onSelect(symbol: string): void {
     stocksStore.selectSymbol(symbol);

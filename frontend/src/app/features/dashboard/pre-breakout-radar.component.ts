@@ -73,6 +73,16 @@ type StageFilter = 'ALL' | 'IMMINENT_BREAKOUT' | 'FORMING_PRE_BREAKOUT' | 'FRESH
             <button class="stage-pill fresh" [class.active]="stageFilter() === 'FRESH_BREAKOUT'" (click)="stageFilter.set('FRESH_BREAKOUT')">
               ✅ Confirmed Close &gt; Pivot ({{ countStage('FRESH_BREAKOUT') }})
             </button>
+            <button class="stage-pill" [class.active]="highRrOnly()" (click)="highRrOnly.update(v => !v)" title="Risk:Reward >= 2.0x">
+              R:R ≥ 2x
+            </button>
+            <button class="stage-pill" [class.active]="volSurgeOnly()" (click)="volSurgeOnly.update(v => !v)" title="Volume >= 1.5x 20D avg">
+              Vol ≥ 1.5x
+            </button>
+            <select class="stox-filter-select" [value]="sectorFilter()" (change)="onSectorChange($event)" title="Filter by Sector">
+              <option value="ALL">All Sectors</option>
+              <option *ngFor="let sec of availableSectors()" [value]="sec">{{ sec }}</option>
+            </select>
 
             <div class="pb-search-wrap">
               <input
@@ -336,6 +346,9 @@ export class PreBreakoutRadarComponent implements OnInit {
   scope = signal<ScopeMode>('universe');
   highConviction = signal<boolean>(true);
   stageFilter = signal<StageFilter>('ALL');
+  sectorFilter = signal<string>('ALL');
+  highRrOnly = signal<boolean>(false);
+  volSurgeOnly = signal<boolean>(false);
   searchQuery = signal<string>('');
   allPicks = signal<PatternPick[]>([]);
   loading = signal<boolean>(false);
@@ -366,12 +379,32 @@ export class PreBreakoutRadarComponent implements OnInit {
     { id: 'sparkline', header: 'Trend', sortable: false, cellTemplate: this.sparkTpl, headerClass: 'col-sparkline', cellClass: 'col-sparkline' },
   ]);
 
+  availableSectors = computed<string[]>(() => {
+    const set = new Set<string>();
+    for (const p of this.allPicks()) {
+      if (p.sector) set.add(p.sector);
+    }
+    return Array.from(set).sort();
+  });
+
   filteredPicks = computed(() => {
     const sf = this.stageFilter();
+    const secF = this.sectorFilter();
+    const rrOnly = this.highRrOnly();
+    const volOnly = this.volSurgeOnly();
     const q = this.searchQuery().trim().toLowerCase();
     let list = this.allPicks();
     if (sf !== 'ALL') {
       list = list.filter(p => p.setup_stage === sf);
+    }
+    if (secF !== 'ALL') {
+      list = list.filter(p => p.sector === secF);
+    }
+    if (rrOnly) {
+      list = list.filter(p => (p.risk_reward ?? 0) >= 2.0);
+    }
+    if (volOnly) {
+      list = list.filter(p => (p.rvol ?? 0) >= 1.5);
     }
     if (q) {
       list = list.filter(p =>
@@ -382,6 +415,10 @@ export class PreBreakoutRadarComponent implements OnInit {
     }
     return list;
   });
+
+  onSectorChange(e: Event): void {
+    this.sectorFilter.set((e.target as HTMLSelectElement).value);
+  }
 
   constructor() {
     effect(() => {

@@ -47,9 +47,41 @@ interface FundPickRow {
         </div>
 
         <div class="stox-banner-body" *ngIf="!collapsed()">
+          <div class="stox-filter-bar">
+            <div class="stox-filter-pills">
+              <button type="button" class="stox-filter-pill" [class.active]="valFilter() === 'ALL'" (click)="valFilter.set('ALL')">
+                All <span>{{ picks().length }}</span>
+              </button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="valFilter() === 'UNDERVALUED'" (click)="valFilter.set('UNDERVALUED')">
+                Undervalued
+              </button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="valFilter() === 'MOS_POS'" (click)="valFilter.set('MOS_POS')">
+                MoS &gt; 0%
+              </button>
+              <button type="button" class="stox-filter-pill pill-acc" [class.active]="valFilter() === 'GARP'" (click)="valFilter.set('GARP')">
+                GARP (PEG ≤ 1.5)
+              </button>
+            </div>
+            <select class="stox-filter-select" [value]="sectorFilter()" (change)="onSectorChange($event)" title="Filter by Sector">
+              <option value="ALL">All Sectors</option>
+              <option *ngFor="let sec of availableSectors()" [value]="sec">{{ sec }}</option>
+            </select>
+            <div class="stox-filter-search-wrap">
+              <input
+                type="text"
+                class="stox-filter-search"
+                [value]="searchQuery()"
+                (input)="onSearchInput($event)"
+                placeholder="Filter symbol or sector…"
+              />
+              <button type="button" class="stox-filter-clear" *ngIf="searchQuery()" (click)="searchQuery.set('')" title="Clear">✕</button>
+            </div>
+          </div>
+
           <app-stox-grid
-            [data]="picks()"
+            [data]="filteredPicks()"
             [columns]="gridColumns()"
+            emptyText="No fundamental picks match the selected filters."
             (rowClick)="onSelect($event.symbol)"
           ></app-stox-grid>
         </div>
@@ -76,7 +108,48 @@ export class FundamentalPicksTableComponent {
   stocksStore = stocksStore;
   collapsed = signal(false);
   picks = signal<FundPickRow[]>([]);
+  searchQuery = signal<string>('');
+  sectorFilter = signal<string>('ALL');
+  valFilter = signal<'ALL' | 'UNDERVALUED' | 'MOS_POS' | 'GARP'>('ALL');
   private fetchSeq = 0;
+
+  availableSectors = computed<string[]>(() => {
+    const set = new Set<string>();
+    for (const p of this.picks()) {
+      if (p.sector && p.sector !== '—') set.add(p.sector);
+    }
+    return Array.from(set).sort();
+  });
+
+  filteredPicks = computed<FundPickRow[]>(() => {
+    let list = this.picks();
+    const vf = this.valFilter();
+    const sf = this.sectorFilter();
+    const q = this.searchQuery().trim().toLowerCase();
+
+    if (vf === 'UNDERVALUED') {
+      list = list.filter(p => p.valuation.toLowerCase().includes('undervalued'));
+    } else if (vf === 'MOS_POS') {
+      list = list.filter(p => p.margin_of_safety !== null && p.margin_of_safety > 0);
+    } else if (vf === 'GARP') {
+      list = list.filter(p => p.peg_num > 0 && p.peg_num <= 1.5);
+    }
+    if (sf !== 'ALL') {
+      list = list.filter(p => p.sector === sf);
+    }
+    if (q) {
+      list = list.filter(p => p.symbol.toLowerCase().includes(q) || p.sector.toLowerCase().includes(q));
+    }
+    return list;
+  });
+
+  onSectorChange(e: Event): void {
+    this.sectorFilter.set((e.target as HTMLSelectElement).value);
+  }
+
+  onSearchInput(e: Event): void {
+    this.searchQuery.set((e.target as HTMLInputElement).value);
+  }
 
   @ViewChild('fpIdxTpl', { static: true }) fpIdxTpl!: TemplateRef<any>;
   @ViewChild('fpSymTpl', { static: true }) fpSymTpl!: TemplateRef<any>;

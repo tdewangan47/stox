@@ -144,6 +144,23 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
             <button type="button" class="stage-pill hq" [class.active]="filter() === 'HIGH_FT'" (click)="filter.set('HIGH_FT')">
               🎯 High Follow-Through ≥75 ({{ highQualityCount() }})
             </button>
+            <button type="button" class="stage-pill fresh" [class.active]="emaAlignedOnly()" (click)="emaAlignedOnly.update(v => !v)">
+              📈 EMA 5&gt;13&gt;26
+            </button>
+            <select class="stox-filter-select" [value]="sectorFilter()" (change)="onSectorChange($event)" title="Filter by Sector">
+              <option value="ALL">All Sectors</option>
+              <option *ngFor="let sec of availableSectors()" [value]="sec">{{ sec }}</option>
+            </select>
+            <div class="stox-filter-search-wrap">
+              <input
+                type="text"
+                class="stox-filter-search"
+                [value]="searchQuery()"
+                (input)="onSearchInput($event)"
+                placeholder="Filter symbol, pattern…"
+              />
+              <button type="button" class="stox-filter-clear" *ngIf="searchQuery()" (click)="searchQuery.set('')" title="Clear">✕</button>
+            </div>
           </div>
 
           <div class="trig-loading" *ngIf="loading() && allAlerts().length === 0">
@@ -321,6 +338,9 @@ export class TriggerAlertsBannerComponent implements OnInit, OnDestroy {
   collapsed = signal<boolean>(false);
   scope = signal<'universe' | 'monitored'>('monitored');
   filter = signal<TriggerFilter>('ALL');
+  sectorFilter = signal<string>('ALL');
+  emaAlignedOnly = signal<boolean>(false);
+  searchQuery = signal<string>('');
 
   columns!: StoxGridColumn<TriggerCrossAlert>[];
   readonly rowSymbolFn = (a: TriggerCrossAlert) => a.symbol;
@@ -333,14 +353,42 @@ export class TriggerAlertsBannerComponent implements OnInit, OnDestroy {
   intradayCount = computed(() => this.allAlerts().filter(a => a.status === 'INTRADAY_TRIGGER_CROSSED').length);
   highQualityCount = computed(() => this.allAlerts().filter(a => a.follow_through_score >= 75).length);
 
+  availableSectors = computed<string[]>(() => {
+    const set = new Set<string>();
+    for (const a of this.allAlerts()) {
+      if (a.sector) set.add(a.sector);
+    }
+    return Array.from(set).sort();
+  });
+
   filteredAlerts = computed(() => {
     const f = this.filter();
-    const list = this.allAlerts();
-    if (f === 'CONFIRMED_DAILY_CLOSE') return list.filter(a => a.status === 'CONFIRMED_DAILY_CLOSE');
-    if (f === 'INTRADAY_TRIGGER_CROSSED') return list.filter(a => a.status === 'INTRADAY_TRIGGER_CROSSED');
-    if (f === 'HIGH_FT') return list.filter(a => a.follow_through_score >= 75);
+    const sf = this.sectorFilter();
+    const emaOnly = this.emaAlignedOnly();
+    const q = this.searchQuery().trim().toLowerCase();
+    let list = this.allAlerts();
+    if (f === 'CONFIRMED_DAILY_CLOSE') list = list.filter(a => a.status === 'CONFIRMED_DAILY_CLOSE');
+    else if (f === 'INTRADAY_TRIGGER_CROSSED') list = list.filter(a => a.status === 'INTRADAY_TRIGGER_CROSSED');
+    else if (f === 'HIGH_FT') list = list.filter(a => a.follow_through_score >= 75);
+    if (emaOnly) list = list.filter(a => a.ema_aligned);
+    if (sf !== 'ALL') list = list.filter(a => a.sector === sf);
+    if (q) {
+      list = list.filter(a =>
+        a.symbol.toLowerCase().includes(q) ||
+        (a.name || '').toLowerCase().includes(q) ||
+        (a.pattern_name || '').toLowerCase().includes(q)
+      );
+    }
     return list;
   });
+
+  onSectorChange(e: Event): void {
+    this.sectorFilter.set((e.target as HTMLSelectElement).value);
+  }
+
+  onSearchInput(e: Event): void {
+    this.searchQuery.set((e.target as HTMLInputElement).value);
+  }
 
   constructor() {
     effect(() => {

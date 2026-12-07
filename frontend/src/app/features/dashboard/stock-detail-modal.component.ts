@@ -582,16 +582,40 @@ interface RecHistorySummary {
             <span class="rec-sum-pill pill-acc" *ngIf="recHitRate() !== '—'">Hit Rate <b>{{ recHitRate() }}</b></span>
           </div>
 
+          <div class="stox-filter-bar" *ngIf="!isLoadingRecHistory() && !recHistoryError() && recHistoryEntries().length > 0">
+            <div class="stox-filter-pills" role="group" aria-label="Recommendation verdict filter">
+              <button type="button" class="stox-filter-pill" [class.active]="recVerdictFilter() === 'ALL'" (click)="recVerdictFilter.set('ALL')">All</button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="recVerdictFilter() === 'BUY'" (click)="recVerdictFilter.set('BUY')">BUY</button>
+              <button type="button" class="stox-filter-pill pill-acc" [class.active]="recVerdictFilter() === 'ACCUMULATE'" (click)="recVerdictFilter.set('ACCUMULATE')">ACCUMULATE</button>
+              <button type="button" class="stox-filter-pill pill-hold" [class.active]="recVerdictFilter() === 'HOLD'" (click)="recVerdictFilter.set('HOLD')">HOLD</button>
+              <button type="button" class="stox-filter-pill pill-sell" [class.active]="recVerdictFilter() === 'SELL'" (click)="recVerdictFilter.set('SELL')">SELL</button>
+            </div>
+            <div class="stox-filter-pills" role="group" aria-label="Recommendation outcome filter">
+              <button type="button" class="stox-filter-pill" [class.active]="recResultFilter() === 'ALL'" (click)="recResultFilter.set('ALL')">Any Outcome</button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="recResultFilter() === 'green'" (click)="recResultFilter.set('green')">Right</button>
+              <button type="button" class="stox-filter-pill pill-sell" [class.active]="recResultFilter() === 'red'" (click)="recResultFilter.set('red')">Wrong</button>
+              <button type="button" class="stox-filter-pill pill-hold" [class.active]="recResultFilter() === 'pending'" (click)="recResultFilter.set('pending')">Pending</button>
+            </div>
+            <button
+              type="button"
+              class="stox-filter-reset"
+              *ngIf="recVerdictFilter() !== 'ALL' || recResultFilter() !== 'ALL'"
+              (click)="resetRecFilters()"
+            >
+              Reset
+            </button>
+          </div>
+
           <div class="rec-status-msg" *ngIf="isLoadingRecHistory()">⏳ Loading recommendation history...</div>
           <div class="rec-status-msg rec-err" *ngIf="!isLoadingRecHistory() && recHistoryError()">{{ recHistoryError() }}</div>
 
           <app-stox-grid
             *ngIf="!isLoadingRecHistory() && !recHistoryError()"
-            [data]="recHistoryEntries()"
+            [data]="filteredRecHistoryEntries()"
             [columns]="recHistoryColumns"
             [maxVisibleRows]="8"
             [rowHeightPx]="54"
-            [emptyText]="'No past recommendations logged for this stock in the selected window. A daily snapshot is recorded each time the stock is analyzed.'"
+            [emptyText]="'No past recommendations match your filters in the selected window.'"
           />
         </div>
 
@@ -1628,6 +1652,8 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
   recHistoryDays = signal<number>(180);
   isLoadingRecHistory = signal<boolean>(false);
   recHistoryError = signal<string>('');
+  recVerdictFilter = signal<'ALL' | 'BUY' | 'ACCUMULATE' | 'HOLD' | 'SELL'>('ALL');
+  recResultFilter = signal<'ALL' | 'green' | 'red' | 'pending'>('ALL');
   private recHistLoadSeq = 0;
 
   recHistoryColumns!: StoxGridColumn<RecHistoryEntry>[];
@@ -1662,6 +1688,26 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
     const decided = (s.green || 0) + (s.red || 0);
     return decided > 0 ? `${Math.round((s.green / decided) * 100)}%` : '—';
   });
+
+  filteredRecHistoryEntries = computed<RecHistoryEntry[]>(() => {
+    const rows = this.recHistoryEntries();
+    const vf = this.recVerdictFilter();
+    const rf = this.recResultFilter();
+    return rows.filter(r => {
+      if (rf !== 'ALL' && r.result !== rf) return false;
+      if (vf === 'ALL') return true;
+      const v = String(r.verdict || '').toUpperCase();
+      if (vf === 'BUY') return v === 'BUY' || (v.includes('BUY') && !v.includes('ACCUMULATE'));
+      if (vf === 'ACCUMULATE') return v.includes('ACCUMULATE');
+      if (vf === 'HOLD') return v.includes('HOLD') || v.includes('NEUTRAL') || v.includes('WATCH');
+      return v.includes('SELL') || v.includes('REDUCE') || v.includes('AVOID') || v.includes('EXIT');
+    });
+  });
+
+  resetRecFilters(): void {
+    this.recVerdictFilter.set('ALL');
+    this.recResultFilter.set('ALL');
+  }
 
   activeProjection = computed<ChartProjection | null>(() => {
     const s = this.selectedStock;

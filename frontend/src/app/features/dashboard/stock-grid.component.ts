@@ -129,6 +129,61 @@ function buildSparkPoints(prices: number[] | undefined): string {
       </div>
     </div>
 
+    <!-- Relevant Grid Filters (Separate BUY & ACCUMULATE, Sector, Pattern Category, R:R, Search) -->
+    <div class="stox-filter-bar" style="padding: 10px 16px 0;">
+      <div class="stox-filter-pills">
+        <button type="button" class="stox-filter-pill" [class.active]="verdictFilter() === 'ALL'" (click)="verdictFilter.set('ALL')">
+          All <span>{{ verdictTabCounts().all }}</span>
+        </button>
+        <button type="button" class="stox-filter-pill pill-buy" [class.active]="verdictFilter() === 'BUY'" (click)="verdictFilter.set('BUY')">
+          BUY <span>{{ verdictTabCounts().buy }}</span>
+        </button>
+        <button type="button" class="stox-filter-pill pill-acc" [class.active]="verdictFilter() === 'ACCUMULATE'" (click)="verdictFilter.set('ACCUMULATE')">
+          ACCUMULATE <span>{{ verdictTabCounts().accumulate }}</span>
+        </button>
+        <button type="button" class="stox-filter-pill pill-hold" [class.active]="verdictFilter() === 'HOLD'" (click)="verdictFilter.set('HOLD')">
+          HOLD <span>{{ verdictTabCounts().hold }}</span>
+        </button>
+        <button type="button" class="stox-filter-pill pill-sell" [class.active]="verdictFilter() === 'SELL'" (click)="verdictFilter.set('SELL')">
+          SELL <span>{{ verdictTabCounts().sell }}</span>
+        </button>
+      </div>
+
+      <select class="stox-filter-select" [value]="sectorFilter()" (change)="onSectorChange($event)" title="Filter by Sector">
+        <option value="ALL">All Sectors</option>
+        <option *ngFor="let sec of availableSectors()" [value]="sec">{{ sec }}</option>
+      </select>
+
+      <select class="stox-filter-select" [value]="patternCatFilter()" (change)="onPatternCatChange($event)" title="Filter by Pattern Type">
+        <option value="ALL">All Patterns</option>
+        <option value="Breakout">Breakout</option>
+        <option value="Accumulation">Accumulation</option>
+        <option value="Reversal">Reversal</option>
+        <option value="Moving Average">Moving Average</option>
+        <option value="Candlestick">Candlestick</option>
+        <option value="Classical Chart">Classical Chart</option>
+      </select>
+
+      <button type="button" class="stox-filter-pill pill-buy" [class.active]="highRrOnly()" (click)="highRrOnly.update(v => !v)" title="Show only setups with Risk:Reward >= 2.0x">
+        R:R ≥ 2x
+      </button>
+
+      <button type="button" class="stox-filter-reset" *ngIf="hasActiveGridFilters()" (click)="resetGridFilters()">
+        Reset
+      </button>
+
+      <div class="stox-filter-search-wrap">
+        <input
+          type="text"
+          class="stox-filter-search"
+          [value]="searchQuery()"
+          (input)="onSearchInput($event)"
+          placeholder="Filter symbol, sector, pattern…"
+        />
+        <button type="button" class="stox-filter-clear" *ngIf="searchQuery()" (click)="searchQuery.set('')" title="Clear">✕</button>
+      </div>
+    </div>
+
     <div class="grid-loading-banner" *ngIf="stocksStore.loading()">
       <span class="spinner">⏳</span>
       <span>Loading {{ loadingLabel() }}...</span>
@@ -142,7 +197,7 @@ function buildSparkPoints(prices: number[] | undefined): string {
     <!-- CARDS VIEW -->
     @if (viewMode() === 'cards') {
       <div class="stock-grid">
-        @for (stock of stocksStore.filteredStocks(); track stock.symbol) {
+        @for (stock of displayedStocks(); track stock.symbol) {
           <app-stock-card
             [stock]="stock"
             (cardClick)="onStockSelect($event)">
@@ -407,6 +462,85 @@ export class StockGridComponent {
 
   stocksStore = stocksStore;
   viewMode = signal<GridViewMode>(readStoredViewMode());
+  verdictFilter = signal<'ALL' | 'BUY' | 'ACCUMULATE' | 'HOLD' | 'SELL'>('ALL');
+  sectorFilter = signal<string>('ALL');
+  patternCatFilter = signal<string>('ALL');
+  searchQuery = signal<string>('');
+  highRrOnly = signal<boolean>(false);
+
+  availableSectors = computed<string[]>(() => {
+    const set = new Set<string>();
+    for (const s of this.stocksStore.filteredStocks()) {
+      if (s.sector) set.add(s.sector);
+    }
+    return Array.from(set).sort();
+  });
+
+  verdictTabCounts = computed(() => {
+    const list = this.stocksStore.filteredStocks();
+    let buy = 0, accumulate = 0, hold = 0, sell = 0;
+    for (const s of list) {
+      const v = (s.synth_output?.structured_signal?.action_verdict || '').toUpperCase().trim();
+      if (v === 'BUY' || (v.includes('BUY') && !v.includes('ACCUMULATE'))) buy++;
+      else if (v.includes('ACCUMULATE')) accumulate++;
+      else if (v.includes('HOLD')) hold++;
+      else if (v.includes('SELL') || v.includes('REDUCE')) sell++;
+    }
+    return { all: list.length, buy, accumulate, hold, sell };
+  });
+
+  hasActiveGridFilters = computed(() =>
+    this.verdictFilter() !== 'ALL' ||
+    this.sectorFilter() !== 'ALL' ||
+    this.patternCatFilter() !== 'ALL' ||
+    this.searchQuery().trim().length > 0 ||
+    this.highRrOnly()
+  );
+
+  displayedStocks = computed<Stock[]>(() => {
+    let list = this.stocksStore.filteredStocks();
+    const vf = this.verdictFilter();
+    const sf = this.sectorFilter();
+    const pf = this.patternCatFilter();
+    const q = this.searchQuery().trim().toLowerCase();
+    const rrOnly = this.highRrOnly();
+
+    if (vf !== 'ALL') {
+      list = list.filter(s => {
+        const v = (s.synth_output?.structured_signal?.action_verdict || '').toUpperCase().trim();
+        if (vf === 'BUY') return v === 'BUY' || (v.includes('BUY') && !v.includes('ACCUMULATE'));
+        if (vf === 'ACCUMULATE') return v.includes('ACCUMULATE');
+        if (vf === 'HOLD') return v.includes('HOLD');
+        return v.includes('SELL') || v.includes('REDUCE');
+      });
+    }
+    if (sf !== 'ALL') {
+      list = list.filter(s => s.sector === sf);
+    }
+    if (pf !== 'ALL') {
+      list = list.filter(s => {
+        const pat = s.synth_output?.structured_signal?.chart_patterns || s.patterns?.[0]?.name || 'Consolidation Range';
+        return categorizePattern(pat).label === pf;
+      });
+    }
+    if (rrOnly) {
+      list = list.filter(s => {
+        const sig = s.synth_output?.structured_signal;
+        const ltp = s.price_info?.price ?? null;
+        const tgt = parsePriceNum(sig?.when_to_sell_target ?? sig?.target_num);
+        const sl = parsePriceNum(sig?.stop_loss ?? sig?.stop_num);
+        const rr = parseRiskReward(sig?.risk_reward_ratio, ltp, tgt, sl);
+        return rr !== null && rr >= 2.0;
+      });
+    }
+    if (q) {
+      list = list.filter(s => {
+        const pat = (s.synth_output?.structured_signal?.chart_patterns || s.patterns?.[0]?.name || '').toLowerCase();
+        return s.symbol.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || (s.sector || '').toLowerCase().includes(q) || pat.includes(q);
+      });
+    }
+    return list;
+  });
 
   @ViewChild('sgIdxTpl', { static: true }) sgIdxTpl!: TemplateRef<any>;
   @ViewChild('sgSymTpl', { static: true }) sgSymTpl!: TemplateRef<any>;
@@ -440,7 +574,7 @@ export class StockGridComponent {
   ]);
 
   tableRows = computed<StockTableRow[]>(() => {
-    return this.stocksStore.filteredStocks().map(stock => {
+    return this.displayedStocks().map(stock => {
       const sig = stock.synth_output?.structured_signal;
       const ltp = stock.price_info?.price ?? null;
       const verdict = sig?.action_verdict ?? (stock.queue_status === 'in_progress' ? 'RUNNING' : 'PENDING');
@@ -495,6 +629,26 @@ export class StockGridComponent {
 
   setStrategy(strategy: HorizonStrategy): void {
     stocksStore.setHorizonStrategy(strategy);
+  }
+
+  onSectorChange(e: Event): void {
+    this.sectorFilter.set((e.target as HTMLSelectElement).value);
+  }
+
+  onPatternCatChange(e: Event): void {
+    this.patternCatFilter.set((e.target as HTMLSelectElement).value);
+  }
+
+  onSearchInput(e: Event): void {
+    this.searchQuery.set((e.target as HTMLInputElement).value);
+  }
+
+  resetGridFilters(): void {
+    this.verdictFilter.set('ALL');
+    this.sectorFilter.set('ALL');
+    this.patternCatFilter.set('ALL');
+    this.searchQuery.set('');
+    this.highRrOnly.set(false);
   }
 
   onStockSelect(stock: Stock): void {

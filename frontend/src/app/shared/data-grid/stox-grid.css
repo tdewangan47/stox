@@ -733,3 +733,176 @@
   background: #f0fdf4;
   color: #166534;
 }
+
+/* ---- Centralized Grid Filter Bar ---- */
+.stox-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0 4px;
+}
+
+.stox-filter-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.stox-filter-pill {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #94a3b8;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.71rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.15s ease;
+}
+
+.stox-filter-pill:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #e2e8f0;
+}
+
+.stox-filter-pill.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+
+.stox-filter-pill.pill-buy.active {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: #10b981;
+  color: #34d399;
+}
+
+.stox-filter-pill.pill-acc.active {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+
+.stox-filter-pill.pill-hold.active {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: #f59e0b;
+  color: #fbbf24;
+}
+
+.stox-filter-pill.pill-sell.active {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #ef4444;
+  color: #f87171;
+}
+
+.stox-filter-select {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  border-radius: 8px;
+  padding: 4px 9px;
+  font-size: 0.72rem;
+  outline: none;
+  cursor: pointer;
+}
+
+.stox-filter-search-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.stox-filter-search {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 4px 24px 4px 10px;
+  font-size: 0.72rem;
+  min-width: 170px;
+  outline: none;
+}
+
+.stox-filter-search:focus,
+.stox-filter-select:focus {
+  border-color: #38bdf8;
+}
+
+.stox-filter-clear {
+  position: absolute;
+  right: 7px;
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.stox-filter-reset {
+  background: transparent;
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  color: #94a3b8;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.69rem;
+  cursor: pointer;
+}
+
+.stox-filter-reset:hover {
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+[data-theme='light'] .stox-filter-pill {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #475569;
+}
+
+[data-theme='light'] .stox-filter-pill:hover {
+  color: #0f172a;
+}
+
+[data-theme='light'] .stox-filter-pill.active {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+[data-theme='light'] .stox-filter-pill.pill-buy.active {
+  background: #dcfce7;
+  border-color: #10b981;
+  color: #047857;
+}
+
+[data-theme='light'] .stox-filter-pill.pill-acc.active {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+[data-theme='light'] .stox-filter-pill.pill-hold.active {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #b45309;
+}
+
+[data-theme='light'] .stox-filter-pill.pill-sell.active {
+  background: #fef2f2;
+  border-color: #ef4444;
+  color: #dc2626;
+}
+
+[data-theme='light'] .stox-filter-select,
+[data-theme='light'] .stox-filter-search {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}

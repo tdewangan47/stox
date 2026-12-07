@@ -43,6 +43,7 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
                 title="Select stock universe"
               >
                 <option value="midcap250">Midcap 250 + Curated</option>
+                <option value="largecap">Large Cap (Nifty 100)</option>
                 <option value="curated">Curated Watchlist</option>
               </select>
 
@@ -133,13 +134,42 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
       @if (loading()) {
         <div class="loading-box">Running Stage-1 quantitative screen &amp; Stage-2 deep research verification…</div>
       } @else {
+        @if (picks().length > 0) {
+          <div class="stox-filter-bar">
+            <div class="stox-filter-pills" role="group" aria-label="Swing 5D verdict filter">
+              <button type="button" class="stox-filter-pill" [class.active]="verdictFilter() === 'ALL'" (click)="verdictFilter.set('ALL')">All ({{ picks().length }})</button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="verdictFilter() === 'BUY'" (click)="verdictFilter.set('BUY')">BUY (5D Swing)</button>
+              <button type="button" class="stox-filter-pill pill-hold" [class.active]="verdictFilter() === 'WATCHLIST'" (click)="verdictFilter.set('WATCHLIST')">Watchlist</button>
+            </div>
+            <div class="stox-filter-pills" role="group" aria-label="Volume and R:R toggles">
+              <button type="button" class="stox-filter-pill" [class.active]="highVolOnly()" (click)="highVolOnly.set(!highVolOnly())">Vol ≥ 1.5x</button>
+              <button type="button" class="stox-filter-pill" [class.active]="minRr2Only()" (click)="minRr2Only.set(!minRr2Only())">R:R ≥ 2x</button>
+            </div>
+            <div class="stox-filter-search-wrap">
+              <input
+                type="text"
+                class="stox-filter-search"
+                [value]="searchQuery()"
+                (input)="onSearchInput($event)"
+                placeholder="Search symbol or sector…"
+                aria-label="Search 5-day swing picks"
+              />
+              @if (searchQuery()) {
+                <button type="button" class="stox-filter-clear" (click)="searchQuery.set('')" aria-label="Clear search">✕</button>
+              }
+            </div>
+            @if (verdictFilter() !== 'ALL' || highVolOnly() || minRr2Only() || searchQuery()) {
+              <button type="button" class="stox-filter-reset" (click)="resetFilters()">Reset</button>
+            }
+          </div>
+        }
         <app-stox-grid
-          [data]="picks()"
+          [data]="filteredPicks()"
           [columns]="columns"
           [clickable]="true"
           [rowSymbolFn]="rowSymbolFn"
           [rowClass]="rowClassFn"
-          [emptyText]="'No stocks passed both Stage-1 breakout and Stage-2 deep research filters today.'"
+          [emptyText]="'No stocks match your filters or passed both Stage-1 breakout and Stage-2 deep research gates today.'"
           (rowClick)="onRowClick($event)"
         ></app-stox-grid>
       }
@@ -306,12 +336,35 @@ export class Swing5dComponent implements OnInit {
   @ViewChild('metricsTpl', { static: true }) metricsTpl!: TemplateRef<any>;
   @ViewChild('researchTpl', { static: true }) researchTpl!: TemplateRef<any>;
 
-  universe = signal<'midcap250' | 'curated'>('midcap250');
+  universe = signal<'midcap250' | 'curated' | 'largecap'>('midcap250');
   showBacktest = signal<boolean>(false);
   loading = signal<boolean>(false);
   error = signal<string | null>(null);
   data = signal<Swing5dResponse | null>(null);
   picks = computed<Swing5dPick[]>(() => this.data()?.picks ?? []);
+  verdictFilter = signal<'ALL' | 'BUY' | 'WATCHLIST'>('ALL');
+  highVolOnly = signal<boolean>(false);
+  minRr2Only = signal<boolean>(false);
+  searchQuery = signal<string>('');
+
+  filteredPicks = computed<Swing5dPick[]>(() => {
+    const rows = this.picks();
+    const vf = this.verdictFilter();
+    const hv = this.highVolOnly();
+    const rr2 = this.minRr2Only();
+    const q = this.searchQuery().trim().toLowerCase();
+    return rows.filter(p => {
+      if (vf === 'BUY' && p.verdict !== 'BUY (5D SWING)') return false;
+      if (vf === 'WATCHLIST' && p.verdict !== 'WATCHLIST') return false;
+      if (hv && (p.rvol ?? 0) < 1.5) return false;
+      if (rr2 && (p.rr_ratio ?? 0) < 2.0) return false;
+      if (q) {
+        const hay = `${p.symbol} ${p.name || ''} ${p.sector || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  });
 
   columns: StoxGridColumn<Swing5dPick>[] = [];
   rowSymbolFn = (row: Swing5dPick) => row.symbol;
@@ -347,8 +400,19 @@ export class Swing5dComponent implements OnInit {
 
   onUniverseChange(event: Event): void {
     const val = (event.target as HTMLSelectElement).value;
-    this.universe.set(val === 'curated' ? 'curated' : 'midcap250');
+    this.universe.set(val === 'curated' ? 'curated' : (val === 'largecap' ? 'largecap' : 'midcap250'));
     this.loadData();
+  }
+
+  onSearchInput(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement).value);
+  }
+
+  resetFilters(): void {
+    this.verdictFilter.set('ALL');
+    this.highVolOnly.set(false);
+    this.minRr2Only.set(false);
+    this.searchQuery.set('');
   }
 
   toggleBacktest(): void {

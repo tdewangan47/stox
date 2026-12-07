@@ -13,7 +13,7 @@ import { APP_CONFIG } from '../../core/config/app.config';
 import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tree-dropdown.component';
 
 type SidebarViewMode = 'flat' | 'sector';
-type SidebarFilter = 'ALL' | 'BUY' | 'HOLD' | 'SELL' | 'ACTIVE';
+type SidebarFilter = 'ALL' | 'BUY' | 'ACCUMULATE' | 'HOLD' | 'SELL' | 'ACTIVE';
 
 @Component({
   selector: 'app-sidebar',
@@ -50,6 +50,9 @@ type SidebarFilter = 'ALL' | 'BUY' | 'HOLD' | 'SELL' | 'ACTIVE';
           </button>
           <button class="sidebar-filter-chip" [class.active]="filterMode() === 'BUY'" (click)="setFilter('BUY')">
             Buy <span>{{ counts().buy }}</span>
+          </button>
+          <button class="sidebar-filter-chip" [class.active]="filterMode() === 'ACCUMULATE'" (click)="setFilter('ACCUMULATE')">
+            Accumulate <span>{{ counts().accumulate }}</span>
           </button>
           <button class="sidebar-filter-chip" [class.active]="filterMode() === 'HOLD'" (click)="setFilter('HOLD')">
             Hold <span>{{ counts().hold }}</span>
@@ -450,6 +453,11 @@ type SidebarFilter = 'ALL' | 'BUY' | 'HOLD' | 'SELL' | 'ACTIVE';
       color: #34d399;
       border: 1px solid rgba(16, 185, 129, 0.35);
     }
+    .verdict-mini.accumulate {
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
     .verdict-mini.hold {
       background: rgba(245, 158, 11, 0.2);
       color: #fbbf24;
@@ -579,15 +587,16 @@ export class SidebarComponent implements OnDestroy {
 
   counts = computed(() => {
     const stocks = this.stocksStore.stocks();
-    let buy = 0, hold = 0, sell = 0, active = 0;
+    let buy = 0, accumulate = 0, hold = 0, sell = 0, active = 0;
     for (const s of stocks) {
-      const v = (s.synth_output?.structured_signal?.action_verdict || '').toUpperCase();
-      if (v.includes('BUY') || v.includes('ACCUMULATE')) buy++;
+      const v = (s.synth_output?.structured_signal?.action_verdict || '').toUpperCase().trim();
+      if (v === 'BUY' || (v.includes('BUY') && !v.includes('ACCUMULATE'))) buy++;
+      else if (v.includes('ACCUMULATE')) accumulate++;
       else if (v.includes('SELL')) sell++;
       else if (v.includes('HOLD')) hold++;
       if (s.queue_status === 'in_progress' || s.queue_status === 'pending') active++;
     }
-    return { all: stocks.length, buy, hold, sell, active };
+    return { all: stocks.length, buy, accumulate, hold, sell, active };
   });
 
   displayedStocks = computed<Stock[]>(() => {
@@ -601,12 +610,14 @@ export class SidebarComponent implements OnDestroy {
       list = list.filter(s => (s.tags ?? []).some(t => selected.has(t)));
     }
 
-    // Filter by mode
+    // Filter by mode (BUY and ACCUMULATE separated)
     if (mode === 'BUY') {
       list = list.filter(s => {
-        const v = (s.synth_output?.structured_signal?.action_verdict || '').toUpperCase();
-        return v.includes('BUY') || v.includes('ACCUMULATE');
+        const v = (s.synth_output?.structured_signal?.action_verdict || '').toUpperCase().trim();
+        return v === 'BUY' || (v.includes('BUY') && !v.includes('ACCUMULATE'));
       });
+    } else if (mode === 'ACCUMULATE') {
+      list = list.filter(s => (s.synth_output?.structured_signal?.action_verdict || '').toUpperCase().includes('ACCUMULATE'));
     } else if (mode === 'HOLD') {
       list = list.filter(s => (s.synth_output?.structured_signal?.action_verdict || '').toUpperCase().includes('HOLD'));
     } else if (mode === 'SELL') {
@@ -666,8 +677,9 @@ export class SidebarComponent implements OnDestroy {
   }
 
   verdictClass(s: Stock): string {
-    const v = this.getVerdict(s).toUpperCase();
-    if (v.includes('BUY') || v.includes('ACCUMULATE')) return 'buy';
+    const v = this.getVerdict(s).toUpperCase().trim();
+    if (v.includes('ACCUMULATE')) return 'accumulate';
+    if (v.includes('BUY')) return 'buy';
     if (v.includes('HOLD')) return 'hold';
     if (v.includes('SELL')) return 'sell';
     return 'active';

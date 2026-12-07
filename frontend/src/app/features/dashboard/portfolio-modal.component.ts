@@ -83,10 +83,52 @@ interface PortfolioSummary {
 
         <!-- Holdings Table -->
         <div *ngIf="!loading() && holdings().length > 0">
+          <div class="stox-filter-bar">
+            <div class="stox-filter-pills" role="group" aria-label="P&amp;L filter">
+              <button type="button" class="stox-filter-pill" [class.active]="pnlFilter() === 'ALL'" (click)="pnlFilter.set('ALL')">All ({{ holdings().length }})</button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="pnlFilter() === 'PROFIT'" (click)="pnlFilter.set('PROFIT')">Profit</button>
+              <button type="button" class="stox-filter-pill pill-sell" [class.active]="pnlFilter() === 'LOSS'" (click)="pnlFilter.set('LOSS')">Loss</button>
+            </div>
+            <div class="stox-filter-pills" role="group" aria-label="Governance filter">
+              <button type="button" class="stox-filter-pill" [class.active]="govFilter() === 'ALL'" (click)="govFilter.set('ALL')">All Gov</button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="govFilter() === 'SOUND'" (click)="govFilter.set('SOUND')">Sound</button>
+              <button type="button" class="stox-filter-pill pill-sell" [class.active]="govFilter() === 'RISK'" (click)="govFilter.set('RISK')">Risk / Caution</button>
+            </div>
+            <select
+              class="stox-filter-select"
+              [value]="sectorFilter()"
+              (change)="onSectorChange($event)"
+              aria-label="Filter holdings by sector"
+            >
+              <option value="ALL">All Sectors</option>
+              <option *ngFor="let sec of availableSectors()" [value]="sec">{{ sec }}</option>
+            </select>
+            <div class="stox-filter-search-wrap">
+              <input
+                type="text"
+                class="stox-filter-search"
+                [value]="searchQuery()"
+                (input)="onSearchInput($event)"
+                placeholder="Search symbol or company…"
+                aria-label="Search holdings"
+              />
+              <button type="button" class="stox-filter-clear" *ngIf="searchQuery()" (click)="searchQuery.set('')" aria-label="Clear search">✕</button>
+            </div>
+            <button
+              type="button"
+              class="stox-filter-reset"
+              *ngIf="pnlFilter() !== 'ALL' || govFilter() !== 'ALL' || sectorFilter() !== 'ALL' || searchQuery()"
+              (click)="resetFilters()"
+            >
+              Reset
+            </button>
+          </div>
+
           <app-stox-grid
-            [data]="holdings()"
+            [data]="filteredHoldings()"
             [columns]="gridColumns()"
             [clickable]="false"
+            [emptyText]="'No portfolio holdings match your filters.'"
           ></app-stox-grid>
         </div>
 
@@ -236,6 +278,57 @@ export class PortfolioModalComponent implements OnInit {
   holdings = signal<PortfolioHolding[]>([]);
   summary = signal<PortfolioSummary | null>(null);
   loading = signal<boolean>(true);
+  searchQuery = signal<string>('');
+  pnlFilter = signal<'ALL' | 'PROFIT' | 'LOSS'>('ALL');
+  govFilter = signal<'ALL' | 'SOUND' | 'RISK'>('ALL');
+  sectorFilter = signal<string>('ALL');
+
+  availableSectors = computed<string[]>(() => {
+    const set = new Set<string>();
+    for (const h of this.holdings()) {
+      const sec = (h.sector || '').trim();
+      if (sec) set.add(sec);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  });
+
+  filteredHoldings = computed<PortfolioHolding[]>(() => {
+    const rows = this.holdings();
+    const q = this.searchQuery().trim().toLowerCase();
+    const pnl = this.pnlFilter();
+    const gov = this.govFilter();
+    const sec = this.sectorFilter();
+    return rows.filter(h => {
+      if (pnl === 'PROFIT' && (h.pnl ?? 0) < 0) return false;
+      if (pnl === 'LOSS' && (h.pnl ?? 0) >= 0) return false;
+      if (gov !== 'ALL') {
+        const g = (h.governance_grade || '').toUpperCase();
+        if (gov === 'SOUND' && g !== 'SOUND') return false;
+        if (gov === 'RISK' && g === 'SOUND') return false;
+      }
+      if (sec !== 'ALL' && (h.sector || '').trim() !== sec) return false;
+      if (q) {
+        const hay = `${h.symbol} ${h.company_name || ''} ${h.sector || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  });
+
+  onSearchInput(event: Event): void {
+    this.searchQuery.set((event.target as HTMLInputElement).value);
+  }
+
+  onSectorChange(event: Event): void {
+    this.sectorFilter.set((event.target as HTMLSelectElement).value);
+  }
+
+  resetFilters(): void {
+    this.searchQuery.set('');
+    this.pnlFilter.set('ALL');
+    this.govFilter.set('ALL');
+    this.sectorFilter.set('ALL');
+  }
 
   @ViewChild('pmSymTpl', { static: true }) pmSymTpl!: TemplateRef<any>;
   @ViewChild('pmAvgTpl', { static: true }) pmAvgTpl!: TemplateRef<any>;
