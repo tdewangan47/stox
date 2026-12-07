@@ -16,7 +16,8 @@ import {
   MacroRiskShieldResponse,
   MarketScannerResponse,
   PortfolioResponse,
-  FinancialStatementRow
+  FinancialStatementRow,
+  TriggerCrossResponse
 } from '../models/stock.model';
 
 const API_BASE = '/api';
@@ -309,6 +310,14 @@ export class ApiService {
   }
 
   /**
+   * GET /api/triggers/crossed?universe=...: Automated trigger-crossed breakout alerts.
+   */
+  static getTriggeredBreakouts(universe: string = 'monitored'): Promise<TriggerCrossResponse> {
+    const params = new URLSearchParams({ universe });
+    return fetchJson<TriggerCrossResponse>(`/triggers/crossed?${params.toString()}`);
+  }
+
+  /**
    * POST /api/tags/update: Add, remove, or set logical tags on symbols.
    */
   static updateSymbolTags(payload: {
@@ -377,6 +386,94 @@ export class ApiService {
   static getActivityFeed(sinceId: number = 0, limit: number = 60): Promise<{ events: any[]; latest_id: number }> {
     return fetchJson<{ events: any[]; latest_id: number }>(`/activity-feed?since_id=${sinceId}&limit=${limit}`);
   }
+
+  /**
+   * GET /api/swing-5d: Top 5 daily 5-session momentum setups + optional walk-forward backtest.
+   */
+  static getSwing5d(universe: string = 'midcap250', includeBacktest: boolean = false): Promise<Swing5dResponse> {
+    const params = new URLSearchParams({
+      universe,
+      limit: '5',
+      backtest: includeBacktest ? '1' : '0',
+    });
+    return fetchJson<Swing5dResponse>(`/swing-5d?${params.toString()}`);
+  }
+}
+
+export interface Swing5dResearchCheck {
+  check: string;
+  status: 'PASS' | 'CAUTION' | 'FAIL' | 'SKIP';
+  detail: string;
+}
+
+export interface Swing5dPick {
+  symbol: string;
+  name?: string;
+  sector?: string;
+  as_of_date: string;
+  verdict: 'BUY (5D SWING)' | 'WATCHLIST' | 'REJECTED';
+  setup_score: number;
+  deep_research_score: number;
+  deep_research_passed: boolean;
+  entry_price: number;
+  breakout_trigger: number;
+  target_price: number;
+  stop_loss: number;
+  upside_pct: number;
+  risk_pct: number;
+  rr_ratio: number;
+  atr_pct: number;
+  rvol: number;
+  ud_ratio: number;
+  rsi_14: number;
+  rs_20d: number;
+  reasons: string[];
+  research_checks: Swing5dResearchCheck[];
+  cautions: string[];
+  blockers: string[];
+  research_summary: string;
+}
+
+export interface Swing5dBacktest {
+  universe: string;
+  lookback_days: number;
+  eval_date_range?: [string, string];
+  eval_trading_days?: number;
+  skipped_bearish_days?: number;
+  min_score: number;
+  total_trades: number;
+  hit_target: number;
+  hit_stop: number;
+  expired: number;
+  target_hit_rate_pct: number;
+  positive_trade_rate_pct: number;
+  avg_return_pct: number;
+  avg_win_pct: number;
+  avg_loss_pct: number;
+  profit_factor: number;
+  expectancy_pct: number;
+  threshold_sensitivity?: Array<{
+    min_score: number;
+    total_trades: number;
+    hit_target: number;
+    hit_stop: number;
+    target_hit_rate_pct: number;
+    positive_trade_rate_pct: number;
+    profit_factor: number;
+    expectancy_pct: number;
+  }>;
+}
+
+export interface Swing5dResponse {
+  universe: string;
+  as_of_date: string | null;
+  scanned_count: number;
+  qualified_count: number;
+  buy_count?: number;
+  market_regime: string;
+  breadth_pct: number;
+  picks: Swing5dPick[];
+  backtest?: Swing5dBacktest;
 }
 
 export const apiService = ApiService;

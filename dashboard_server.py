@@ -437,6 +437,33 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"error": str(e), "stocks": []})
             return
 
+        elif path.startswith("/api/triggers/crossed"):
+            try:
+                from api.services import get_triggered_breakouts_response
+                query = urllib.parse.parse_qs(parsed_path.query)
+                universe = query.get("universe", ["monitored"])[0].lower().strip()
+                data = get_triggered_breakouts_response(cache_mgr, tech_engine=tech_engine, universe=universe)
+                self._send_json(200, safe_json_dumps(data))
+            except Exception as e:
+                self._send_json(500, {"error": str(e), "alerts": []})
+            return
+
+        elif path.startswith("/api/swing-5d"):
+            try:
+                from api.services import get_swing_5d_response
+                query = urllib.parse.parse_qs(parsed_path.query)
+                universe = query.get("universe", ["midcap250"])[0].lower().strip()
+                try:
+                    max_picks = int(query.get("limit", ["5"])[0] or "5")
+                except Exception:
+                    max_picks = 5
+                inc_bt = str(query.get("backtest", ["0"])[0]).lower() in ("1", "true", "yes")
+                data = get_swing_5d_response(cache_mgr, universe=universe, max_picks=max_picks, include_backtest=inc_bt)
+                self._send_json(200, safe_json_dumps(data))
+            except Exception as e:
+                self._send_json(500, {"error": str(e), "picks": []})
+            return
+
         elif path.startswith("/api/fundamental-picks"):
             try:
                 from api.services import get_fundamental_picks_data

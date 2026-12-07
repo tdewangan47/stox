@@ -46,6 +46,9 @@ class TechnicalAnalysisEngine:
         close = df['CLOSE_PRICE']
 
         # Moving Averages
+        df['EMA_5'] = close.ewm(span=5, adjust=False).mean()
+        df['EMA_13'] = close.ewm(span=13, adjust=False).mean()
+        df['EMA_26'] = close.ewm(span=26, adjust=False).mean()
         df['SMA_20'] = close.rolling(window=20).mean()
         df['EMA_20'] = close.ewm(span=20, adjust=False).mean()
         df['SMA_50'] = close.rolling(window=50).mean()
@@ -513,6 +516,9 @@ class TechnicalAnalysisEngine:
                 "low": round(float(row.get('LOW_PRICE', row['CLOSE_PRICE'])), 2),
                 "close": round(float(row['CLOSE_PRICE']), 2),
                 "volume": int(row.get('VOLUME', 0)),
+                "ema_5": round(float(row['EMA_5']), 2) if pd.notna(row.get('EMA_5')) else None,
+                "ema_13": round(float(row['EMA_13']), 2) if pd.notna(row.get('EMA_13')) else None,
+                "ema_26": round(float(row['EMA_26']), 2) if pd.notna(row.get('EMA_26')) else None,
                 "sma_20": round(float(row['SMA_20']), 2) if pd.notna(row.get('SMA_20')) else None,
                 "sma_50": round(float(row['SMA_50']), 2) if pd.notna(row.get('SMA_50')) else None,
                 "sma_200": round(float(row['SMA_200']), 2) if pd.notna(row.get('SMA_200')) else None,

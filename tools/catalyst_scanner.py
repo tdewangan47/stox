@@ -18,26 +18,49 @@ from typing import Any, Dict, List, Optional
 from storage.cache_manager import CacheManager
 from tools import events_bus
 from tools.catalyst_ingestion import collect_primary_catalysts, make_event_hash
+from tools.catalyst_profiles import (
+    get_symbol_metadata_map,
+    normalize_announced_date,
+    parse_market_cap_cr,
+)
 from tools.catalyst_scorer import score_catalyst
 from tools.historical_data_tools import HistoricalDataEngine
 from tools.tech_tools import TechnicalAnalysisEngine
 
 
-def _extract_annual_revenue_cr(symbol: str, cache_mgr: CacheManager) -> Optional[float]:
-    """Reads TTM revenue (in INR Crores) from cached Fundamental/Forensic outputs if available."""
+def _extract_fundamental_context(symbol: str, cache_mgr: CacheManager) -> Dict[str, Any]:
+    """Reads TTM revenue (Cr), market cap (Cr), and sector from cached fundamentals & symbols.json."""
+    sym = symbol.upper().strip()
+    meta = get_symbol_metadata_map().get(sym) or {}
+    sector = str(meta.get("sector") or "")
+    rev_cr: Optional[float] = None
+    mcap_cr: Optional[float] = None
+
     try:
-        fund_out = cache_mgr.get_latest_agent_output(symbol, "Fundamental Analyst Agent") or {}
+        fund_out = cache_mgr.get_latest_agent_output(sym, "Fundamental Analyst Agent") or {}
         raw = fund_out.get("raw_fundamentals") or {}
+        if not raw:
+            cached = cache_mgr.get_cached_fundamentals(sym)
+            if isinstance(cached, dict):
+                raw = cached.get("data") or {}
+        if not sector and raw.get("sector") and raw.get("sector") != "N/A":
+            sector = str(raw.get("sector"))
+        mcap_cr = parse_market_cap_cr(raw.get("market_cap"))
         rev = raw.get("total_revenue") or raw.get("revenue")
         if rev is not None:
             v = float(rev)
             if v > 1e7:  # raw INR -> convert to Crores
-                return round(v / 1e7, 2)
-            if v > 0:
-                return round(v, 2)
+                rev_cr = round(v / 1e7, 2)
+            elif v > 0:
+                rev_cr = round(v, 2)
     except Exception:
         pass
-    return None
+    return {"annual_revenue_cr": rev_cr, "market_cap_cr": mcap_cr, "sector": sector}
+
+
+def _extract_annual_revenue_cr(symbol: str, cache_mgr: CacheManager) -> Optional[float]:
+    """Reads TTM revenue (in INR Crores) from cached Fundamental/Forensic outputs if available."""
+    return _extract_fundamental_context(symbol, cache_mgr)["annual_revenue_cr"]
 
 
 def _evaluate_pre_breakout(symbol: str, hist_engine: HistoricalDataEngine, tech_engine: TechnicalAnalysisEngine, cache_mgr: CacheManager) -> Dict[str, Any]:
@@ -64,13 +87,49 @@ def _evaluate_pre_breakout(symbol: str, hist_engine: HistoricalDataEngine, tech_
         pct_chg = ((close - prev_close) / prev_close * 100.0) if prev_close > 0 else 0.0
 
         delivery_pct = None
+        delivery_avg_20 = None
         if "DELIVERY_PCT" in df_ind.columns and df_ind["DELIVERY_PCT"].notna().any():
-            delivery_pct = float(df_ind["DELIVERY_PCT"].dropna().iloc[-1])
+            deliv_s = df_ind["DELIVERY_PCT"].dropna()
+            delivery_pct = float(deliv_s.iloc[-1])
+            if len(deliv_s) >= 5:
+                delivery_avg_20 = float(deliv_s.tail(20).mean())
+
+        # Silent pre-announcement accumulation footprint: tight coil + high delivery / U-D vol
+        range_ratio = 1.0
+        if len(df_ind) >= 20:
+            h5 = float(df_ind["HIGH_PRICE"].iloc[-5:].max())
+            l5 = float(df_ind["LOW_PRICE"].iloc[-5:].min())
+            h20 = float(df_ind["HIGH_PRICE"].iloc[-20:].max())
+            l20 = float(df_ind["LOW_PRICE"].iloc[-20:].min())
+            if h20 > l20:
+                range_ratio = (h5 - l5) / (h20 - l20)
+
+        ud_ratio = None
+        if len(df_ind) >= 21:
+            c_tail = df_ind["CLOSE_PRICE"].iloc[-21:].astype(float)
+            v_tail = df_ind["VOLUME"].iloc[-21:].astype(float)
+            c_diff = c_tail.diff().iloc[1:]
+            v_move = v_tail.iloc[1:]
+            up_v = float(v_move[c_diff > 0].sum())
+            dn_v = float(v_move[c_diff < 0].sum())
+            ud_ratio = (up_v / dn_v) if dn_v > 0 else (2.0 if up_v > 0 else 1.0)
+
+        high_deliv = delivery_pct is not None and (
+            delivery_pct >= 50.0 or (delivery_avg_20 and delivery_avg_20 > 0 and delivery_pct >= delivery_avg_20 * 1.25)
+        )
+        acc_hits = sum([
+            1 if range_ratio <= 0.55 else 0,
+            1 if high_deliv else 0,
+            1 if (ud_ratio is not None and ud_ratio >= 1.40) else 0,
+        ])
+        accumulation_footprint = acc_hits >= 2
 
         market_ctx = {
             "rvol": round(rvol, 2),
             "delivery_pct": round(delivery_pct, 1) if delivery_pct is not None else None,
             "pct_change": round(pct_chg, 2),
+            "ud_ratio": round(ud_ratio, 2) if ud_ratio is not None else None,
+            "accumulation_footprint": accumulation_footprint,
         }
 
         if -10.0 <= pct_52w <= 0.5:
@@ -83,6 +142,8 @@ def _evaluate_pre_breakout(symbol: str, hist_engine: HistoricalDataEngine, tech_
             signals.append(f"High Delivery ({delivery_pct:.1f}%)")
         if atr_pct <= 4.5:
             signals.append(f"Tight Volatility ({atr_pct:.1f}% ATR)")
+        if accumulation_footprint:
+            signals.append("Silent Accumulation Footprint")
     except Exception:
         pass
 
@@ -116,9 +177,11 @@ class CatalystScannerEngine:
     ) -> Dict[str, Any]:
         """Scores a single announcement deterministically, fuses pre-breakout signals, and persists to SQLite."""
         sym = symbol.upper().strip()
-        from datetime import datetime
-        dt_str = (announced_at or datetime.now().strftime("%Y-%m-%d"))[:10]
-        rev_cr = annual_revenue_cr if annual_revenue_cr is not None else _extract_annual_revenue_cr(sym, self.cache_manager)
+        dt_str = normalize_announced_date(announced_at)
+        f_ctx = _extract_fundamental_context(sym, self.cache_manager)
+        rev_cr = annual_revenue_cr if annual_revenue_cr is not None else f_ctx["annual_revenue_cr"]
+        mcap_cr = f_ctx["market_cap_cr"]
+        sector = f_ctx["sector"]
         recent_cnt = self.cache_manager.get_recent_catalyst_count(sym, days=30)
         pb = _evaluate_pre_breakout(sym, self.hist_engine, self.tech_engine, self.cache_manager)
 
@@ -131,6 +194,8 @@ class CatalystScannerEngine:
             annual_revenue_cr=rev_cr,
             recent_count_30d=recent_cnt,
             market_ctx=pb["market_ctx"],
+            sector=sector,
+            market_cap_cr=mcap_cr,
         )
 
         event = {

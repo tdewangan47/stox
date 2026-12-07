@@ -1379,6 +1379,188 @@ def _compute_fundamental_picks(cache_mgr, universe: str) -> Dict[str, Any]:
     return {"picks": top10, "count": len(top10), "universe": len(symbols_list)}
 
 
+_swing_5d_lock = threading.Lock()
+_swing_5d_scan_cache: Dict[tuple, Dict[str, Any]] = {}
+_swing_5d_bt_cache: Dict[tuple, Dict[str, Any]] = {}
+SWING_5D_RESEARCH_MIN_SECONDS = 900  # 15-minute minimum cadence for catalyst/news re-checks
+
+
+def _swing_5d_markers(cache_mgr) -> tuple:
+    candle_date = ""
+    cat_marker = ""
+    agent_marker = ""
+    try:
+        if callable(getattr(cache_mgr, "get_global_candle_date_marker", None)):
+            candle_date = str(cache_mgr.get_global_candle_date_marker() or "")
+    except Exception:
+        pass
+    try:
+        if callable(getattr(cache_mgr, "get_catalyst_marker", None)):
+            cat_marker = str(cache_mgr.get_catalyst_marker() or "")
+    except Exception:
+        pass
+    try:
+        if callable(getattr(cache_mgr, "get_agent_runs_marker", None)):
+            agent_marker = str(cache_mgr.get_agent_runs_marker() or "")
+    except Exception:
+        pass
+    return candle_date, f"{cat_marker}|{agent_marker}"
+
+
+def _read_kv_json(cache_mgr, key: str) -> Optional[Dict[str, Any]]:
+    if not callable(getattr(cache_mgr, "get_state", None)):
+        return None
+    try:
+        raw = cache_mgr.get_state(key)
+        if isinstance(raw, str) and raw:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict) and "data" in parsed:
+                return parsed
+    except Exception:
+        pass
+    return None
+
+
+def _write_kv_json(cache_mgr, key: str, payload: Dict[str, Any]) -> None:
+    if not callable(getattr(cache_mgr, "set_state", None)):
+        return
+    try:
+        cache_mgr.set_state(key, safe_json_dumps(payload).decode("utf-8"))
+    except Exception:
+        pass
+
+
+def get_swing_5d_response(
+    cache_mgr,
+    universe: str = "midcap250",
+    max_picks: int = 5,
+    include_backtest: bool = False,
+    force_refresh: bool = False,
+) -> Dict[str, Any]:
+    """
+    Returns top 5 daily 5-session momentum setups with Stage-2 deep research verification,
+    plus optional 180D walk-forward backtest stats.
+    Uses marker-keyed SQLite kv_state persistence + stale-while-revalidate caching:
+      - Stage-1 & 180D backtest key off latest completed daily candle date.
+      - Stage-2 research refreshes in background when new catalysts/agent outputs arrive (min 15m cadence).
+    """
+    u = str(universe or "midcap250").lower().strip()
+    if u not in ("curated", "midcap250", "all_nse", "largecap", "nifty100"):
+        u = "midcap250"
+    mp = max(1, min(int(max_picks or 5), 20))
+    inc_bt = bool(include_backtest)
+    key = (u, mp)
+    scan_kv_key = f"swing5d:scan:{u}:{mp}"
+    bt_kv_key = f"swing5d:bt:{u}:{mp}"
+
+    candle_date, research_marker = _swing_5d_markers(cache_mgr)
+    now = time.time()
+
+    def _rebuild_scan() -> Dict[str, Any]:
+        from tools.swing_5d_engine import scan_top_5d_picks
+        c_dt, r_mk = _swing_5d_markers(cache_mgr)
+        scan_res = scan_top_5d_picks(cache_mgr, universe=u, max_picks=mp, min_score=65)
+        entry = {
+            "candle_date": c_dt,
+            "research_marker": r_mk,
+            "ts": time.time(),
+            "data": scan_res,
+        }
+        with _swing_5d_lock:
+            _swing_5d_scan_cache[key] = entry
+        _write_kv_json(cache_mgr, scan_kv_key, entry)
+        return scan_res
+
+    def _rebuild_bt() -> Dict[str, Any]:
+        from tools.swing_5d_engine import backtest_swing_5d
+        c_dt, _ = _swing_5d_markers(cache_mgr)
+        bt_res = backtest_swing_5d(cache_mgr, universe=u, lookback_days=180, max_picks_per_day=mp, min_score=75)
+        entry = {
+            "candle_date": c_dt,
+            "ts": time.time(),
+            "data": bt_res,
+        }
+        with _swing_5d_lock:
+            _swing_5d_bt_cache[key] = entry
+        _write_kv_json(cache_mgr, bt_kv_key, entry)
+        return bt_res
+
+    # 1. Resolve Top-5 Scan (RAM -> SQLite kv_state -> synchronous compute)
+    scan_data: Optional[Dict[str, Any]] = None
+    if not force_refresh:
+        with _swing_5d_lock:
+            scan_hit = _swing_5d_scan_cache.get(key)
+        if scan_hit is None:
+            kv_hit = _read_kv_json(cache_mgr, scan_kv_key)
+            if kv_hit:
+                scan_hit = kv_hit
+                with _swing_5d_lock:
+                    _swing_5d_scan_cache[key] = kv_hit
+        if scan_hit is not None:
+            scan_data = scan_hit.get("data")
+            same_candle = scan_hit.get("candle_date") == candle_date
+            same_research = scan_hit.get("research_marker") == research_marker
+            age_ok = (now - float(scan_hit.get("ts") or 0.0)) < SWING_5D_RESEARCH_MIN_SECONDS
+            if not (same_candle and (same_research or age_ok)):
+                _trigger_bg_refresh(f"swing5d:scan:{u}:{mp}", _rebuild_scan)
+
+    if scan_data is None:
+        scan_data = _rebuild_scan()
+
+    res = dict(scan_data)
+
+    # 2. Resolve 180D Backtest (keyed strictly by candle_date)
+    if inc_bt:
+        bt_data: Optional[Dict[str, Any]] = None
+        if not force_refresh:
+            with _swing_5d_lock:
+                bt_hit = _swing_5d_bt_cache.get(key)
+            if bt_hit is None:
+                kv_bt = _read_kv_json(cache_mgr, bt_kv_key)
+                if kv_bt:
+                    bt_hit = kv_bt
+                    with _swing_5d_lock:
+                        _swing_5d_bt_cache[key] = kv_bt
+            if bt_hit is not None:
+                bt_data = bt_hit.get("data")
+                if bt_hit.get("candle_date") != candle_date:
+                    _trigger_bg_refresh(f"swing5d:bt:{u}:{mp}", _rebuild_bt)
+        if bt_data is None:
+            bt_data = _rebuild_bt()
+        res["backtest"] = bt_data
+
+    return res
+
+
+_trigger_cross_lock = threading.Lock()
+_trigger_cross_cache: Dict[str, Dict[str, Any]] = {}
+TRIGGER_CROSS_CACHE_SECONDS = 30
+
+
+def get_triggered_breakouts_response(
+    cache_mgr,
+    tech_engine=None,
+    universe: str = "monitored",
+) -> Dict[str, Any]:
+    """Cached wrapper around tools.trigger_monitor.scan_triggered_breakouts."""
+    u = str(universe or "monitored").lower().strip()
+    now = time.time()
+    try:
+        marker = cache_mgr.get_agent_runs_marker()
+    except Exception:
+        marker = None
+    with _trigger_cross_lock:
+        hit = _trigger_cross_cache.get(u)
+        if hit and hit.get("marker") == marker and (now - hit["ts"]) < TRIGGER_CROSS_CACHE_SECONDS:
+            return hit["data"]
+
+    from tools.trigger_monitor import scan_triggered_breakouts
+    res = scan_triggered_breakouts(cache_mgr, tech_engine=tech_engine, universe=u, publish_alerts=True)
+    with _trigger_cross_lock:
+        _trigger_cross_cache[u] = {"ts": time.time(), "marker": marker, "data": res}
+    return res
+
+
 _warmer_started = False
 _warmer_lock = threading.Lock()
 
@@ -1419,11 +1601,24 @@ def start_background_cache_warmer(
             get_fundamental_picks_data(cache_mgr, universe="curated")
         except Exception as e:
             print(f"⚠️ [CacheWarmer] fundamental picks warm error: {e}", flush=True)
+        try:
+            get_triggered_breakouts_response(cache_mgr, tech_engine=tech_engine, universe="monitored")
+        except Exception as e:
+            print(f"⚠️ [CacheWarmer] trigger alerts warm error: {e}", flush=True)
+        for u_5d in ("midcap250", "curated"):
+            try:
+                get_swing_5d_response(cache_mgr, universe=u_5d, max_picks=5, include_backtest=False)
+            except Exception as e:
+                print(f"⚠️ [CacheWarmer] swing-5d ({u_5d}) warm error: {e}", flush=True)
         elapsed = time.time() - t0
         return elapsed
 
     def _loop():
         elapsed = _warm_once()
+        _trigger_bg_refresh(
+            "swing5d:bt-startup",
+            lambda: get_swing_5d_response(cache_mgr, universe="midcap250", max_picks=5, include_backtest=True),
+        )
         print(f"⚡ [CacheWarmer] Initial dashboard caches warmed in {elapsed:.2f}s (refresh every {interval_seconds}s).", flush=True)
         while True:
             time.sleep(max(15, int(interval_seconds)))

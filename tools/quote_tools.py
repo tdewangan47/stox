@@ -288,6 +288,11 @@ class QuoteService:
                 "count": len(quotes),
                 "timestamp": datetime.now().isoformat()
             })
+            try:
+                from tools.trigger_monitor import check_live_quote_trigger_crosses
+                check_live_quote_trigger_crosses(self.cache, quotes)
+            except Exception:
+                pass
         self.last_error = "; ".join(errors) if errors and not quotes else (None if quotes else "no providers available")
         return {"quoted": len(quotes), "missing": len(remaining), "sources": used, "errors": errors}
 

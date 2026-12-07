@@ -179,6 +179,12 @@ class Scheduler:
 
             with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
                 list(pool.map(_fetch_news, symbols))
+            try:
+                from api.services import get_swing_5d_response
+                for u in ("midcap250", "curated"):
+                    get_swing_5d_response(self.cache, universe=u, max_picks=5, include_backtest=False, force_refresh=True)
+            except Exception as e:
+                print(f"⚠️ [Scheduler] premarket swing-5d warm warning: {type(e).__name__}: {e}", flush=True)
             summary = f"Pre-market macro & news refresh completed for {len(symbols)} symbols."
             try:
                 events_bus.publish("scheduler", {
@@ -263,6 +269,12 @@ class Scheduler:
             counts = resolve_open_predictions(self.cache)
             pruned = self.cache.prune_agent_runs(PRUNE_KEEP_DAYS)
             print(f"🗓️ [Scheduler] Post-close done. Predictions scored: {counts}; old agent rows pruned: {pruned}", flush=True)
+            try:
+                from api.services import get_swing_5d_response
+                get_swing_5d_response(self.cache, universe="midcap250", max_picks=5, include_backtest=True, force_refresh=True)
+                get_swing_5d_response(self.cache, universe="curated", max_picks=5, include_backtest=False, force_refresh=True)
+            except Exception as e:
+                print(f"⚠️ [Scheduler] postclose swing-5d warm warning: {type(e).__name__}: {e}", flush=True)
             summary = f"Post-close sync & analysis finished for {len(symbols)} symbols."
             try:
                 events_bus.publish("scheduler", {

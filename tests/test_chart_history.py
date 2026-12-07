@@ -65,6 +65,9 @@ class TestChartHistoryIntervals(unittest.TestCase):
         self.assertGreater(len(res["candles"]), 200)
         self.assertLessEqual(len(res["candles"]), 270)
         self.assertEqual(len(res["candles"][0]["date"]), 10)  # YYYY-MM-DD
+        last_c = res["candles"][-1]
+        for key in ("volume", "ema_5", "ema_13", "ema_26"):
+            self.assertIsNotNone(last_c.get(key), f"missing {key}")
 
     def test_weekly_and_monthly_resampling(self):
         res_wk = self.engine.get_chart_data("TESTSYM", limit_days=365, interval="1wk")

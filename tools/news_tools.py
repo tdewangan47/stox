@@ -101,8 +101,9 @@ BUSINESS_CATEGORIES = {
         "badge": "🏭 [Expansion / Capex]",
         "patterns": [
             re.compile(r"\b(?:commissions|commissioned|capacity\s+expansion|new\s+plant|new\s+facility)\b", re.I),
-            re.compile(r"\b(?:commercial\s+production|commercial\s+operations|capex|groundbreaking)\b", re.I),
-            re.compile(r"\b(?:opens|launches)\s+(?:new\s+)?(?:facility|unit|plant|store)\b", re.I),
+            re.compile(r"\b(?:commercial\s+production|commercial\s+operations|capex|groundbreaking|greenfield|brownfield)\b", re.I),
+            re.compile(r"\b(?:opens|launches)\s+(?:new\s+)?(?:facility|unit|plant|store|project|plot)\b", re.I),
+            re.compile(r"\b(?:plot\s+launch|project\s+launch|plotted\s+development|land\s+monetization|township)\b", re.I),
         ]
     },
     "Financial Results": {
@@ -170,9 +171,10 @@ _CRITICAL_SEVERITY_PATTERNS = [
     re.compile(r"\b(?:plant\s+shutdown|credit\s+downgrade|fda\s+warning|import\s+alert|regulatory\s+ban|auditor\s+resign)\b", re.I),
 ]
 _HIGH_SEVERITY_PATTERNS = [
-    re.compile(r"\b(?:mega\s+order|order\s+win|bags?\s+contract|secures?\s+order|order\s+cancellation|cancels?\s+order)\b", re.I),
-    re.compile(r"\b(?:acquires|acquisition|merger|buyback|bonus\s+issue|fda\s+approval|patent\s+granted)\b", re.I),
-    re.compile(r"\b(?:record\s+profit|profit\s+surge|profit\s+slump|tax\s+notice|penalty)\b", re.I),
+    re.compile(r"\b(?:mega\s+order|order\s+win|bags?\s+contract|secures?\s+order|order\s+cancellation|cancels?\s+order|l1\s+bidder|letter\s+of\s+award)\b", re.I),
+    re.compile(r"\b(?:acquires|acquisition|merger|demerger|spin[-\s]?off|buyback|bonus\s+issue|fda\s+approval|usfda|patent\s+granted)\b", re.I),
+    re.compile(r"\b(?:capex|greenfield|plant\s+commissioning|commissioned|plot\s+launch|project\s+launch|plotted\s+development|land\s+monetization)\b", re.I),
+    re.compile(r"\b(?:tcv|promoter\s+buying|open\s+market\s+purchase|record\s+profit|profit\s+surge|profit\s+slump|tax\s+notice|penalty)\b", re.I),
 ]
 _LOW_SEVERITY_PATTERNS = [
     re.compile(r"\b(?:conference|investor\s+meet|analyst\s+call|webinar|agm\s+notice|press\s+clarification)\b", re.I),
@@ -323,6 +325,8 @@ def score_news_items_institutional(
             "neutral": 0,
             "weighted_score": 0.0,
             "critical_alerts": [],
+            "high_severity_alerts": [],
+            "max_severity_tier": "LOW",
             "clustered_items": [],
         }
 
@@ -332,6 +336,9 @@ def score_news_items_institutional(
     weighted_sum = 0.0
     total_wt = 0.0
     critical_alerts: List[str] = []
+    high_severity_alerts: List[str] = []
+    _tier_rank = {"LOW": 0, "STANDARD": 1, "HIGH": 2, "CRITICAL": 3}
+    max_sev_tier = "LOW"
 
     for it in clustered:
         lbl = str(it.get("sentiment_label") or "")
@@ -373,8 +380,13 @@ def score_news_items_institutional(
         it["severity_tier"] = sev_tier
         it["effective_weight"] = round(item_wt, 3)
 
+        if _tier_rank.get(sev_tier, 0) > _tier_rank.get(max_sev_tier, 0):
+            max_sev_tier = sev_tier
+
         if sev_tier == "CRITICAL" and it.get("title"):
             critical_alerts.append(it["title"])
+        elif sev_tier == "HIGH" and it.get("title"):
+            high_severity_alerts.append(it["title"])
 
         weighted_sum += signed * item_wt
         total_wt += item_wt
@@ -390,6 +402,8 @@ def score_news_items_institutional(
         "neutral": neut_cnt,
         "weighted_score": w_score,
         "critical_alerts": critical_alerts,
+        "high_severity_alerts": high_severity_alerts,
+        "max_severity_tier": max_sev_tier,
         "clustered_items": clustered,
     }
 
@@ -413,13 +427,16 @@ class NewsSentimentEngine:
             "commissioning", "approval granted", "patent granted", "debt reduction",
             "dividend", "record profit", "margin expansion", "acquisition", "deal signed",
             "joint venture", "commercial operations", "contract award", "expansion",
-            "growth", "turnaround", "order book", "strong demand", "partnership", "__pos__"
+            "growth", "turnaround", "order book", "strong demand", "partnership",
+            "plot launch", "plotted development", "project launch", "land monetization",
+            "demerger", "usfda approval", "greenfield", "promoter buying", "__pos__"
         ]
         bearish_words = [
             "order cancellation", "profit drop", "profit slump", "loss widens",
             "revenue decline", "plant shutdown", "tax notice", "penalty",
             "investigation", "sebi probe", "fraud", "debt default", "litigation",
             "strike", "credit downgrade", "resignation", "margin contraction",
+            "rescission", "termination",
             "curbs", "ban", "loss", "slump", "deficit", "scam", "delay", "__neg__"
         ]
 

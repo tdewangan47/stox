@@ -717,6 +717,24 @@ async def catalyst_backtest(request: Request) -> Response:
         return _json_response({"error": str(e)}, status_code=500)
 
 
+async def swing_5d(request: Request) -> Response:
+    """GET /api/swing-5d: Top 5 daily 5-session momentum setups + optional walk-forward backtest."""
+    try:
+        from api.services import get_swing_5d_response
+        cache_mgr = _managers["cache_mgr"]
+        qp = request.query_params
+        universe = qp.get("universe", "midcap250").lower().strip()
+        try:
+            max_picks = int(qp.get("limit", "5") or "5")
+        except Exception:
+            max_picks = 5
+        inc_bt = str(qp.get("backtest", "0")).lower() in ("1", "true", "yes")
+        data = await asyncio.to_thread(get_swing_5d_response, cache_mgr, universe, max_picks, inc_bt)
+        return _json_response(data)
+    except Exception as e:
+        return _json_response({"error": str(e), "picks": []}, status_code=500)
+
+
 async def signal_history(request: Request) -> Response:
     """GET /api/signal-history: Per-stock daily history of system calls scored against later prices."""
     try:
@@ -764,6 +782,19 @@ async def tags_delete(request: Request) -> Response:
         return _json_response({"error": str(e)}, status_code=500)
 
 
+async def triggers_crossed(request: Request) -> Response:
+    """GET /api/triggers/crossed?universe=...: Automated breakout trigger-crossed alerts & follow-through score."""
+    try:
+        from api.services import get_triggered_breakouts_response
+        cache_mgr = _managers["cache_mgr"]
+        tech_engine = _managers.get("tech_engine")
+        universe = request.query_params.get("universe", "monitored").lower().strip()
+        data = await asyncio.to_thread(get_triggered_breakouts_response, cache_mgr, tech_engine, universe)
+        return _json_response(data)
+    except Exception as e:
+        return _json_response({"error": str(e), "alerts": []}, status_code=500)
+
+
 async def activity_feed(request: Request) -> Response:
     """GET /api/activity-feed?since_id=0&limit=60: Recent change-feed events."""
     try:
@@ -791,6 +822,7 @@ routes = [
     Route("/api/search-symbol", endpoint=search_symbol, methods=["GET"]),
     Route("/api/portfolio", endpoint=portfolio, methods=["GET"]),
     Route("/api/fundamental-picks", endpoint=fundamental_picks, methods=["GET"]),
+    Route("/api/swing-5d", endpoint=swing_5d, methods=["GET"]),
     Route("/api/signal-history", endpoint=signal_history, methods=["GET"]),
     Route("/api/macro-risk-shield", endpoint=macro_risk_shield, methods=["GET"]),
     Route("/api/market-scanner", endpoint=market_scanner, methods=["GET"]),
@@ -815,6 +847,7 @@ routes = [
     Route("/api/tags/delete", endpoint=tags_delete, methods=["POST"]),
     Route("/api/catalysts/analyze", endpoint=catalyst_analyze, methods=["POST"]),
     Route("/api/catalysts/backtest", endpoint=catalyst_backtest, methods=["GET"]),
+    Route("/api/triggers/crossed", endpoint=triggers_crossed, methods=["GET"]),
     Route("/api/activity-feed", endpoint=activity_feed, methods=["GET"]),
     Route("/favicon.ico", endpoint=favicon, methods=["GET"]),
 ]

@@ -81,6 +81,8 @@ class NewsSentimentAgent:
                 "raw_count": scored["raw_count"],
                 "clustered_count": total,
                 "critical_alerts": scored["critical_alerts"],
+                "high_severity_alerts": scored.get("high_severity_alerts", []),
+                "max_severity_tier": scored.get("max_severity_tier", "LOW"),
             },
             "analysis": analysis_text,
         }

@@ -517,6 +517,9 @@ export interface Candle {
   low?: number;
   close?: number;
   volume?: number;
+  ema_5?: number | null;
+  ema_13?: number | null;
+  ema_26?: number | null;
   sma_20?: number | null;
   sma_50?: number | null;
   sma_200?: number | null;
@@ -608,4 +611,47 @@ export interface PreBreakoutResponse {
   as_of: string;
   advisory_note?: string;
   picks: PatternPick[];
+}
+
+export interface TriggerCrossAlert {
+  symbol: string;
+  name: string;
+  sector: string;
+  pattern_name: string;
+  source: string;
+  status: 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED' | string;
+  action_flag: string;
+  as_of_date: string;
+  trigger_price: number;
+  daily_close: number;
+  current_price: number;
+  crossed_by_pct: number;
+  target_price: number;
+  stop_loss: number;
+  profit_potential_pct: number;
+  risk_pct: number;
+  rr_ratio: number;
+  est_profit_per_1lakh: number;
+  follow_through_score: number;
+  follow_through_grade: 'HIGH' | 'MODERATE' | 'LOW' | string;
+  clv_pct: number;
+  rvol: number;
+  ud_ratio: number;
+  delivery_pct: number | null;
+  ema_aligned: boolean;
+  checklist: string[];
+  cautions: string[];
+  summary: string;
+}
+
+export interface TriggerCrossResponse {
+  universe: string;
+  as_of_date: string | null;
+  total_monitored: number;
+  crossed_count: number;
+  confirmed_count: number;
+  intraday_count: number;
+  high_quality_count: number;
+  watching_near_count: number;
+  alerts: TriggerCrossAlert[];
 }

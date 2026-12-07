@@ -410,6 +410,17 @@ export class ActivityChatComponent implements OnInit, OnDestroy {
         time: timeStr,
       };
     }
+    if (t === 'trigger_crossed') {
+      return {
+        id: `srv-${ev.id}`,
+        category: 'verdict',
+        icon: '🚨',
+        symbol: p.symbol,
+        title: p.action_flag ? `Trigger Crossed • ${p.action_flag}` : 'Breakout Trigger Crossed',
+        detail: p.message || `${p.symbol} crossed Rs.${p.trigger_price} -> Target Rs.${p.target_price} (+${p.profit_potential_pct}%)`,
+        time: timeStr,
+      };
+    }
     if (t === 'pattern_projection_change') {
       return {
         id: `srv-${ev.id}`,

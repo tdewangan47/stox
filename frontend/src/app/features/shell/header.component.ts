@@ -8,7 +8,7 @@ import { CommonModule } from '@angular/common';
 import { AppStore } from '../../core/stores/app.store';
 import { stocksStore, StockUniverse } from '../../core/stores/stocks.store';
 
-export type AppView = 'watchlist' | 'screener' | 'sector' | 'catalysts' | 'tags' | 'history';
+export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalysts' | 'tags' | 'history';
 
 @Component({
   selector: 'app-header',
@@ -39,6 +39,10 @@ export type AppView = 'watchlist' | 'screener' | 'sector' | 'catalysts' | 'tags'
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'watchlist'" (click)="selectUniverse('curated'); closeMenu()">
               <span>📋</span> All Stocks
               <span class="nav-badge" *ngIf="totalStocksCount() > 0">{{ totalStocksCount() }}</span>
+            </button>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'swing5d'" (click)="switchView('swing5d'); closeMenu()">
+              <span>⚡</span> 5-Day Top 5
+              <span class="nav-badge">10-15% SWING</span>
             </button>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'sector'" (click)="switchView('sector'); closeMenu()">
               <span>🧭</span> Sector Research
@@ -522,6 +526,8 @@ export class HeaderComponent implements OnInit {
 
   activeViewLabel(): string {
     switch (this.activeView) {
+      case 'swing5d':
+        return '⚡ 5-Day Top 5';
       case 'sector':
         return '🧭 Sector Research';
       case 'catalysts':

@@ -107,13 +107,25 @@ class MultiAgentWorkflow:
         # Check incremental cache first unless force_refresh is True
         if not force_refresh:
             cached_synth = self.cache_manager.get_latest_agent_output(symbol, "Master Prediction Synthesizer Agent", max_age_hours=12)
-            # Serve the cache only if it was built on the same newest candle (a newer session invalidates it) and
-            # no agent failed (a "degraded" result is recomputed instead of being served for 12h)
+            # Serve the cache only if it was built on the same newest candle (a newer session invalidates it),
+            # no agent failed (a "degraded" result is recomputed instead of being served for 12h),
+            # and no fresher Tier-A/B catalyst arrived since synthesis.
             if (cached_synth
                     and cached_synth.get("as_of_date") == latest_candle
                     and not (cached_synth.get("data_quality") or {}).get("failed_agents")):
-                safe_print(f"⚡ [Cache Hit] Returning incremental cached prediction for {symbol}")
-                return cached_synth
+                cat_fresh = False
+                try:
+                    latest_cat_ts = self.cache_manager.get_latest_catalyst_timestamp(symbol)
+                    if latest_cat_ts:
+                        bulk = self.cache_manager.get_latest_agent_outputs_bulk([symbol])
+                        synth_ts = (bulk.get(symbol, {}).get("Master Prediction Synthesizer Agent") or {}).get("timestamp") or ""
+                        if not synth_ts or latest_cat_ts > synth_ts:
+                            cat_fresh = True
+                except Exception:
+                    pass
+                if not cat_fresh:
+                    safe_print(f"⚡ [Cache Hit] Returning incremental cached prediction for {symbol}")
+                    return cached_synth
 
         safe_print(f"\n🤖 [Pipeline] Starting multi-agent analysis for {symbol} ({company_name})...")
         start_time = time.time()
@@ -309,6 +321,22 @@ class MultiAgentWorkflow:
                         f"{symbol} initial signal: {new_verdict}"
                         + (f" | Stage: {new_stage}" if new_stage else "")
                         + f" @ Rs.{price_now}"
+                    ),
+                })
+
+            if new_stage == "FRESH_BREAKOUT" and new_pb.get("breakout_trigger"):
+                events_bus.publish("trigger_crossed", {
+                    "symbol": symbol,
+                    "status": "CONFIRMED_DAILY_CLOSE",
+                    "action_flag": "BUY CONFIRMED",
+                    "trigger_price": new_pb.get("breakout_trigger"),
+                    "current_price": price_now,
+                    "target_price": new_pb.get("week4_target"),
+                    "stop_loss": new_pb.get("stop_loss"),
+                    "profit_potential_pct": new_pb.get("week4_upside_pct"),
+                    "message": (
+                        f"{symbol} confirmed close above Rs.{new_pb.get('breakout_trigger')} trigger @ Rs.{price_now}"
+                        + (f" -> Target Rs.{new_pb.get('week4_target')} (+{new_pb.get('week4_upside_pct')}%)" if new_pb.get("week4_target") else "")
                     ),
                 })
         except Exception:

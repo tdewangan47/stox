@@ -1303,6 +1303,12 @@ class CacheManager:
             row = conn.execute("SELECT MAX(timestamp) FROM agent_runs_cache").fetchone()
         return row[0] or ""
 
+    def get_global_candle_date_marker(self) -> str:
+        """Newest stored daily candle date across the entire universe."""
+        with self._get_connection() as conn:
+            row = conn.execute("SELECT MAX(date) FROM historical_candles").fetchone()
+        return str(row[0] or "") if row else ""
+
     # --- Live quotes API ---
     def save_quotes(self, quotes: List[Dict[str, Any]]):
         """Upsert latest quotes including Kite VWAP & circuit limits."""
@@ -1459,15 +1465,15 @@ class CacheManager:
                 batch = clean_syms[start:start + 400]
                 placeholders = ",".join("?" for _ in batch)
                 rows = conn.execute(
-                    f"SELECT symbol, date, open, high, low, close, volume FROM historical_candles "
+                    f"SELECT symbol, date, open, high, low, close, volume, delivery_pct FROM historical_candles "
                     f"WHERE symbol IN ({placeholders}) ORDER BY symbol, date DESC",
                     tuple(batch),
                 ).fetchall()
                 grouped: Dict[str, List[tuple]] = {}
-                for sym, dt, o, h, l, c, v in rows:
+                for sym, dt, o, h, l, c, v, deliv in rows:
                     bucket = grouped.setdefault(sym, [])
                     if len(bucket) < lim:
-                        bucket.append((dt, o, h, l, c, v))
+                        bucket.append((dt, o, h, l, c, v, deliv))
                 for sym, desc_rows in grouped.items():
                     desc_rows.reverse()
                     out[sym] = [
@@ -1478,6 +1484,7 @@ class CacheManager:
                             "LOW_PRICE": float(r[3] or r[4] or 0.0),
                             "CLOSE_PRICE": float(r[4] or 0.0),
                             "VOLUME": int(r[5] or 0),
+                            "DELIVERY_PCT": (float(r[6]) if r[6] is not None else None),
                         }
                         for r in desc_rows
                     ]
@@ -2385,7 +2392,26 @@ class CacheManager:
         with self._sector_db_conn() as conn:
             self._ensure_catalyst_table(conn)
             row = conn.execute(
-                "SELECT COUNT(*) FROM catalyst_events WHERE symbol = ? AND announced_at >= ?",
-                (symbol.upper().strip(), cutoff),
+                "SELECT COUNT(*) FROM catalyst_events WHERE symbol = ? AND (announced_at >= ? OR created_at >= ?)",
+                (symbol.upper().strip(), cutoff, cutoff),
             ).fetchone()
         return int(row[0] or 0) if row else 0
+
+    def get_latest_catalyst_timestamp(self, symbol: str) -> Optional[str]:
+        """Returns the latest created_at timestamp for a Tier A or B catalyst for this symbol."""
+        with self._sector_db_conn() as conn:
+            self._ensure_catalyst_table(conn)
+            row = conn.execute(
+                "SELECT MAX(created_at) FROM catalyst_events WHERE symbol = ? AND tier IN ('A', 'B')",
+                (symbol.upper().strip(),),
+            ).fetchone()
+        return str(row[0]) if (row and row[0]) else None
+
+    def get_catalyst_marker(self) -> str:
+        """Lightweight marker combining max id & created_at across catalyst_events."""
+        with self._sector_db_conn() as conn:
+            self._ensure_catalyst_table(conn)
+            row = conn.execute("SELECT MAX(id), MAX(created_at) FROM catalyst_events").fetchone()
+        if not row or (row[0] is None and row[1] is None):
+            return ""
+        return f"{row[0] or 0}:{row[1] or ''}"

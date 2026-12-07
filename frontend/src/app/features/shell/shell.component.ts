@@ -14,6 +14,7 @@ import { SectorResearchComponent } from '../sector-research/sector-research.comp
 import { CatalystRadarComponent } from '../catalyst-radar/catalyst-radar.component';
 import { TagManagerComponent } from '../tags/tag-manager.component';
 import { SignalHistoryComponent } from '../history/signal-history.component';
+import { Swing5dComponent } from '../swing-5d/swing-5d.component';
 import { PortfolioModalComponent } from '../dashboard/portfolio-modal.component';
 import { StockDetailModalComponent } from '../dashboard/stock-detail-modal.component';
 import { ActivityChatComponent } from './activity-chat.component';
@@ -34,6 +35,7 @@ import { AppStore } from '../../core/stores/app.store';
     CatalystRadarComponent,
     TagManagerComponent,
     SignalHistoryComponent,
+    Swing5dComponent,
     PortfolioModalComponent,
     StockDetailModalComponent,
     ActivityChatComponent,
@@ -89,6 +91,9 @@ import { AppStore } from '../../core/stores/app.store';
 
         <!-- Daily Signal History (track record) -->
         <app-signal-history *ngIf="activeView() === 'history'"></app-signal-history>
+
+        <!-- 5-Day Top 5 Momentum Breakout Picks -->
+        <app-swing-5d *ngIf="activeView() === 'swing5d'"></app-swing-5d>
       </main>
 
       <!-- Portfolio Diagnostics Modal -->

@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional
 
 import requests
 
+from tools.catalyst_profiles import normalize_announced_date
 from tools.catalyst_scorer import classify_catalyst_category, extract_deal_value_cr
 
 
@@ -57,7 +58,7 @@ def fetch_nse_announcements(limit: int = 60, timeout: float = 6.0) -> List[Dict[
             if not sym or not title:
                 continue
             dt_raw = str(it.get("an_dt") or it.get("sort_date") or datetime.now().strftime("%Y-%m-%d"))
-            announced_at = dt_raw[:10]
+            announced_at = normalize_announced_date(dt_raw)
             cat = classify_catalyst_category(title, att_text)
             results.append({
                 "event_hash": make_event_hash("NSE", sym, announced_at, title),
@@ -96,7 +97,7 @@ def fetch_bse_announcements(limit: int = 40, timeout: float = 6.0) -> List[Dict[
             title = str(it.get("HEADLINE") or it.get("NEWSSUB") or "").strip()
             if not sym or not title:
                 continue
-            dt_raw = str(it.get("NEWS_DT") or datetime.now().strftime("%Y-%m-%d"))[:10]
+            dt_raw = normalize_announced_date(it.get("NEWS_DT") or datetime.now().strftime("%Y-%m-%d"))
             summary = str(it.get("MORE") or "")[:500]
             cat = classify_catalyst_category(title, summary)
             results.append({

@@ -21,6 +21,17 @@ from storage.cache_manager import CacheManager
 from tools.indicators import snap_nse_tick
 from tools.events_tools import evaluate_pre_event_guardrail
 from tools.macro_tools import apply_sector_macro_beta
+from tools.catalyst_profiles import (
+    CAP_PROFILE_WEIGHTS,
+    SYNTH_LEVEL_PROFILES,
+    catalyst_age_days,
+    catalyst_recency_weight,
+    classify_cap_profile,
+    classify_sector_bucket,
+    detect_catalyst_polarity,
+    match_sector_catalyst,
+    parse_market_cap_cr,
+)
 
 _CAPITAL_MARKETS_RE = re.compile(
     r"\b(capital markets|fintech|exchange|exchanges|depository|broking|brokerage|wealth|asset management|amc|credit rating)\b",
@@ -46,6 +57,7 @@ EVIDENCE_WEIGHTS = {
     "momentum": 1.0,     # RSI-14 regime
     "volume": 0.8,       # RVOL — volume confirmation of a move
     "news": 1.0,         # net headline sentiment
+    "catalyst": 2.2,     # primary exchange filings (NSE/BSE/PIB Reg-30)
     "macro": 1.0,        # global backdrop for Indian equities
     "fundamental": 1.0,  # P/E valuation label + ROE
     "historical": 0.5,   # 30-day price momentum
@@ -229,9 +241,9 @@ def _volume_signal(
             val -= 0.3
             parts.append(f"institutional distribution (20d U/D vol {ud_ratio:.2f}x)")
 
+    is_down_day = day_change_pct is not None and day_change_pct <= -0.5
     if delivery_pct is not None:
         high_rel = bool(delivery_avg and delivery_avg > 0 and delivery_pct >= delivery_avg * 1.25)
-        is_down_day = day_change_pct is not None and day_change_pct <= -0.5
         if delivery_pct >= 55.0 or high_rel:
             if is_down_day:
                 val -= 0.20
@@ -245,6 +257,13 @@ def _volume_signal(
             else:
                 val -= 0.15
             parts.append(f"low-delivery intraday churn ({delivery_pct:.0f}%)")
+
+    high_deliv_acc = delivery_pct is not None and (
+        delivery_pct >= 50.0 or (delivery_avg and delivery_avg > 0 and delivery_pct >= delivery_avg * 1.25)
+    )
+    if (not is_down_day) and high_deliv_acc and ud_ratio is not None and ud_ratio >= 1.40:
+        val += 0.15
+        parts.append("silent pre-announcement accumulation footprint")
 
     if not parts:
         return None
@@ -293,16 +312,140 @@ def _news_signal(news: Optional[dict]) -> Optional[Tuple[float, str]]:
         return None
     bull, bear = int(news.get("bullish") or 0), int(news.get("bearish") or 0)
     weighted_sc = _to_float(news.get("weighted_score"))
+    has_critical = bool(news.get("critical_alerts"))
+    has_high = bool(news.get("high_severity_alerts")) or str(news.get("max_severity_tier") or "").upper() == "HIGH"
+
     if weighted_sc is not None:
-        # Few unique stories are weak evidence: full weight from 3 deduplicated clusters up
-        value = _clamp(weighted_sc * min(1.0, total / 3.0))
+        if has_critical:
+            # Breaking critical alerts (SEBI probe, default, shutdown, mega M&A) bypass multi-story dilution
+            value = _clamp(weighted_sc * 1.25)
+        elif has_high:
+            # High-impact single corporate announcements (capex, plot launch, order win, USFDA) avoid 1/3 penalty
+            value = _clamp(weighted_sc * max(0.85, min(1.0, total / 2.0)))
+        else:
+            value = _clamp(weighted_sc * min(1.0, total / 3.0))
         note = f"news weighted {weighted_sc:+.2f} ({bull} bull / {bear} bear across {total} stories)"
-        if news.get("critical_alerts"):
+        if has_critical:
             note += " [CRITICAL corporate alert]"
+        elif has_high:
+            note += " [HIGH-IMPACT corporate catalyst]"
         return value, note
+
     net = (bull - bear) / total
-    value = _clamp(net * min(1.0, total / 3.0))
-    return value, f"news {bull} bullish vs {bear} bearish of {total}"
+    scale = 1.0 if has_critical else (max(0.85, min(1.0, total / 2.0)) if has_high else min(1.0, total / 3.0))
+    value = _clamp(net * scale)
+    note = f"news {bull} bullish vs {bear} bearish of {total}"
+    if has_critical:
+        note += " [CRITICAL corporate alert]"
+    elif has_high:
+        note += " [HIGH-IMPACT corporate catalyst]"
+    return value, note
+
+
+def _evaluate_catalysts(
+    catalysts: Optional[List[dict]],
+    sector: str = "",
+    cap_profile: str = "MID_SMALL_CAP",
+    pre_acc_ok: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """
+    Aggregates recent primary-exchange catalyst_events (NSE/BSE/PIB) into a deterministic
+    evidence signal in [-1, +1] with sector-specific multipliers and polarity safety.
+    """
+    if not catalysts or not isinstance(catalysts, list):
+        return None
+
+    scored_items: List[Dict[str, Any]] = []
+    for ev in catalysts:
+        if not isinstance(ev, dict):
+            continue
+        title = str(ev.get("title") or "").strip()
+        summary = str(ev.get("summary") or "").strip()
+        cat = str(ev.get("category") or "ROUTINE").upper().strip()
+        total_sc = _to_float(ev.get("total_score")) or 0.0
+        if cat == "ROUTINE" and total_sc < 65.0:
+            continue
+
+        age = catalyst_age_days(ev)
+        rec_wt = catalyst_recency_weight(age)
+        if rec_wt <= 0.0:
+            continue
+
+        pol = str(ev.get("polarity") or detect_catalyst_polarity(title, summary, cat)).upper()
+        sign = -1.0 if pol == "BEARISH" else 1.0
+        tier = str(ev.get("tier") or ("A" if total_sc >= 80 else "B" if total_sc >= 65 else "C")).upper()
+        base_str = _clamp(total_sc / 100.0, 0.35, 1.0)
+        tier_mult = 1.15 if tier == "A" else (1.0 if tier == "B" else 0.75)
+
+        sec_match = match_sector_catalyst(
+            sector=sector,
+            text=f"{title} {summary}",
+            deal_value_cr=_to_float(ev.get("deal_value_cr")),
+            annual_revenue_cr=_to_float(ev.get("annual_revenue_cr")),
+        )
+        sec_mult = sec_match["signal_multiplier"] if pol == "BULLISH" else 1.0
+        signed_val = sign * _clamp(base_str * rec_wt * tier_mult * sec_mult, 0.0, 1.0)
+
+        scored_items.append({
+            "title": title,
+            "source": str(ev.get("source") or "NSE").upper(),
+            "category": cat,
+            "tier": tier,
+            "total_score": total_sc,
+            "pol": pol,
+            "rec_wt": rec_wt,
+            "base_str": base_str,
+            "signed_val": signed_val,
+            "sector_bucket": sec_match["sector_bucket"],
+            "sector_tags": sec_match["matched_keywords"],
+            "pre_breakout_match": bool(ev.get("pre_breakout_match")),
+        })
+
+    if not scored_items:
+        return None
+
+    scored_items.sort(key=lambda x: (abs(x["signed_val"]), x["total_score"]), reverse=True)
+    top = scored_items[0]
+
+    bear_critical = [
+        e for e in scored_items
+        if e["pol"] == "BEARISH" and (e["tier"] in ("A", "B") or e["total_score"] >= 65.0)
+    ]
+    if bear_critical:
+        top_bear = min(bear_critical, key=lambda x: x["signed_val"])
+        agg_val = top_bear["signed_val"]
+        top = top_bear
+    elif len(scored_items) == 1:
+        agg_val = top["signed_val"]
+    else:
+        top_slice = scored_items[:3]
+        w_sum = sum(e["signed_val"] * (e["rec_wt"] * e["base_str"]) for e in top_slice)
+        w_tot = sum((e["rec_wt"] * e["base_str"]) for e in top_slice)
+        agg_val = (w_sum / w_tot) if w_tot > 0 else top["signed_val"]
+        if top["pol"] == "BULLISH" and top["tier"] == "A":
+            agg_val = max(agg_val, top["signed_val"] * 0.9)
+
+    has_tier_a_bull = any(e["pol"] == "BULLISH" and e["tier"] == "A" for e in scored_items)
+    snippet = top["title"][:72] + ("..." if len(top["title"]) > 72 else "")
+    sec_tag = f" [{', '.join(top['sector_tags'][:2])}]" if top["sector_tags"] else ""
+    acc_tag = " + silent accumulation footprint" if ((pre_acc_ok or top["pre_breakout_match"]) and agg_val > 0) else ""
+    note = (
+        f"Tier-{top['tier']} {top['source']} catalyst ({top['category']}, "
+        f"{top['total_score']:.0f}/100): {snippet}{sec_tag}{acc_tag}"
+    )
+    if bear_critical:
+        note += " [BEARISH CATALYST]"
+
+    return {
+        "value": round(_clamp(agg_val), 3),
+        "note": note,
+        "top_event": top,
+        "has_tier_a_bull": has_tier_a_bull,
+        "has_bearish_critical": bool(bear_critical),
+        "sector_bucket": top["sector_bucket"],
+        "sector_tags": top["sector_tags"],
+        "count": len(scored_items),
+    }
 
 
 def _macro_signal(macro: Optional[dict], sector: str = "") -> Optional[Tuple[float, str]]:
@@ -439,9 +582,26 @@ def score_evidence(
     top_pattern: Optional[dict],
     context: Optional[dict] = None,
     all_patterns: Optional[list] = None,
+    symbol: str = "",
+    cap_profile: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Weighted evidence score. Returns score, per-signal breakdown, agreement and coverage."""
     ctx = context or {}
+    fund_ctx = ctx.get("fundamental") or {}
+    sector = str(fund_ctx.get("sector") or ctx.get("sector") or "")
+    mcap_cr = parse_market_cap_cr(fund_ctx.get("market_cap"))
+
+    eff_cap_profile: Optional[str] = None
+    if cap_profile in CAP_PROFILE_WEIGHTS:
+        eff_cap_profile = cap_profile
+    elif ctx.get("cap_profile") in CAP_PROFILE_WEIGHTS:
+        eff_cap_profile = ctx.get("cap_profile")
+    elif symbol or mcap_cr is not None:
+        eff_cap_profile = classify_cap_profile(symbol=symbol, market_cap_cr=mcap_cr)
+
+    active_weights = CAP_PROFILE_WEIGHTS[eff_cap_profile] if eff_cap_profile else EVIDENCE_WEIGHTS
+    total_possible_weight = sum(active_weights.values())
+
     sma50_val = _to_float(raw_tech.get("sma_50"))
     sma200_val = _to_float(raw_tech.get("sma_200"))
     adx_val = _to_float(raw_tech.get("adx_14"))
@@ -451,6 +611,27 @@ def score_evidence(
             trend_regime = "strong_bull"
         elif lp < sma50_val < sma200_val:
             trend_regime = "strong_bear"
+
+    deliv_pct = _to_float(raw_tech.get("delivery_pct"))
+    deliv_avg = _to_float(raw_tech.get("delivery_pct_20d_avg"))
+    ud_val = _to_float(raw_tech.get("up_down_vol_ratio"))
+    day_chg = _to_float(raw_tech.get("day_change_pct"))
+    is_down_day = day_chg is not None and day_chg <= -0.5
+    high_deliv_acc = deliv_pct is not None and (
+        deliv_pct >= 50.0 or (deliv_avg and deliv_avg > 0 and deliv_pct >= deliv_avg * 1.25)
+    )
+    pre_acc_ok = bool(
+        raw_tech.get("accumulation_footprint")
+        or ((not is_down_day) and high_deliv_acc and ud_val is not None and ud_val >= 1.40)
+    )
+
+    cat_meta = _evaluate_catalysts(
+        ctx.get("catalysts"),
+        sector=sector,
+        cap_profile=eff_cap_profile or "MID_SMALL_CAP",
+        pre_acc_ok=pre_acc_ok,
+    )
+    cat_sig = (cat_meta["value"], cat_meta["note"]) if cat_meta else None
 
     signals: Dict[str, Optional[Tuple[float, str]]] = {
         "pattern": _pattern_signal(top_pattern, all_patterns=all_patterns),
@@ -470,13 +651,14 @@ def score_evidence(
         ),
         "volume": _volume_signal(
             _to_float(raw_tech.get("rvol")),
-            _to_float(raw_tech.get("up_down_vol_ratio")),
-            _to_float(raw_tech.get("day_change_pct")),
-            delivery_pct=_to_float(raw_tech.get("delivery_pct")),
-            delivery_avg=_to_float(raw_tech.get("delivery_pct_20d_avg")),
+            ud_val,
+            day_chg,
+            delivery_pct=deliv_pct,
+            delivery_avg=deliv_avg,
         ),
         "news": _news_signal(ctx.get("news")),
-        "macro": _macro_signal(ctx.get("macro"), sector=str((ctx.get("fundamental") or {}).get("sector") or "")),
+        "catalyst": cat_sig,
+        "macro": _macro_signal(ctx.get("macro"), sector=sector),
         "fundamental": _fundamental_signal(ctx.get("fundamental")),
         "historical": _historical_signal(ctx.get("historical")),
     }
@@ -488,22 +670,30 @@ def score_evidence(
         if sig is None:
             continue
         value, note = sig
-        weight = EVIDENCE_WEIGHTS[name]
+        weight = active_weights[name]
         weighted_sum += value * weight
         used_weight += weight
         breakdown.append({"signal": name, "value": round(value, 3), "weight": weight, "note": note})
 
     score = round(weighted_sum / used_weight, 3) if used_weight > 0 else 0.0
-    coverage = used_weight / TOTAL_WEIGHT
+    coverage = used_weight / total_possible_weight
 
     sign = 1 if score > 0 else -1 if score < 0 else 0
     significant = [b for b in breakdown if abs(b["value"]) >= SIGNIFICANT_SIGNAL]
     agreeing = [b for b in significant if sign != 0 and (b["value"] > 0) == (sign > 0)]
     agreement = (len(agreeing) / len(significant)) if (significant and sign != 0) else 0.0
-    # One point per agreeing signal; a strong confirmed chart pattern is worth two on its own
+    # One point per agreeing signal; a strong confirmed chart pattern or Tier-A catalyst counts as two
     support_points = len(agreeing) + sum(
         1 for b in agreeing if b["signal"] == "pattern" and abs(b["value"]) >= STRONG_PATTERN_QUALITY
     )
+    if cat_meta and cat_meta.get("has_tier_a_bull") and sign > 0 and any(
+        b["signal"] == "catalyst" and b["value"] > 0 for b in agreeing
+    ):
+        support_points += 1
+    news_ctx = ctx.get("news") or {}
+    if ((cat_meta and cat_meta.get("has_bearish_critical")) or news_ctx.get("critical_alerts")) and sign < 0:
+        if any(b["signal"] in ("catalyst", "news") and b["value"] < 0 for b in agreeing):
+            support_points += 1
 
     # Confidence: conviction (|score|), breadth of agreement and data coverage. Rule-based, not a probability.
     conf_pct = int(round(40 + 35 * min(1.0, abs(score) / 0.6) + 15 * agreement + 10 * coverage))
@@ -517,6 +707,10 @@ def score_evidence(
         "significant": len(significant),
         "coverage": round(coverage, 3),
         "confidence_pct": conf_pct,
+        "cap_profile": eff_cap_profile or "MID_SMALL_CAP",
+        "sector_catalyst_bucket": (cat_meta or {}).get("sector_bucket") or classify_sector_bucket(sector),
+        "catalyst_meta": cat_meta,
+        "accumulation_footprint": pre_acc_ok,
     }
 
 
@@ -640,12 +834,35 @@ class MasterPredictionSynthesizerAgent:
         earnings_str = f"Next results: {earnings_date}" if earnings_date else ""
         earnings_clause = f" {earnings_str}." if earnings_str else ""
 
-        # Step 1: weighted evidence -> verdict + confidence (+ pre-event & surveillance guardrails)
-        ev = score_evidence(lp, raw_tech, top_pattern, context, all_patterns=detected_patterns)
+        # Step 1: weighted evidence -> verdict + confidence (+ pre-event, critical alert & surveillance guardrails)
+        ctx_dict = context or {}
+        fund_mcap_cr = parse_market_cap_cr((ctx_dict.get("fundamental") or {}).get("market_cap"))
+        cap_profile = ctx_dict.get("cap_profile") or classify_cap_profile(symbol=symbol, market_cap_cr=fund_mcap_cr)
+        ev = score_evidence(
+            lp,
+            raw_tech,
+            top_pattern,
+            context,
+            all_patterns=detected_patterns,
+            symbol=symbol,
+            cap_profile=cap_profile,
+        )
         verdict = _verdict_from_score(ev["score"])
         if verdict != "HOLD" and ev["support_points"] < MIN_SUPPORT_POINTS:
             verdict = "HOLD"   # a single weak signal (e.g. trend alone) is not enough to act on
         conf_pct = ev["confidence_pct"]
+
+        cat_meta = ev.get("catalyst_meta") or {}
+        news_ctx = ctx_dict.get("news") or {}
+        news_crit_bear = bool(
+            news_ctx.get("critical_alerts")
+            and (_to_float(news_ctx.get("weighted_score")) or 0.0) <= -0.35
+        )
+        critical_bear_override = bool(cat_meta.get("has_bearish_critical") or news_crit_bear)
+        if critical_bear_override and verdict in ("BUY", "ACCUMULATE"):
+            verdict = "HOLD"
+        if critical_bear_override:
+            conf_pct = min(conf_pct, 60)
 
         guardrail = evaluate_pre_event_guardrail(events_data)
         if guardrail["earnings_guardrail_active"]:
@@ -664,34 +881,43 @@ class MasterPredictionSynthesizerAgent:
         tick = 0.01 if lp < 250.0 else 0.05
         atr_val = _to_float(raw_tech.get("atr_14")) or _to_float(raw_risk.get("atr_14"))
         div_ps = guardrail.get("dividend_per_share") if guardrail.get("ex_div_guardrail_active") else None
+        lvl_prof = SYNTH_LEVEL_PROFILES.get(cap_profile, SYNTH_LEVEL_PROFILES["MID_SMALL_CAP"])
 
         # Step 2: levels strictly aligned with the verdict & snapped to NSE exchange ticks
         rr_ratio = 1.0
         if verdict in ("BUY", "ACCUMULATE"):
             # Bullish: target MUST be above price, stop MUST be below price
-            # Cap short-term swing target at +20% (multi-month saucer/cup targets > +20% are scaled to swing horizon)
-            if raw_p_target and lp < raw_p_target <= lp * 1.20:
+            # Cap short-term swing target by cap-size profile (+12% Large Cap, +20% Mid/Small Cap)
+            tp_cap = lp * lvl_prof["swing_tp_cap_mult"]
+            tp_fb = max(suggested_tp, lp * lvl_prof["swing_tp_fallback_mult"])
+            if raw_p_target and lp < raw_p_target <= tp_cap:
                 target = round(raw_p_target, 2)
-            elif raw_p_target and raw_p_target > lp * 1.20:
-                target = round(min(raw_p_target, max(suggested_tp, lp * 1.15)), 2)
+            elif raw_p_target and raw_p_target > tp_cap:
+                target = round(min(raw_p_target, tp_fb), 2)
             else:
-                target = suggested_tp
+                target = round(min(suggested_tp, tp_cap), 2) if cap_profile == "LARGE_CAP" else suggested_tp
             if raw_p_sl and lp * 0.75 <= raw_p_sl < lp:
                 sl = round(raw_p_sl, 2)
             else:
                 sl = suggested_sl
 
-            # ATR-Adaptive Stop Loss bounds (falls back to 3.5%-8.0% when ATR absent)
+            # Cap-profile ATR-Adaptive Stop Loss bounds
             if atr_val is not None and atr_val > 0:
                 atr_pct = atr_val / lp
-                min_risk_pct = max(0.015, min(0.06, 1.5 * atr_pct))
-                max_risk_pct = max(min_risk_pct + 0.015, min(0.12, 3.0 * atr_pct))
+                min_risk_pct = max(
+                    lvl_prof["min_risk_floor"],
+                    min(lvl_prof["max_risk_cap"] * 0.5, lvl_prof["atr_min_risk_mult"] * atr_pct),
+                )
+                max_risk_pct = max(
+                    min_risk_pct + 0.015,
+                    min(lvl_prof["max_risk_cap"], lvl_prof["atr_max_risk_mult"] * atr_pct),
+                )
                 sl = max(round(lp * (1.0 - max_risk_pct), 2), min(sl, round(lp * (1.0 - min_risk_pct), 2)))
             else:
-                if sl > round(lp * 0.965, 2):
-                    sl = round(lp * 0.962, 2)
-                if sl < round(lp * 0.92, 2):
-                    sl = round(lp * 0.925, 2)
+                if sl > round(lp * lvl_prof["no_atr_sl_hi"], 2):
+                    sl = round(lp * (lvl_prof["no_atr_sl_hi"] - 0.003), 2)
+                if sl < round(lp * lvl_prof["no_atr_sl_lo"], 2):
+                    sl = round(lp * (lvl_prof["no_atr_sl_lo"] + 0.005), 2)
 
             if div_ps and div_ps > 0:
                 sl = max(0.05, sl - min(div_ps, lp * 0.08))
@@ -701,7 +927,7 @@ class MasterPredictionSynthesizerAgent:
                 sl = round(max(0.05, lp - tick), 2)
 
             risk_dist = max(0.01, lp - sl)
-            min_target = snap_nse_tick(lp + 1.8 * risk_dist, direction="up")
+            min_target = snap_nse_tick(lp + lvl_prof["min_rr"] * risk_dist, direction="up")
             target = snap_nse_tick(target, direction="nearest")
             if target < min_target or target <= lp:
                 target = min_target
@@ -844,6 +1070,10 @@ class MasterPredictionSynthesizerAgent:
                 rationale = f"HOLD (accumulate on dips) for {symbol}. {basis}{earnings_clause}"
                 action = f"Accumulate on dips in {entry} with protective stop loss at Rs. {sl} targeting Rs. {target}."
 
+        if critical_bear_override:
+            rationale += " [CRITICAL ALERT OVERRIDE: High-severity negative corporate/regulatory disclosure blocks bullish entry.]"
+            action += " [CRITICAL ALERT OVERRIDE: Hold off fresh long entries until regulatory/corporate risk resolves.]"
+
         if surv_flag:
             note_txt = surv_warning or "NSE surveillance or recent circuit-lock activity detected"
             rationale += f" Caution: {note_txt}; confidence capped due to liquidity/circuit risk."
@@ -885,6 +1115,7 @@ class MasterPredictionSynthesizerAgent:
                 "projection_summary": top_pattern.get("projection_summary"),
             }
 
+        catalyst_summary = (ev.get("catalyst_meta") or {}).get("note") or ""
         return {
             "action_verdict": verdict,
             "confidence_rating": conf,
@@ -910,6 +1141,10 @@ class MasterPredictionSynthesizerAgent:
             "evidence_score": ev["score"],
             "evidence_breakdown": ev["breakdown"],
             "data_coverage_pct": round(ev["coverage"] * 100),
+            "cap_profile": cap_profile,
+            "sector_catalyst_bucket": ev.get("sector_catalyst_bucket", "GENERAL"),
+            "catalyst_summary": catalyst_summary,
+            "accumulation_footprint": bool(ev.get("accumulation_footprint")),
         }
 
     # ----------------------------------------------------------------------------------------------
@@ -961,11 +1196,27 @@ class MasterPredictionSynthesizerAgent:
             except Exception:
                 pass
 
+        catalysts_list: List[dict] = []
+        try:
+            raw_cats = self.cache_manager.get_catalyst_events(symbol=symbol, limit=15)
+            if isinstance(raw_cats, list):
+                catalysts_list = raw_cats
+        except Exception:
+            catalysts_list = []
+
+        cap_profile = classify_cap_profile(
+            symbol=symbol,
+            market_cap_cr=parse_market_cap_cr(fund_ctx.get("market_cap")),
+        )
+
         context = {
             "news": self._news_context(agent_outputs.get("news_sentiment", {})),
+            "catalysts": catalysts_list,
             "macro": agent_outputs.get("macro", {}).get("macro_sentiment"),
             "fundamental": fund_ctx or None,
             "historical": raw_hist,
+            "cap_profile": cap_profile,
+            "sector": eff_sector or "",
         }
 
         parsed = self.compute_quantitative_verdict(
@@ -1081,8 +1332,10 @@ class MasterPredictionSynthesizerAgent:
             swing_parts.append(f"{pct_52w:.1f}% from 52W High")
         swing_levels_display = " • ".join(swing_parts) if swing_parts else "Consolidation Range"
 
-        # Verified Business News Catalysts
+        # Verified Business News & Primary Corporate Catalysts
         news_analysis = agent_outputs.get("news_sentiment", {}).get("analysis", "")
+        cat_summary = parsed.get("catalyst_summary") or ""
+        cat_line = f"**⚡ Primary Corporate Catalysts**: {cat_summary}\n" if cat_summary else ""
         order_line = f"**📦 Order Pipeline / Backlog**: {order_catalyst}\n" if order_catalyst else ""
         news_line = f"**📰 Verified Business Activity**: {news_analysis}\n" if news_analysis else ""
 
@@ -1104,7 +1357,7 @@ class MasterPredictionSynthesizerAgent:
 
 **📌 Key Rationale**: {parsed.get('key_rationale', '')}
 **⚡ Action Plan**: {parsed.get('actionable_recommendation', '')}
-{order_line}{news_line}*Confidence is a rule-based measure of signal agreement and data coverage, not a calibrated probability.*
+{cat_line}{order_line}{news_line}*Confidence is a rule-based measure of signal agreement and data coverage, not a calibrated probability.*
 
 ---
 ### 📈 LONG-TERM OUTLOOK ({lt_horizon})
