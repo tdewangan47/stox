@@ -6,6 +6,7 @@ and the persistent SQLite task queue.
 """
 
 import os
+import re
 import json
 import sqlite3
 import threading
@@ -24,6 +25,272 @@ _CATALOG_CACHE: Dict[str, Any] = {"loaded": False, "items": []}
 _REMOTE_SEARCH_LOCK = threading.Lock()
 _REMOTE_SEARCH_CACHE: Dict[str, Tuple[float, List[Dict[str, Any]]]] = {}
 _REMOTE_SEARCH_TTL = 600.0
+
+_GENERIC_SECTORS = {
+    "",
+    "indian equities",
+    "equities",
+    "general",
+    "other",
+    "unknown",
+    "n/a",
+    "none",
+    "unclassified",
+    "other / diversified",
+}
+
+_YAHOO_INDUSTRY_MAP: Dict[str, Tuple[str, str, str]] = {
+    "railroads": ("Capital Goods", "Railway Wagons & Rolling Stock", "Infra Buildout"),
+    "aerospace & defense": ("Aerospace & Defence", "Defence & Aerospace Systems", "Defence"),
+    "banks - regional": ("Banking & Financial Services", "Commercial & Retail Banking", "Credit & Finance"),
+    "banks - diversified": ("Banking & Financial Services", "Commercial & Retail Banking", "Credit & Finance"),
+    "credit services": ("Banking & Financial Services", "NBFC & Consumer Lending", "Credit & Finance"),
+    "mortgage finance": ("Banking & Financial Services", "Housing Finance", "Credit & Finance"),
+    "capital markets": ("Capital Markets", "Broking, Exchanges & Asset Management", "Credit & Finance"),
+    "financial data & stock exchanges": ("Capital Markets", "Exchanges & Market Infrastructure", "Credit & Finance"),
+    "asset management": ("Financial Services", "Wealth & Asset Management", "Credit & Finance"),
+    "insurance - life": ("Banking & Financial Services", "Life Insurance & Protection", "Credit & Finance"),
+    "insurance - property & casualty": ("Banking & Financial Services", "General Insurance", "Credit & Finance"),
+    "insurance - diversified": ("Banking & Financial Services", "Insurance & Financial Protection", "Credit & Finance"),
+    "insurance brokers": ("Banking & Financial Services", "Insurance Broking & Services", "Credit & Finance"),
+    "information technology services": ("IT & Digital", "IT Services & Digital Engineering", "Digital & AI"),
+    "software - application": ("IT & Digital", "Enterprise Software & SaaS", "Digital & AI"),
+    "software - infrastructure": ("IT & Digital", "Cloud & Infrastructure Software", "Digital & AI"),
+    "semiconductors": ("Semiconductors", "Semiconductors & Chip Design", "Semiconductors"),
+    "semiconductor equipment & materials": ("Semiconductors", "Semiconductor Equipment & Materials", "Semiconductors"),
+    "electronic components": ("Electronics Manufacturing", "EMS & Electronic Components", "Semiconductors"),
+    "computer hardware": ("Technology Hardware", "Servers, HPC & Hardware Systems", "AI & Data Centres"),
+    "communication equipment": ("Telecom Infrastructure", "Telecom & Network Equipment", "Telecom & Data"),
+    "electrical equipment & parts": ("Electrical Equipment", "Transformers, Switchgear & Cables", "Grid & Electrification"),
+    "specialty industrial machinery": ("Capital Goods", "Industrial Machinery & Equipment", "Capex & Automation"),
+    "farm & heavy construction machinery": ("Capital Goods", "Heavy Construction & Mining Equipment", "Infra Buildout"),
+    "metal fabrication": ("Precision Engineering", "Metal Fabrication & Industrial Parts", "Capex & Automation"),
+    "tools & accessories": ("Industrial Machinery", "Industrial Tools & Machining", "Capex & Automation"),
+    "engineering & construction": ("Infrastructure & Logistics", "Engineering, Procurement & Construction", "Infra Buildout"),
+    "building materials": ("Building Materials", "Cement & Building Materials", "Infra Buildout"),
+    "building products & equipment": ("Building Materials", "Building Products & Piping", "Urbanisation"),
+    "steel": ("Metals & Mining", "Steel & Ferrous Metals", "Infra Buildout"),
+    "aluminum": ("Metals & Mining", "Aluminium & Non-Ferrous Metals", "Critical Minerals"),
+    "copper": ("Metals & Mining", "Copper & Industrial Metals", "Critical Minerals"),
+    "other industrial metals & mining": ("Metals & Mining", "Metals, Mining & Smelting", "Critical Minerals"),
+    "gold": ("Metals & Mining", "Precious Metals & Mining", "Critical Minerals"),
+    "specialty chemicals": ("Specialty Chemicals", "Specialty & Performance Chemicals", "Specialty Chemicals"),
+    "chemicals": ("Chemicals & Materials", "Industrial & Commodity Chemicals", "Specialty Chemicals"),
+    "agricultural inputs": ("Chemicals & Materials", "Agrochemicals & Fertilizers", "Food & Exports"),
+    "drug manufacturers - specialty & generic": ("Pharma & Healthcare", "Pharmaceuticals & Formulations", "Healthcare & Pharma"),
+    "drug manufacturers - general": ("Pharma & Healthcare", "Pharmaceuticals & Biologics", "Healthcare & Pharma"),
+    "biotechnology": ("Pharma & Healthcare", "Biotechnology & Life Sciences", "Healthcare & Pharma"),
+    "medical care facilities": ("Pharma & Healthcare", "Hospitals & Healthcare Delivery", "Healthcare & Pharma"),
+    "diagnostics & research": ("Pharma & Healthcare", "Diagnostics & Clinical Research", "Healthcare & Pharma"),
+    "medical instruments & supplies": ("Pharma & Healthcare", "Medical Devices & Supplies", "Healthcare & Pharma"),
+    "auto manufacturers": ("Auto & Mobility", "Vehicles, EVs & Mobility", "Auto & EV"),
+    "auto parts": ("Auto Ancillaries", "Automotive Systems & Components", "Auto & Mobility"),
+    "packaged foods": ("Food & Agri", "Packaged Foods & FMCG", "Food & Exports"),
+    "farm products": ("Food & Agri", "Agri Products & Processing", "Food & Exports"),
+    "beverages - non-alcoholic": ("Consumer & Retail", "Beverages & Refreshments", "Consumption"),
+    "beverages - wineries & distilleries": ("Consumer & Retail", "Alcoholic Beverages", "Consumption"),
+    "beverages - brewers": ("Consumer & Retail", "Breweries & Beverages", "Consumption"),
+    "household & personal products": ("Consumer & Retail", "Personal Care & Household FMCG", "Consumption"),
+    "apparel manufacturing": ("Consumer & Retail", "Textiles & Apparel", "Consumption"),
+    "apparel retail": ("Consumer & Retail", "Apparel & Lifestyle Retail", "Consumption"),
+    "footwear & accessories": ("Consumer & Retail", "Footwear & Accessories", "Consumption"),
+    "specialty retail": ("Consumer & Retail", "Specialty Retail & Brands", "Consumption"),
+    "department stores": ("Consumer & Retail", "Department & Value Retail", "Consumption"),
+    "internet retail": ("Consumer & Retail", "E-Commerce & Digital Platforms", "Consumption"),
+    "luxury goods": ("Consumer & Retail", "Jewellery & Luxury Retail", "Consumption"),
+    "furnishings, fixtures & appliances": ("Consumer Durables", "Home Appliances & Durables", "Consumption"),
+    "resorts & casinos": ("Hospitality & Travel", "Hotels & Resorts", "Travel & Tourism"),
+    "lodging": ("Hospitality & Travel", "Hotels & Hospitality", "Travel & Tourism"),
+    "airlines": ("Hospitality & Travel", "Aviation & Airlines", "Travel & Tourism"),
+    "travel services": ("Hospitality & Travel", "Travel & Tourism Platforms", "Travel & Tourism"),
+    "restaurants": ("Consumer & Retail", "QSR & Food Services", "Consumption"),
+    "telecom services": ("Telecom", "Telecom Services & Infrastructure", "Telecom & Data"),
+    "utilities - regulated electric": ("Power & Utilities", "Power Generation & Distribution", "Grid & Electrification"),
+    "utilities - independent power producers": ("Power & Utilities", "Power Generation & IPP", "Power Demand"),
+    "utilities - renewable": ("Renewable Energy", "Solar, Wind & Clean Power", "Renewables"),
+    "solar": ("Renewable Energy Manufacturing", "Solar Cells & Modules", "Renewables"),
+    "oil & gas integrated": ("Oil Gas & Energy", "Integrated Oil, Gas & Refining", "Energy Security"),
+    "oil & gas refining & marketing": ("Oil Gas & Energy", "Refining & Fuel Marketing", "Energy Security"),
+    "oil & gas e&p": ("Oil Gas & Energy", "Oil & Gas Exploration", "Energy Security"),
+    "oil & gas equipment & services": ("Oil Gas & Energy", "Oilfield Equipment & Services", "Energy Security"),
+    "utilities - regulated gas": ("Gas Utilities", "City Gas Distribution", "Energy Security"),
+    "real estate - development": ("Real Estate & Construction", "Real Estate Development", "Urbanisation"),
+    "real estate services": ("Real Estate & Construction", "Real Estate Services", "Urbanisation"),
+    "packaging & containers": ("Packaging", "Packaging & Containers", "Packaging"),
+    "paper & paper products": ("Packaging", "Paper & Packaging Products", "Packaging"),
+    "integrated freight & logistics": ("Infrastructure & Logistics", "Freight & Express Logistics", "Infra Buildout"),
+    "marine shipping": ("Infrastructure & Logistics", "Ports & Marine Shipping", "Logistics"),
+    "trucking": ("Logistics", "Surface Freight & Logistics", "Logistics"),
+    "waste management": ("Water Infrastructure", "Water & Waste Management", "Infra Buildout"),
+    "pollution & treatment controls": ("Water Infrastructure", "Water & Environmental Engineering", "Infra Buildout"),
+    "broadcasting": ("Consumer & Retail", "Media & Broadcasting", "Consumption"),
+    "entertainment": ("Consumer & Retail", "Media & Entertainment", "Consumption"),
+    "industrial distribution": ("Capital Goods", "Industrial Distribution & Supplies", "Capex & Automation"),
+    "conglomerates": ("Diversified Conglomerate", "Diversified Industrial Conglomerate", "Industrial Buildout"),
+}
+
+_YAHOO_BROAD_SECTOR_MAP: Dict[str, Tuple[str, str, str]] = {
+    "financial services": ("Banking & Financial Services", "Banking, NBFC & Financial Services", "Credit & Finance"),
+    "technology": ("IT & Digital", "IT Services & Software", "Digital & AI"),
+    "healthcare": ("Pharma & Healthcare", "Pharmaceuticals & Healthcare", "Healthcare & Pharma"),
+    "industrials": ("Capital Goods", "Industrial & Engineering Products", "Capex & Automation"),
+    "consumer cyclical": ("Consumer & Retail", "Consumer Brands & Retail", "Consumption"),
+    "consumer defensive": ("Consumer & Retail", "FMCG & Consumer Staples", "Consumption"),
+    "basic materials": ("Chemicals & Materials", "Chemicals, Metals & Materials", "Industrial Buildout"),
+    "energy": ("Oil Gas & Energy", "Oil, Gas & Energy", "Energy Security"),
+    "utilities": ("Power & Utilities", "Power Generation & Utilities", "Grid & Electrification"),
+    "communication services": ("Telecom", "Telecom & Digital Media", "Telecom & Data"),
+    "real estate": ("Real Estate & Construction", "Real Estate & Urban Development", "Urbanisation"),
+}
+
+# Ordered specific-to-general deterministic keyword classification rules.
+_KEYWORD_CLASSIFICATION_RULES: List[Tuple[Tuple[str, ...], str, str, str]] = [
+    (("wagon", "rail", "railway", "locomotive", "rolling stock", "metro rail"), "Capital Goods", "Railway Wagons & Rolling Stock", "Infra Buildout"),
+    (("defence", "defense", "aerospace", "missile", "radar", "shipyard", "shipbuild", "naval", "ordnance", "drone", "avionics"), "Aerospace & Defence", "Defence & Aerospace Systems", "Defence"),
+    (("transformer", "switchgear", "conductor", "wires & cables", "cables", "insulator"), "Electrical Equipment", "Power & Electrical Equipment", "Grid & Electrification"),
+    (("solar", "photovoltaic", "wind energy", "green energy", "renewable"), "Renewable Energy", "Solar, Wind & Clean Energy", "Renewables"),
+    (("semiconductor", "vlsi", "microelectronics", "printed circuit", "ems", "electronics manufacturing"), "Electronics Manufacturing", "EMS & Electronic Systems", "Semiconductors"),
+    (("heat exchanger", "data centre", "data center", "cooling", "hvac", "genset"), "Capital Goods", "Industrial Cooling & Power Backup", "AI & Data Centres"),
+    (("exchange", "depository", "broking", "wealth", "asset management", "amc", "securities", "fintech"), "Capital Markets", "Capital Markets & Wealth Services", "Credit & Finance"),
+    (("bank", "nbfc", "finance", "finserv", "housing finance", "microfinance", "insurance", "credit"), "Banking & Financial Services", "Banking, NBFC & Financial Services", "Credit & Finance"),
+    (("pharma", "laborator", "labs", "hospital", "healthcare", "biotech", "diagnostic", "lifescience", "medtech", "medical"), "Pharma & Healthcare", "Pharmaceuticals & Healthcare", "Healthcare & Pharma"),
+    (("software", "infotech", "technologies", "it services", "digital", "saas", "cyber"), "IT & Digital", "IT Services & Software", "Digital & AI"),
+    (("auto ancillary", "forging", "tyre", "tire", "brake", "bearing", "clutch", "axle", "auto components"), "Auto Ancillaries", "Automotive Systems & Components", "Auto & Mobility"),
+    (("motors", "automobile", "two-wheeler", "tractor", "electric bus", "ev", "mobility"), "Auto & Mobility", "Vehicles, EVs & Mobility", "Auto & EV"),
+    (("specialty chemical", "fluorochemical", "agrochem", "fertiliz", "fertilis", "chemical", "pigment", "polymer"), "Specialty Chemicals", "Specialty & Performance Chemicals", "Specialty Chemicals"),
+    (("steel", "tubes", "pipes", "alumini", "copper", "zinc", "metal", "mining", "mineral", "alloy", "casting"), "Metals & Mining", "Metals, Mining & Smelting", "Critical Minerals"),
+    (("water", "wastewater", "effluent"), "Water Infrastructure", "Water & Wastewater Treatment", "Infra Buildout"),
+    (("port", "shipping", "logistics", "container", "freight", "warehouse"), "Infrastructure & Logistics", "Ports, Freight & Logistics", "Logistics"),
+    (("cement", "realty", "real estate", "developers", "housing"), "Real Estate & Construction", "Real Estate & Building Materials", "Urbanisation"),
+    (("infra", "construction", "epc", "highways", "roads"), "Infrastructure & Logistics", "Engineering, EPC & Infrastructure", "Infra Buildout"),
+    (("petroleum", "petro", "refiner", "oil", "gas", "lng", "cng"), "Oil Gas & Energy", "Oil, Gas, Refining & Fuels", "Energy Security"),
+    (("power", "grid", "hydro", "thermal", "electricity", "energy"), "Power & Utilities", "Power Generation & Utilities", "Grid & Electrification"),
+    (("hotel", "resorts", "airlines", "aviation", "tourism", "travels"), "Hospitality & Travel", "Hotels, Travel & Aviation", "Travel & Tourism"),
+    (("telecom", "fibre", "fiber", "wireless", "broadband"), "Telecom", "Telecom Services & Infrastructure", "Telecom & Data"),
+    (("packaging", "glass container", "carton", "paper", "plastic"), "Packaging", "Packaging & Containers", "Packaging"),
+    (("food", "dairy", "sugar", "tea", "coffee", "agri", "rice", "flour"), "Food & Agri", "Food Processing & Agri Products", "Food & Exports"),
+    (("beverage", "brewer", "distiller", "fmcg", "consumer", "retail", "apparel", "textile", "garment", "jewel", "footwear", "paint"), "Consumer & Retail", "Consumer Brands & Retail", "Consumption"),
+    (("cnc", "pump", "valve", "compressor", "turbine", "machinery", "engineering"), "Capital Goods", "Industrial Machinery & Engineering", "Capex & Automation"),
+]
+
+_SECTOR_SHORT_TAG_MAP: Dict[str, str] = {
+    "Aerospace & Defence": "Aerospace & Defence",
+    "Auto & Mobility": "Auto & Mobility",
+    "Auto Ancillaries": "Auto Ancillaries",
+    "Automobiles": "Automobiles",
+    "Banking & Financial Services": "Banking & Finance",
+    "Building Materials": "Building Mats",
+    "Capital Goods": "Capital Goods",
+    "Capital Goods & Electricals": "Capital Goods",
+    "Capital Markets": "Capital Markets",
+    "Chemicals & Materials": "Chemicals & Mats",
+    "Consumer & Retail": "Consumer & Retail",
+    "Consumer Durables": "Consumer Durables",
+    "Defence Electronics": "Defence Electronics",
+    "Diversified Conglomerate": "Div. Conglomerate",
+    "Electrical Equipment": "Electrical Equip",
+    "Electronics Manufacturing": "Electronics Mfg",
+    "Financial Services": "Financial Svc",
+    "Food & Agri": "Food & Agri",
+    "Gas Utilities": "Gas Utilities",
+    "Heavy Engineering": "Heavy Engg",
+    "Hospitality & Travel": "Hospitality & Travel",
+    "IT & Digital": "IT & Digital",
+    "Industrial Machinery": "Ind Machinery",
+    "Infrastructure & Logistics": "Infra & Logistics",
+    "Logistics": "Logistics",
+    "Metals & Mining": "Metals & Mining",
+    "Oil Gas & Energy": "Oil Gas & Energy",
+    "Other / diversified": "Diversified",
+    "Packaging": "Packaging",
+    "Pharma & Healthcare": "Pharma & Healthcare",
+    "Power & Utilities": "Power & Utilities",
+    "Precision Engineering": "Precision Engg",
+    "Real Estate & Construction": "Real Estate",
+    "Renewable Energy": "Renewable Energy",
+    "Renewable Energy Manufacturing": "Renewable Energy",
+    "Semiconductors": "Semiconductors",
+    "Specialty Chemicals": "Spec Chemicals",
+    "Technology Hardware": "Tech Hardware",
+    "Telecom": "Telecom",
+    "Telecom Infrastructure": "Telecom Infra",
+    "Water Infrastructure": "Water Infra",
+}
+
+_SECTOR_DEFAULT_META: Dict[str, Tuple[str, str]] = {
+    "aerospace & defence": ("Defence & Aerospace Systems", "Defence"),
+    "auto & mobility": ("Vehicles, EVs & Mobility", "Auto & EV"),
+    "auto ancillaries": ("Automotive Systems & Components", "Auto & Mobility"),
+    "automobiles": ("Commercial & Passenger Vehicles", "Auto & Mobility"),
+    "banking & financial services": ("Banks, NBFCs & Insurance", "Credit & Finance"),
+    "building materials": ("Cement & Building Materials", "Urbanisation"),
+    "capital goods": ("Industrial Machinery & Equipment", "Capex & Automation"),
+    "capital goods & electricals": ("Industrial Automation & Electrical Equipment", "Grid & Electrification"),
+    "capital markets": ("Broking, Exchanges & Asset Management", "Credit & Finance"),
+    "chemicals & materials": ("Specialty & Performance Chemicals", "Specialty Chemicals"),
+    "consumer & retail": ("Consumer Brands & Retail", "Consumption"),
+    "consumer durables": ("Home Appliances & Durables", "Consumption"),
+    "defence electronics": ("Embedded Systems & Defence Electronics", "Defence"),
+    "diversified conglomerate": ("Diversified Industrial Businesses", "Industrial Buildout"),
+    "electrical equipment": ("Transformers, Switchgear & Cables", "Grid & Electrification"),
+    "electronics manufacturing": ("EMS & Electronic Systems", "Semiconductors"),
+    "financial services": ("Wealth & Asset Management", "Credit & Finance"),
+    "food & agri": ("Food Processing & Agri Products", "Food & Exports"),
+    "gas utilities": ("City Gas Distribution", "Energy Security"),
+    "heavy engineering": ("Process Equipment & Industrial EPC", "Capex & Automation"),
+    "hospitality & travel": ("Hotels, Travel & Aviation", "Travel & Tourism"),
+    "it & digital": ("IT Services & Software", "Digital & AI"),
+    "it services": ("IT Services & Consulting", "Digital & AI"),
+    "information technology": ("IT Services & Software", "Digital & AI"),
+    "industrial machinery": ("Industrial Machinery & Tools", "Capex & Automation"),
+    "infrastructure & logistics": ("Transport, EPC & Logistics", "Infra Buildout"),
+    "logistics": ("Freight & Logistics Services", "Logistics"),
+    "metals & mining": ("Metals, Mining & Smelting", "Critical Minerals"),
+    "oil gas & energy": ("Oil, Gas, Refining & Fuels", "Energy Security"),
+    "other / diversified": ("Diversified / Business Model-Specific", "Company Growth"),
+    "packaging": ("Packaging & Containers", "Packaging"),
+    "pharma & healthcare": ("Pharmaceuticals, Biologics & Hospitals", "Healthcare & Pharma"),
+    "power & utilities": ("Power Generation & Utilities", "Grid & Electrification"),
+    "precision engineering": ("Precision Components & Engineering", "Capex & Automation"),
+    "real estate & construction": ("Real Estate & Building Materials", "Urbanisation"),
+    "renewable energy": ("Solar, Wind & Clean Power", "Renewables"),
+    "renewable energy manufacturing": ("Solar Cells & Modules", "Renewables"),
+    "semiconductors": ("Semiconductors & Chip Design", "Semiconductors"),
+    "specialty chemicals": ("Specialty & Performance Chemicals", "Specialty Chemicals"),
+    "technology hardware": ("Servers, HPC & Hardware Systems", "AI & Data Centres"),
+    "telecom": ("Telecom Services & Infrastructure", "Telecom & Data"),
+    "telecom infrastructure": ("Optical Fibre & Network Equipment", "Telecom & Data"),
+    "auto & industrial components": ("Auto & Industrial Components", "Auto & Mobility"),
+    "chemicals": ("Industrial & Specialty Chemicals", "Specialty Chemicals"),
+    "cement & construction materials": ("Cement & Building Materials", "Infra Buildout"),
+    "consumer services": ("Consumer Services & Platforms", "Consumption"),
+    "diversified": ("Diversified Industrial Businesses", "Company Growth"),
+    "infrastructure & construction": ("Engineering, EPC & Infrastructure", "Infra Buildout"),
+    "media & entertainment": ("Media, Broadcasting & Entertainment", "Consumption"),
+    "oil, gas & consumable fuels": ("Oil, Gas, Refining & Fuels", "Energy Security"),
+    "paper & forest products": ("Paper, Packaging & Forest Products", "Packaging"),
+    "services & logistics": ("Transport, EPC & Logistics", "Infra Buildout"),
+    "textiles": ("Textiles & Apparel", "Consumption"),
+    "water infrastructure": ("Water & Wastewater Treatment", "Infra Buildout"),
+}
+
+_TAG_ABBREVIATIONS: Dict[str, str] = {
+    "Equipment": "Equip",
+    "Services": "Svc",
+    "Service": "Svc",
+    "Manufacturing": "Mfg",
+    "Engineering": "Engg",
+    "Infrastructure": "Infra",
+    "Industrial": "Ind",
+    "Specialty": "Spec",
+    "Materials": "Mats",
+    "Components": "Comps",
+    "Technology": "Tech",
+    "Technologies": "Tech",
+    "Diversified": "Div.",
+}
+
+_TRAILING_STOP_WORDS = {"and", "&", "of", "for", "in", "the", "to", "with"}
 
 
 def _load_local_nse_catalog() -> List[Dict[str, Any]]:
@@ -55,6 +322,7 @@ def _load_local_nse_catalog() -> List[Dict[str, Any]]:
                         continue
                     name = str(item.get("name") or sym).strip()
                     sector = str(item.get("sector") or "Indian Equities").strip()
+                    sub_sector = str(item.get("sub_sector") or "").strip()
                     exchange = str(item.get("exchange") or "NSE").upper().strip()
                     prev = catalog_map.get(sym)
                     if not prev:
@@ -62,6 +330,7 @@ def _load_local_nse_catalog() -> List[Dict[str, Any]]:
                             "symbol": sym,
                             "name": name,
                             "sector": sector,
+                            "sub_sector": sub_sector,
                             "exchange": exchange,
                             "source": src_label,
                             "priority": priority,
@@ -71,6 +340,8 @@ def _load_local_nse_catalog() -> List[Dict[str, Any]]:
                             prev["name"] = name
                         if sector and sector != "Indian Equities":
                             prev["sector"] = sector
+                        if sub_sector and not prev.get("sub_sector"):
+                            prev["sub_sector"] = sub_sector
                         prev["priority"] = min(prev["priority"], priority)
                         if priority <= 1:
                             prev["source"] = src_label
@@ -119,6 +390,7 @@ def search_internet_symbols(
                 "symbol": sym,
                 "name": item["name"],
                 "sector": item["sector"],
+                "sub_sector": item.get("sub_sector", ""),
                 "exchange": item["exchange"],
                 "yahoo_ticker": f"{sym}.NS",
                 "is_added": is_in,
@@ -176,6 +448,7 @@ def search_internet_symbols(
                 "symbol": sym,
                 "name": name,
                 "sector": sector,
+                "sub_sector": item.get("sub_sector", ""),
                 "exchange": item["exchange"],
                 "yahoo_ticker": f"{sym}.NS",
                 "is_added": is_in,
@@ -226,12 +499,14 @@ def search_internet_symbols(
                             continue
                         name = q.get("shortname") or q.get("longname") or clean_sym
                         sector = q.get("sector") or q.get("industry") or "Indian Equities"
+                        sub_sector = q.get("industry") or ""
                         exchange = "NSE" if (full_sym.endswith(".NS") or exch in ("NSI", "NSE")) else ("BSE" if full_sym.endswith(".BO") or exch == "BSE" else "NSE")
 
                         remote_hits.append({
                             "symbol": clean_sym,
                             "name": name,
                             "sector": sector,
+                            "sub_sector": sub_sector,
                             "exchange": exchange,
                             "yahoo_ticker": full_sym,
                             "source": "Yahoo Finance Live Feed",
@@ -271,6 +546,340 @@ def search_internet_symbols(
     return results[:limit]
 
 
+def _invalidate_catalog_cache() -> None:
+    with _CATALOG_LOCK:
+        _CATALOG_CACHE["loaded"] = False
+        _CATALOG_CACHE["items"] = []
+
+
+def _atomic_write_json(path: str, payload: Dict[str, Any]) -> None:
+    temp_file = f"{path}.tmp"
+    with open(temp_file, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+    os.replace(temp_file, path)
+
+
+def _is_generic_sector(value: Optional[str]) -> bool:
+    return (value or "").strip().lower() in _GENERIC_SECTORS
+
+
+def _lookup_index_membership(symbol: str) -> Tuple[List[str], Dict[str, str]]:
+    """
+    Looks up index membership tags ('Nifty 100', 'Midcap 100') and local name/sector hints
+    across local universe files and built-in bootstrap lists.
+    """
+    clean_sym = symbol.upper().strip()
+    index_tags: List[str] = []
+    local_meta: Dict[str, str] = {"name": "", "sector": ""}
+
+    index_sources = [
+        (ALL_NSE_SYMBOLS_FILE_PATH, "Nifty 100"),
+        (MIDCAP_250_SYMBOLS_FILE_PATH, "Midcap 100"),
+    ]
+    for path, idx_tag in index_sources:
+        if not path or not os.path.exists(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            for item in data.get("symbols", []) if isinstance(data, dict) else []:
+                if str(item.get("symbol") or "").upper().strip() == clean_sym:
+                    if idx_tag not in index_tags:
+                        index_tags.append(idx_tag)
+                    item_name = str(item.get("name") or "").strip()
+                    item_sec = str(item.get("sector") or "").strip()
+                    if item_name and (not local_meta["name"] or len(item_name) > len(local_meta["name"])):
+                        local_meta["name"] = item_name
+                    if not _is_generic_sector(item_sec) and not local_meta["sector"]:
+                        local_meta["sector"] = item_sec
+                    break
+        except Exception:
+            continue
+
+    if NSE_CATALOG_FILE_PATH and os.path.exists(NSE_CATALOG_FILE_PATH):
+        try:
+            with open(NSE_CATALOG_FILE_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            for item in data.get("symbols", []) if isinstance(data, dict) else []:
+                if str(item.get("symbol") or "").upper().strip() == clean_sym:
+                    item_name = str(item.get("name") or "").strip()
+                    item_sec = str(item.get("sector") or "").strip()
+                    if item_name and not local_meta["name"]:
+                        local_meta["name"] = item_name
+                    if not _is_generic_sector(item_sec) and not local_meta["sector"]:
+                        local_meta["sector"] = item_sec
+                    break
+        except Exception:
+            pass
+
+    if not local_meta["name"] or not local_meta["sector"]:
+        try:
+            from tools.nse_universe import BOOTSTRAP_NSE_STOCKS
+            for item in BOOTSTRAP_NSE_STOCKS:
+                if str(item.get("symbol") or "").upper().strip() == clean_sym:
+                    if not local_meta["name"] and item.get("name"):
+                        local_meta["name"] = str(item["name"]).strip()
+                    if not local_meta["sector"] and not _is_generic_sector(item.get("sector")):
+                        local_meta["sector"] = str(item["sector"]).strip()
+                    break
+        except Exception:
+            pass
+
+    if not local_meta["name"] or not local_meta["sector"]:
+        try:
+            from tools.market_scanner import DEFAULT_SCANNER_UNIVERSE
+            for item in DEFAULT_SCANNER_UNIVERSE:
+                if str(item.get("symbol") or "").upper().strip() == clean_sym:
+                    if not local_meta["name"] and item.get("name"):
+                        local_meta["name"] = str(item["name"]).strip()
+                    if not local_meta["sector"] and not _is_generic_sector(item.get("sector")):
+                        local_meta["sector"] = str(item["sector"]).strip()
+                    break
+        except Exception:
+            pass
+
+    return index_tags, local_meta
+
+
+def _lookup_cached_fundamental_sector(symbol: str, db_path: str) -> str:
+    if not db_path or not os.path.exists(db_path):
+        return ""
+    try:
+        con = open_db(db_path)
+        try:
+            cur = con.cursor()
+            cur.execute("SELECT data FROM fundamentals_cache WHERE symbol = ? LIMIT 1", (symbol.upper().strip(),))
+            row = cur.fetchone()
+            if row and row[0]:
+                parsed = json.loads(row[0])
+                sec = str(parsed.get("sector") or "").strip()
+                if not _is_generic_sector(sec):
+                    return sec
+        finally:
+            con.close()
+    except Exception:
+        pass
+    return ""
+
+
+def _fetch_yahoo_symbol_metadata(symbol: str, exchange: str = "NSE") -> Dict[str, str]:
+    """
+    Fetches live company name, sector, industry, and business summary from Yahoo Finance.
+    Uses a fast search query first and falls back to yfinance.Ticker.info only if needed.
+    """
+    meta: Dict[str, str] = {"name": "", "sector": "", "industry": "", "summary": ""}
+    clean_sym = symbol.upper().strip()
+    suffix = ".BO" if exchange.upper() == "BSE" else ".NS"
+    yahoo_sym = f"{clean_sym}{suffix}"
+
+    try:
+        encoded = urllib.parse.quote(yahoo_sym)
+        search_url = f"https://query2.finance.yahoo.com/v1/finance/search?q={encoded}&quotesCount=5&newsCount=0"
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        }
+        req = urllib.request.Request(search_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=2.0) as response:
+            raw = json.loads(response.read().decode("utf-8"))
+        for q in raw.get("quotes", []):
+            q_sym = str(q.get("symbol") or "").upper().strip()
+            base_q = q_sym.replace(".NS", "").replace(".BO", "")
+            if q_sym == yahoo_sym or base_q == clean_sym:
+                meta["name"] = str(q.get("longname") or q.get("shortname") or "").strip()
+                meta["sector"] = str(q.get("sectorDisp") or q.get("sector") or "").strip()
+                meta["industry"] = str(q.get("industryDisp") or q.get("industry") or "").strip()
+                break
+    except Exception:
+        pass
+
+    if not meta["sector"] or not meta["industry"]:
+        try:
+            import yfinance as yf
+            from tools.yf_quiet import silence_yfinance_logging
+            silence_yfinance_logging()
+            info = yf.Ticker(yahoo_sym).info or {}
+            if not meta["name"]:
+                meta["name"] = str(info.get("longName") or info.get("shortName") or "").strip()
+            if not meta["sector"]:
+                meta["sector"] = str(info.get("sector") or "").strip()
+            if not meta["industry"]:
+                meta["industry"] = str(info.get("industry") or "").strip()
+            meta["summary"] = str(info.get("longBusinessSummary") or "")[:400].strip()
+        except Exception:
+            pass
+
+    return meta
+
+
+def _matches_keywords(text_lower: str, keywords: Tuple[str, ...]) -> bool:
+    for kw in keywords:
+        if len(kw) <= 4 and kw.replace(" ", "").isalnum():
+            if re.search(rf"\b{re.escape(kw)}\b", text_lower):
+                return True
+        elif kw in text_lower:
+            return True
+    return False
+
+
+def _concise_tag(text: str, max_words: int = 3) -> str:
+    """Shortens a sector/sub-sector label into a concise tag without trailing stop words."""
+    clean = re.sub(r"[(),]", " ", str(text or "").strip())
+    clean = re.sub(r"\s+", " ", clean).strip()
+    if not clean:
+        return ""
+    tokens = [_TAG_ABBREVIATIONS.get(tok, tok) for tok in clean.split(" ") if tok]
+    if len(tokens) > max_words:
+        tokens = tokens[:max_words]
+    while tokens and (not tokens[-1].strip("&/-") or tokens[-1].lower().rstrip("&/-") in _TRAILING_STOP_WORDS):
+        tokens.pop()
+    return " ".join(tokens).strip()
+
+
+def build_symbol_tags(
+    symbol: str,
+    sector: str,
+    sub_sector: str,
+    theme: str,
+    index_tags: Optional[List[str]] = None,
+    explicit_tags: Optional[List[str]] = None,
+) -> List[str]:
+    """
+    Assembles concise, deduplicated tags in canonical order:
+    [Index tags (if any), Concise Sector Tag, Concise Sub-Sector Tag, Investment Theme].
+    Never emits 'Watchlist'.
+    """
+    idx_list = [t for t in _normalize_tags(index_tags or []) if t.lower() != "watchlist"]
+    out: List[str] = []
+    seen_lower = set()
+
+    def _add(tag_val: str) -> None:
+        cleaned = str(tag_val or "").strip()
+        if not cleaned or cleaned.lower() == "watchlist":
+            return
+        key = cleaned.lower()
+        if key not in seen_lower:
+            seen_lower.add(key)
+            out.append(cleaned)
+
+    for idx_t in idx_list:
+        _add(idx_t)
+
+    cleaned_explicit = [t for t in _normalize_tags(explicit_tags or []) if t.lower() != "watchlist"]
+    if cleaned_explicit:
+        for t in cleaned_explicit:
+            _add(t)
+        return out
+
+    sec_tag = _SECTOR_SHORT_TAG_MAP.get(sector) or _concise_tag(sector, max_words=3)
+    sub_tag = _concise_tag(sub_sector, max_words=3)
+
+    _add(sec_tag)
+    if sub_tag and sub_tag.lower() != sec_tag.lower():
+        _add(sub_tag)
+    if theme:
+        _add(theme)
+
+    return out
+
+
+def resolve_symbol_metadata(
+    symbol: str,
+    name: str = "",
+    sector: str = "",
+    sub_sector: str = "",
+    tags: Optional[List[str]] = None,
+    exchange: str = "NSE",
+    db_path: str = CACHE_DB_PATH,
+    allow_remote: bool = True,
+) -> Dict[str, Any]:
+    """
+    Deterministically resolves canonical name, sector, sub_sector, and tags for a symbol
+    using index catalogs, optional Yahoo Finance metadata, and keyword classification rules.
+    """
+    clean_sym = symbol.upper().strip()
+    index_tags, local_meta = _lookup_index_membership(clean_sym)
+
+    yahoo_meta: Dict[str, str] = {"name": "", "sector": "", "industry": "", "summary": ""}
+    need_remote_name = not (name and name.strip()) and not local_meta["name"]
+    need_remote_sector = _is_generic_sector(sector) or not (sub_sector and sub_sector.strip())
+    if allow_remote and (need_remote_name or need_remote_sector):
+        yahoo_meta = _fetch_yahoo_symbol_metadata(clean_sym, exchange=exchange)
+
+    resolved_name = (
+        (name or "").strip()
+        or local_meta["name"]
+        or yahoo_meta["name"]
+        or f"{clean_sym} Limited"
+    )
+    if resolved_name == f"{clean_sym} Limited" and yahoo_meta["name"]:
+        resolved_name = yahoo_meta["name"]
+
+    # Classify from Yahoo industry and deterministic keyword rules
+    industry_key = yahoo_meta.get("industry", "").strip().lower()
+    matched_tuple: Optional[Tuple[str, str, str]] = _YAHOO_INDUSTRY_MAP.get(industry_key)
+
+    if matched_tuple is None:
+        search_blob = f"{clean_sym} {resolved_name} {yahoo_meta.get('industry', '')} {yahoo_meta.get('summary', '')}".lower()
+        for keywords, k_sec, k_sub, k_theme in _KEYWORD_CLASSIFICATION_RULES:
+            if _matches_keywords(search_blob, keywords):
+                matched_tuple = (k_sec, k_sub, k_theme)
+                break
+
+    caller_sec = (sector or "").strip()
+    local_sec = local_meta["sector"].strip()
+    cached_sec = ""
+    if _is_generic_sector(caller_sec) and matched_tuple is None:
+        cached_sec = _lookup_cached_fundamental_sector(clean_sym, db_path)
+
+    resolved_theme = ""
+    if not _is_generic_sector(caller_sec):
+        resolved_sector = caller_sec
+        default_sub, default_theme = _SECTOR_DEFAULT_META.get(caller_sec.lower(), ("", ""))
+        if matched_tuple is not None:
+            resolved_sub = (sub_sector or "").strip() or default_sub or matched_tuple[1]
+            resolved_theme = default_theme or matched_tuple[2]
+        else:
+            resolved_sub = (sub_sector or "").strip() or default_sub or caller_sec
+            resolved_theme = default_theme or "Company Growth"
+    elif matched_tuple is not None:
+        resolved_sector = matched_tuple[0]
+        resolved_sub = (sub_sector or "").strip() or matched_tuple[1]
+        resolved_theme = matched_tuple[2]
+    elif not _is_generic_sector(local_sec):
+        resolved_sector = local_sec
+        default_sub, default_theme = _SECTOR_DEFAULT_META.get(local_sec.lower(), (local_sec, "Company Growth"))
+        resolved_sub = (sub_sector or "").strip() or default_sub
+        resolved_theme = default_theme
+    else:
+        broad_key = (yahoo_meta.get("sector") or cached_sec or "").strip().lower()
+        if broad_key in _YAHOO_BROAD_SECTOR_MAP:
+            b_sec, b_sub, b_theme = _YAHOO_BROAD_SECTOR_MAP[broad_key]
+            resolved_sector = b_sec
+            resolved_sub = (sub_sector or "").strip() or b_sub
+            resolved_theme = b_theme
+        else:
+            resolved_sector = "Other / diversified"
+            resolved_sub = (sub_sector or "").strip() or "Diversified / Business Model-Specific"
+            resolved_theme = "Company Growth"
+
+    resolved_tags = build_symbol_tags(
+        symbol=clean_sym,
+        sector=resolved_sector,
+        sub_sector=resolved_sub,
+        theme=resolved_theme,
+        index_tags=index_tags,
+        explicit_tags=tags,
+    )
+
+    return {
+        "symbol": clean_sym,
+        "name": resolved_name,
+        "sector": resolved_sector,
+        "sub_sector": resolved_sub,
+        "tags": resolved_tags,
+    }
+
+
 def add_symbol_to_json(
     symbol: str,
     name: str = "",
@@ -279,9 +888,13 @@ def add_symbol_to_json(
     symbols_file: str = SYMBOLS_FILE_PATH,
     db_path: str = CACHE_DB_PATH,
     queue_manager=None,
+    sub_sector: str = "",
+    tags: Optional[List[str]] = None,
+    allow_remote: bool = True,
 ) -> Dict[str, Any]:
     """
-    Appends a new verified stock symbol into symbols.json and registers it in the SQLite queue.
+    Inserts a new verified stock symbol into symbols.json in alphabetical order with
+    enriched sector, sub_sector, and tags, and registers it in the SQLite/Valkey queue.
     """
     clean_sym = symbol.upper().replace(".NS", "").replace(".BO", "").strip()
     if not clean_sym:
@@ -297,51 +910,46 @@ def add_symbol_to_json(
 
     existing_list = symbols_data.get("symbols", [])
     for item in existing_list:
-        if item.get("symbol", "").upper() == clean_sym:
-            tags = item.setdefault("tags", [])
-            if "Watchlist" not in tags:
-                tags.append("Watchlist")
-                symbols_data["updated_at"] = datetime.now().strftime("%Y-%m-%d")
-                temp_file = f"{symbols_file}.tmp"
-                with open(temp_file, "w", encoding="utf-8") as f:
-                    json.dump(symbols_data, f, indent=2, ensure_ascii=False)
-                os.replace(temp_file, symbols_file)
-                return {
-                    "status": "added",
-                    "symbol": clean_sym,
-                    "name": item.get("name", clean_sym),
-                    "sector": item.get("sector", "Equities"),
-                    "message": f"Tagged {clean_sym} with Watchlist in symbols.json."
-                }
+        if str(item.get("symbol") or "").upper().strip() == clean_sym:
             return {
                 "status": "exists",
                 "symbol": clean_sym,
                 "name": item.get("name", clean_sym),
-                "sector": item.get("sector", "Equities"),
-                "message": f"Symbol {clean_sym} is already in symbols.json."
+                "sector": item.get("sector", "Other / diversified"),
+                "sub_sector": item.get("sub_sector", ""),
+                "tags": item.get("tags", []),
+                "message": f"Symbol {clean_sym} is already in symbols.json.",
             }
 
-    clean_name = name.strip() if name and name.strip() else f"{clean_sym} Limited"
-    clean_sector = sector.strip() if sector and sector.strip() else "Equities"
     clean_exchange = exchange.strip().upper() if exchange and exchange.strip() else "NSE"
+    resolved = resolve_symbol_metadata(
+        symbol=clean_sym,
+        name=name,
+        sector=sector,
+        sub_sector=sub_sector,
+        tags=tags,
+        exchange=clean_exchange,
+        db_path=db_path,
+        allow_remote=allow_remote,
+    )
 
     new_stock = {
         "symbol": clean_sym,
-        "name": clean_name,
-        "sector": clean_sector,
+        "name": resolved["name"],
+        "sector": resolved["sector"],
+        "sub_sector": resolved["sub_sector"],
         "exchange": clean_exchange,
-        "tags": ["Watchlist"],
+        "tags": resolved["tags"],
     }
 
     existing_list.append(new_stock)
+    existing_list.sort(key=lambda item: str(item.get("symbol") or "").upper().strip())
     symbols_data["symbols"] = existing_list
+    symbols_data["count"] = len(existing_list)
     symbols_data["updated_at"] = datetime.now().strftime("%Y-%m-%d")
 
-    # Atomic write to symbols.json
-    temp_file = f"{symbols_file}.tmp"
-    with open(temp_file, "w", encoding="utf-8") as f:
-        json.dump(symbols_data, f, indent=2, ensure_ascii=False)
-    os.replace(temp_file, symbols_file)
+    _atomic_write_json(symbols_file, symbols_data)
+    _invalidate_catalog_cache()
 
     # Register in Valkey queue if available, otherwise fallback to SQLite queue
     try:
@@ -358,9 +966,11 @@ def add_symbol_to_json(
         from tools import events_bus
         events_bus.publish("symbol_added", {
             "symbol": clean_sym,
-            "name": clean_name,
-            "sector": clean_sector,
-            "message": f"Added {clean_sym} ({clean_name}) to Watchlist [{clean_sector}].",
+            "name": resolved["name"],
+            "sector": resolved["sector"],
+            "sub_sector": resolved["sub_sector"],
+            "tags": resolved["tags"],
+            "message": f"Added {clean_sym} ({resolved['name']}) [{resolved['sector']} / {resolved['sub_sector']}].",
         })
     except Exception:
         pass
@@ -368,11 +978,13 @@ def add_symbol_to_json(
     return {
         "status": "added",
         "symbol": clean_sym,
-        "name": clean_name,
-        "sector": clean_sector,
+        "name": resolved["name"],
+        "sector": resolved["sector"],
+        "sub_sector": resolved["sub_sector"],
+        "tags": resolved["tags"],
         "exchange": clean_exchange,
         "total_symbols": len(existing_list),
-        "message": f"Successfully added {clean_sym} ({clean_name}) to symbols.json!"
+        "message": f"Added {clean_sym} ({resolved['name']}) under {resolved['sector']} — {resolved['sub_sector']}.",
     }
 
 
@@ -392,18 +1004,18 @@ def remove_symbol_from_json(
         symbols_data = json.load(f)
 
     existing_list = symbols_data.get("symbols", [])
-    filtered_list = [s for s in existing_list if s.get("symbol", "").upper() != clean_sym]
+    filtered_list = [s for s in existing_list if str(s.get("symbol") or "").upper().strip() != clean_sym]
 
     if len(filtered_list) == len(existing_list):
         return {"status": "not_found", "message": f"Symbol {clean_sym} not found in symbols.json."}
 
+    filtered_list.sort(key=lambda item: str(item.get("symbol") or "").upper().strip())
     symbols_data["symbols"] = filtered_list
+    symbols_data["count"] = len(filtered_list)
     symbols_data["updated_at"] = datetime.now().strftime("%Y-%m-%d")
 
-    temp_file = f"{symbols_file}.tmp"
-    with open(temp_file, "w", encoding="utf-8") as f:
-        json.dump(symbols_data, f, indent=2, ensure_ascii=False)
-    os.replace(temp_file, symbols_file)
+    _atomic_write_json(symbols_file, symbols_data)
+    _invalidate_catalog_cache()
 
     # Clean from queue (Valkey if available, else SQLite)
     try:

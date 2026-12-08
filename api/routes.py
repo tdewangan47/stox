@@ -24,6 +24,7 @@ from tools.web_security import valid_symbol, resolve_within
 from tools.quote_tools import build_quotes_response
 from tools.outcome_tracker import compute_accuracy
 from tools.symbol_search_tools import search_internet_symbols, add_symbol_to_json, remove_symbol_from_json
+from tools.macro_tools import sort_macro_indicators
 from api.services import (
     safe_json_dumps, get_stocks_response_body, get_history_response_body,
     get_top_pattern_picks, get_pre_breakout_projections, _load_symbols_list,
@@ -74,7 +75,8 @@ async def status(request: Request) -> Response:
 
         q_status = queue_mgr.get_queue_status()
         shared_bulletin = cache_mgr.get_latest_market_bulletin()
-        macro_items = cache_mgr.get_cached_macro(max_age_hours=24)
+        raw_macro = cache_mgr.get_cached_macro(max_age_hours=24) or cache_mgr.get_cached_macro(max_age_hours=72)
+        macro_items = sort_macro_indicators(raw_macro)
 
         with _running_lock:
             running_syms = sorted(_running_symbols)
@@ -268,12 +270,23 @@ async def add_symbol(request: Request) -> Response:
         sym = str(data.get("symbol", "")).upper().strip()
         name = str(data.get("name", "")).strip()[:120]
         sector = str(data.get("sector", "")).strip()[:80]
+        sub_sector = str(data.get("sub_sector", "")).strip()[:120]
+        raw_tags = data.get("tags")
+        tags = [str(t).strip()[:48] for t in raw_tags if str(t).strip()] if isinstance(raw_tags, list) else None
         exchange = str(data.get("exchange", "NSE")).strip()[:10]
 
         if not valid_symbol(sym):
             return _json_response({"status": "error", "message": "Invalid symbol"}, status_code=400)
 
-        result = add_symbol_to_json(symbol=sym, name=name, sector=sector, exchange=exchange, queue_manager=_managers.get("queue_mgr"))
+        result = add_symbol_to_json(
+            symbol=sym,
+            name=name,
+            sector=sector,
+            exchange=exchange,
+            queue_manager=_managers.get("queue_mgr"),
+            sub_sector=sub_sector,
+            tags=tags or None,
+        )
         return _json_response(result)
     except Exception as e:
         return _json_response({"status": "error", "message": str(e)}, status_code=500)

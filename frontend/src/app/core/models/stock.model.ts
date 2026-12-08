@@ -7,6 +7,7 @@ export interface Stock {
   symbol: string;
   name: string;
   sector: string;
+  sub_sector?: string;
   tags?: string[];
   queue_status: 'pending' | 'queued' | 'in_progress' | 'completed';
   is_stale: boolean;
@@ -533,6 +534,7 @@ export interface SearchResult {
   symbol: string;
   name: string;
   sector: string;
+  sub_sector?: string;
   exchange: string;
   is_added: boolean;
   source?: string;

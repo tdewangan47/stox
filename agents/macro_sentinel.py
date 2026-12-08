@@ -16,7 +16,7 @@ from tools.macro_tools import GlobalMacroEngine, compute_macro_sentiment
 
 # Re-fetch whenever the cache is older than this (poll interval is 5 min, so every poll refreshes)
 SENTINEL_MAX_CACHE_AGE_HOURS = 0.05
-ACTIVE_START_IST = dtime(8, 30)
+ACTIVE_START_IST = dtime(6, 30)
 ACTIVE_END_IST = dtime(16, 30)
 
 

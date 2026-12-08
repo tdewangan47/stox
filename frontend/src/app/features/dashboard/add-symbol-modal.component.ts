@@ -180,8 +180,32 @@ import { stocksStore } from '../../core/stores/stocks.store';
               <label>Sector</label>
               <input
                 type="text"
+                placeholder="Auto-detected if blank"
                 [ngModel]="editSector()"
                 (ngModelChange)="editSector.set($event)"
+                class="field-input"
+              />
+            </div>
+          </div>
+
+          <div class="selected-fields-grid-secondary">
+            <div class="field-box">
+              <label>Sub-Sector</label>
+              <input
+                type="text"
+                placeholder="Auto-detected if blank"
+                [ngModel]="editSubSector()"
+                (ngModelChange)="editSubSector.set($event)"
+                class="field-input"
+              />
+            </div>
+            <div class="field-box">
+              <label>Tags</label>
+              <input
+                type="text"
+                placeholder="Comma-separated (auto-generated if blank)"
+                [ngModel]="editTags()"
+                (ngModelChange)="editTags.set($event)"
                 class="field-input"
               />
             </div>
@@ -613,6 +637,12 @@ import { stocksStore } from '../../core/stores/stocks.store';
       gap: 10px;
     }
 
+    .selected-fields-grid-secondary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
     .field-box {
       display: flex;
       flex-direction: column;
@@ -695,7 +725,8 @@ import { stocksStore } from '../../core/stores/stocks.store';
     }
 
     @media (max-width: 640px) {
-      .selected-fields-grid {
+      .selected-fields-grid,
+      .selected-fields-grid-secondary {
         grid-template-columns: 1fr;
       }
       .result-row {
@@ -725,6 +756,8 @@ export class AddSymbolModalComponent implements OnInit, AfterViewInit, OnDestroy
 
   editName = signal<string>('');
   editSector = signal<string>('');
+  editSubSector = signal<string>('');
+  editTags = signal<string>('');
   submittingSymbol = signal<string | null>(null);
   feedbackMsg = signal<string>('');
   feedbackType = signal<'success' | 'error' | 'info'>('info');
@@ -810,7 +843,10 @@ export class AddSymbolModalComponent implements OnInit, AfterViewInit, OnDestroy
   selectStock(item: SearchResult, index: number): void {
     this.selectedIndex.set(index);
     this.editName.set(item.name || item.symbol);
-    this.editSector.set(item.sector || 'Indian Equities');
+    const rawSec = (item.sector || '').trim();
+    this.editSector.set(rawSec === 'Indian Equities' ? '' : rawSec);
+    this.editSubSector.set((item.sub_sector || '').trim());
+    this.editTags.set('');
   }
 
   private static readonly FALLBACK_NSE_CATALOG: Array<{ symbol: string; name: string; sector: string }> = [
@@ -947,18 +983,31 @@ export class AddSymbolModalComponent implements OnInit, AfterViewInit, OnDestroy
   }
 
   async quickAdd(item: SearchResult, runAnalysis: boolean): Promise<void> {
-    await this.executeAdd(item.symbol, item.name, item.sector, item.exchange || 'NSE', runAnalysis);
+    await this.executeAdd(
+      item.symbol,
+      item.name,
+      item.sector,
+      item.exchange || 'NSE',
+      runAnalysis,
+      item.sub_sector || '',
+    );
   }
 
   async confirmSelectedAdd(runAnalysis: boolean): Promise<void> {
     const sel = this.selectedItem();
     if (!sel) return;
+    const parsedTags = this.editTags()
+      .split(',')
+      .map(t => t.trim())
+      .filter(Boolean);
     await this.executeAdd(
       sel.symbol,
       this.editName().trim() || sel.name || sel.symbol,
-      this.editSector().trim() || sel.sector || 'Indian Equities',
+      this.editSector().trim(),
       sel.exchange || 'NSE',
       runAnalysis,
+      this.editSubSector().trim(),
+      parsedTags.length > 0 ? parsedTags : undefined,
     );
   }
 
@@ -968,28 +1017,36 @@ export class AddSymbolModalComponent implements OnInit, AfterViewInit, OnDestroy
     sector: string,
     exchange: string,
     runAnalysis: boolean,
+    subSector: string = '',
+    tags?: string[],
   ): Promise<void> {
     this.submittingSymbol.set(symbol);
     this.feedbackMsg.set('');
     try {
-      const res = await ApiService.addSymbol(symbol, name, sector, exchange);
+      const res = await ApiService.addSymbol(symbol, name, sector, exchange, subSector, tags);
+      const resolvedSector = res?.sector || sector || 'Other / diversified';
+      const resolvedSubSector = res?.sub_sector || subSector || '';
+      const resolvedTags: string[] = Array.isArray(res?.tags) ? res.tags : [];
       const updatedList = this.results().map(r =>
-        r.symbol === symbol ? { ...r, is_added: true, name, sector } : r
+        r.symbol === symbol
+          ? { ...r, is_added: true, name: res?.name || name, sector: resolvedSector, sub_sector: resolvedSubSector }
+          : r
       );
       this.results.set(updatedList);
+      const tagNote = resolvedTags.length > 0 ? ` [${resolvedTags.join(', ')}]` : '';
 
       if (runAnalysis) {
         try {
           await ApiService.triggerAnalysis(symbol);
           this.feedbackType.set('success');
-          this.feedbackMsg.set(`✅ Added ${symbol} (${name}) and started multi-agent analysis!`);
+          this.feedbackMsg.set(`✅ Added ${symbol} (${resolvedSector}${resolvedSubSector ? ' / ' + resolvedSubSector : ''})${tagNote} and started multi-agent analysis!`);
         } catch {
           this.feedbackType.set('info');
-          this.feedbackMsg.set(`✅ Added ${symbol} (${name}) to Watchlist (queued for analysis).`);
+          this.feedbackMsg.set(`✅ Added ${symbol} (${resolvedSector}${resolvedSubSector ? ' / ' + resolvedSubSector : ''})${tagNote} (queued for analysis).`);
         }
       } else {
         this.feedbackType.set('success');
-        this.feedbackMsg.set(res?.message || `✅ Added ${symbol} (${name}) to Watchlist!`);
+        this.feedbackMsg.set(res?.message ? `✅ ${res.message}${tagNote}` : `✅ Added ${symbol} (${name})${tagNote}!`);
       }
 
       void stocksStore.loadUniverse(stocksStore.activeUniverse());

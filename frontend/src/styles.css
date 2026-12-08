@@ -428,6 +428,12 @@ pre code {
 :root[data-theme='light'] .ticker-val  { color: #0f172a !important; font-weight: 600 !important; }
 :root[data-theme='light'] .ticker-up   { color: #059669 !important; }
 :root[data-theme='light'] .ticker-down { color: #dc2626 !important; }
+:root[data-theme='light'] .ticker-divider { background: rgba(15, 23, 42, 0.16) !important; }
+:root[data-theme='light'] .ticker-item--lead {
+  background: rgba(2, 132, 199, 0.1) !important;
+  border-color: rgba(2, 132, 199, 0.3) !important;
+}
+:root[data-theme='light'] .ticker-item--lead .ticker-name { color: #0369a1 !important; }
 
 /* Live Common Market Bulletin */
 :root[data-theme='light'] .bulletin-card {

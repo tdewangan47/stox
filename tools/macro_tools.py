@@ -22,20 +22,57 @@ from tools.yf_quiet import silence_yfinance_logging
 
 silence_yfinance_logging()
 
-# name -> (yfinance ticker, unit, category)
+# name -> (yfinance ticker or fallback tuple, unit, category)
 MACRO_TICKERS: Dict[str, tuple] = {
+    # Indian Equities & Volatility
+    "Nifty 50": ("^NSEI", "pts", "Domestic Equities"),
+    "Nifty Bank": ("^NSEBANK", "pts", "Domestic Equities"),
+    "Sensex": ("^BSESN", "pts", "Domestic Equities"),
+    "India VIX": ("^INDIAVIX", "pts", "Volatility"),
+    "Nifty Midcap 100": (("^CNXMID", "NIFTY_MIDCAP_100.NS", "^CRSMID"), "pts", "Domestic Equities"),
+    "Nifty IT": ("^CNXIT", "pts", "Domestic Equities"),
+    # Global Equities & Volatility
     "S&P 500": ("^GSPC", "pts", "Equities"),
     "Nasdaq": ("^IXIC", "pts", "Equities"),
-    "Brent Crude Oil": ("BZ=F", "USD", "Energy"),
-    "WTI Crude Oil": ("CL=F", "USD", "Energy"),
+    "Dow Jones": ("^DJI", "pts", "Equities"),
+    "US VIX": ("^VIX", "pts", "Volatility"),
+    "Nikkei 225": ("^N225", "pts", "Equities"),
+    # Currencies, Bonds & Commodities
     "USD / INR (Rupee)": ("USDINR=X", "INR", "Currency"),
     "US Dollar Index (DXY)": ("DX-Y.NYB", "pts", "Currency"),
     "US 10Y Treasury Yield": ("^TNX", "%", "Bonds"),
+    "Brent Crude Oil": ("BZ=F", "USD", "Energy"),
     "Gold Futures": ("GC=F", "USD", "Commodities"),
-    "India VIX": ("^INDIAVIX", "pts", "Volatility"),
-    "Nifty 50": ("^NSEI", "pts", "Domestic Equities"),
-    "Nifty Midcap 150": ("^CRSMID", "pts", "Domestic Equities"),
+    "Silver Futures": ("SI=F", "USD", "Commodities"),
+    "WTI Crude Oil": ("CL=F", "USD", "Energy"),
 }
+
+BANNER_INDICATOR_ORDER: List[str] = [
+    "GIFT Nifty",
+    "Nifty 50",
+    "Nifty Bank",
+    "Sensex",
+    "India VIX",
+    "Nifty Midcap 100",
+    "Nifty Midcap 150",
+    "Nifty IT",
+    "S&P 500",
+    "Nasdaq",
+    "Dow Jones",
+    "US VIX",
+    "Nikkei 225",
+    "USD / INR (Rupee)",
+    "US Dollar Index (DXY)",
+    "US 10Y Treasury Yield",
+    "Brent Crude Oil",
+    "Gold Futures",
+    "Silver Futures",
+    "WTI Crude Oil",
+    "FII Net Flow (Rs Cr)",
+    "DII Net Flow (Rs Cr)",
+    "FII F&O Net Flow (Rs Cr)",
+]
+_BANNER_ORDER_IDX: Dict[str, int] = {name: i for i, name in enumerate(BANNER_INDICATOR_ORDER)}
 
 STALE_MAX_AGE_HOURS = 72
 FETCH_TIMEOUT_SECONDS = 10
@@ -595,39 +632,183 @@ def apply_sector_macro_beta(
     }
 
 
+def parse_gift_nifty_payload(payload: Any) -> Optional[Dict[str, Any]]:
+    """
+    Parses GIFT Nifty live quote from either TradingView scanner JSON or Moneycontrol pricefeed JSON.
+    Returns None cleanly if payload is empty, invalid, or non-positive (never invents values).
+    """
+    if not isinstance(payload, dict):
+        return None
+
+    data = payload.get("data")
+    price: Optional[float] = None
+    pct_change: Optional[float] = None
+
+    # Format 1: TradingView scanner response {"data": [{"s": "NSEIX:NIFTY1!", "d": [close, pct, abs]}]}
+    if isinstance(data, list):
+        for row in data:
+            if not isinstance(row, dict):
+                continue
+            vals = row.get("d")
+            if not isinstance(vals, list) or not vals:
+                continue
+            cand_price = _to_float_safe(vals[0])
+            if cand_price is None or cand_price <= 0:
+                continue
+            price = cand_price
+            if len(vals) >= 2:
+                pct_change = _to_float_safe(vals[1])
+            if pct_change is None and len(vals) >= 3:
+                abs_chg = _to_float_safe(vals[2])
+                if abs_chg is not None and (price - abs_chg) > 0:
+                    pct_change = (abs_chg / (price - abs_chg)) * 100.0
+            break
+    # Format 2: Moneycontrol pricefeed response {"data": {"pricecurrent": ..., "pricepercentchange": ...}}
+    elif isinstance(data, dict):
+        cand_price = _to_float_safe(data.get("pricecurrent") or data.get("lastprice"))
+        if cand_price is not None and cand_price > 0:
+            price = cand_price
+            pct_change = _to_float_safe(
+                data.get("pricepercentchange") or data.get("perchange") or data.get("percentchange")
+            )
+            if pct_change is None:
+                prev_c = _to_float_safe(data.get("previousclose") or data.get("prevclose"))
+                if prev_c is not None and prev_c > 0:
+                    pct_change = ((price - prev_c) / prev_c) * 100.0
+                else:
+                    abs_chg = _to_float_safe(data.get("pricechange") or data.get("change"))
+                    if abs_chg is not None and (price - abs_chg) > 0:
+                        pct_change = (abs_chg / (price - abs_chg)) * 100.0
+
+    if price is None or price <= 0:
+        return None
+
+    pct_rounded = round(pct_change, 2) if pct_change is not None else None
+    summary = f"Trading at {price:,.2f}" + (f" ({pct_rounded:+.2f}%)" if pct_rounded is not None else "")
+    return {
+        "indicator": "GIFT Nifty",
+        "value": round(price, 2),
+        "unit": "pts",
+        "category": "Domestic Equities",
+        "pct_change": pct_rounded,
+        "summary": summary,
+    }
+
+
+def fetch_gift_nifty(timeout: float = 6.0) -> Optional[Dict[str, Any]]:
+    """
+    Fetches live GIFT Nifty (NSE IX) futures quote using TradingView public scanner
+    with Moneycontrol pricefeed fallback. Degrades gracefully to None when offline/blocked.
+    """
+    # Source 1: TradingView public scanner
+    try:
+        tv_body = json.dumps({
+            "symbols": {"tickers": ["NSEIX:NIFTY1!", "SGX:IN1!"], "query": {"types": []}},
+            "columns": ["close", "change", "change_abs"],
+        }).encode("utf-8")
+        tv_req = urllib.request.Request(
+            "https://scanner.tradingview.com/global/scan",
+            data=tv_body,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(tv_req, timeout=timeout) as resp:
+            parsed = parse_gift_nifty_payload(json.loads(resp.read().decode("utf-8", errors="ignore")))
+        if parsed is not None:
+            return parsed
+    except Exception:
+        pass
+
+    # Source 2: Moneycontrol GIFT Nifty pricefeed fallback
+    mc_headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "application/json, text/plain, */*",
+        "Referer": "https://www.moneycontrol.com/",
+    }
+    for mc_url in (
+        "https://priceapi.moneycontrol.com/pricefeed/notapplicable/inidicesindia/in%3Bgsx",
+        "https://priceapi.moneycontrol.com/pricefeed/notapplicable/inidicesindia/in%3BNSX",
+    ):
+        try:
+            req = urllib.request.Request(mc_url, headers=mc_headers)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                parsed = parse_gift_nifty_payload(json.loads(resp.read().decode("utf-8", errors="ignore")))
+            if parsed is not None:
+                return parsed
+        except Exception:
+            continue
+
+    return None
+
+
+def sort_macro_indicators(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Deduplicates macro items by indicator name, fills missing category metadata,
+    and orders them in canonical top-banner order (GIFT Nifty -> India -> Global -> Macro -> Flows).
+    """
+    deduped: Dict[str, Dict[str, Any]] = {}
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("indicator") or "").strip()
+        if not name or name in deduped:
+            continue
+        deduped[name] = item
+
+    ordered_list = GlobalMacroEngine._with_category(list(deduped.values()))
+    ordered_list.sort(
+        key=lambda it: (
+            _BANNER_ORDER_IDX.get(str(it.get("indicator") or ""), len(BANNER_INDICATOR_ORDER)),
+            str(it.get("indicator") or ""),
+        )
+    )
+    return ordered_list
+
+
 def _fetch_one(name: str, meta: tuple) -> Optional[Dict[str, Any]]:
-    ticker_code, unit, category = meta
+    ticker_spec, unit, category = meta
+    candidates = (ticker_spec,) if isinstance(ticker_spec, str) else tuple(ticker_spec)
     try:
         import yfinance as yf
-        hist = yf.Ticker(ticker_code).history(period="1mo", timeout=FETCH_TIMEOUT_SECONDS)
-        if hist is None or hist.empty:
-            return None
-        closes = hist["Close"].dropna()
-        if closes.empty:
-            return None
-        close_vals = [float(x) for x in closes.tolist()]
-        last_close = close_vals[-1]
-        pct_change = None
-        if len(close_vals) > 1:
-            prev_close = close_vals[-2]
-            if prev_close > 0:
-                pct_change = round((last_close - prev_close) / prev_close * 100, 2)
-        ewma_stats = compute_ewma_and_zscore(close_vals)
-        summary = f"Trading at {last_close:.2f}" + (f" ({pct_change:+.2f}%)" if pct_change is not None else "")
-        return {
-            "indicator": name,
-            "value": round(last_close, 2),
-            "unit": unit,
-            "category": category,
-            "pct_change": pct_change,
-            "ewma_5_pct": ewma_stats["ewma_5_pct"],
-            "ewma_20_pct": ewma_stats["ewma_20_pct"],
-            "smoothed_pct_change": ewma_stats["smoothed_pct_change"],
-            "z_score_20d": ewma_stats["z_score_20d"],
-            "summary": summary,
-        }
     except Exception:
         return None
+
+    for ticker_code in candidates:
+        try:
+            hist = yf.Ticker(ticker_code).history(period="1mo", timeout=FETCH_TIMEOUT_SECONDS)
+            if hist is None or hist.empty:
+                continue
+            closes = hist["Close"].dropna()
+            if closes.empty:
+                continue
+            close_vals = [float(x) for x in closes.tolist()]
+            last_close = close_vals[-1]
+            pct_change = None
+            if len(close_vals) > 1:
+                prev_close = close_vals[-2]
+                if prev_close > 0:
+                    pct_change = round((last_close - prev_close) / prev_close * 100, 2)
+            ewma_stats = compute_ewma_and_zscore(close_vals)
+            summary = f"Trading at {last_close:.2f}" + (f" ({pct_change:+.2f}%)" if pct_change is not None else "")
+            return {
+                "indicator": name,
+                "value": round(last_close, 2),
+                "unit": unit,
+                "category": category,
+                "pct_change": pct_change,
+                "ewma_5_pct": ewma_stats["ewma_5_pct"],
+                "ewma_20_pct": ewma_stats["ewma_20_pct"],
+                "smoothed_pct_change": ewma_stats["smoothed_pct_change"],
+                "z_score_20d": ewma_stats["z_score_20d"],
+                "summary": summary,
+            }
+        except Exception:
+            continue
+    return None
 
 
 class GlobalMacroEngine:
@@ -644,26 +825,33 @@ class GlobalMacroEngine:
         Returns {"status": "success"|"stale"|"unavailable", "indicators": [...]}.
         """
         cached = self.cache_manager.get_cached_macro(max_age_hours=max_age_hours)
-        if cached and len(cached) >= len(MACRO_RULES):
-            return {"status": "success", "indicators": self._with_category(cached)}
+        if cached and len(cached) >= len(MACRO_TICKERS):
+            return {"status": "success", "indicators": sort_macro_indicators(cached)}
 
         live: Dict[str, Dict[str, Any]] = {}
         # One thread fetches; concurrent callers (many agent threads) wait, then reuse its cache write.
         with GlobalMacroEngine._fetch_lock:
             cached = self.cache_manager.get_cached_macro(max_age_hours=max_age_hours)
-            if cached and len(cached) >= len(MACRO_RULES):
-                return {"status": "success", "indicators": self._with_category(cached)}
+            if cached and len(cached) >= len(MACRO_TICKERS):
+                return {"status": "success", "indicators": sort_macro_indicators(cached)}
 
             # Cool-down so a persistently failing ticker doesn't trigger a refetch on every call
             if time.time() - GlobalMacroEngine._last_attempt >= LIVE_RETRY_COOLDOWN_SECONDS:
                 GlobalMacroEngine._last_attempt = time.time()
-                with concurrent.futures.ThreadPoolExecutor(max_workers=len(MACRO_TICKERS) + 1) as pool:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=len(MACRO_TICKERS) + 2) as pool:
                     futures = [pool.submit(_fetch_one, name, meta) for name, meta in MACRO_TICKERS.items()]
+                    gift_fut = pool.submit(fetch_gift_nifty)
                     fii_fut = pool.submit(fetch_fii_dii_flows)
                     for fut in concurrent.futures.as_completed(futures):
                         res = fut.result()
                         if res:
                             live[res["indicator"]] = res
+                    try:
+                        gift_res = gift_fut.result()
+                    except Exception:
+                        gift_res = None
+                    if gift_res:
+                        live["GIFT Nifty"] = gift_res
                     try:
                         fii_res = fii_fut.result()
                     except Exception:
@@ -716,7 +904,7 @@ class GlobalMacroEngine:
         if not merged:
             return {"status": "unavailable", "indicators": []}
         status = "stale" if stale_used else "success"
-        return {"status": status, "indicators": self._with_category(list(merged.values()))}
+        return {"status": status, "indicators": sort_macro_indicators(list(merged.values()))}
 
     @staticmethod
     def _with_category(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -725,6 +913,8 @@ class GlobalMacroEngine:
             meta = MACRO_TICKERS.get(name)
             if meta and "category" not in it:
                 it["category"] = meta[2]
+            elif "category" not in it and name == "GIFT Nifty":
+                it["category"] = "Domestic Equities"
             elif "category" not in it and name in ("FII Net Flow (Rs Cr)", "DII Net Flow (Rs Cr)", "FII F&O Net Flow (Rs Cr)"):
                 it["category"] = "Institutional Flows"
             elif "category" not in it and name == "Brent Crude (INR)":

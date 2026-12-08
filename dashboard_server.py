@@ -37,6 +37,7 @@ from tools.web_security import (LOOPBACK_NAMES, valid_symbol, host_header_ok, po
 from tools.outcome_tracker import compute_accuracy
 from tools.scheduler import Scheduler
 from tools.symbol_search_tools import search_internet_symbols, add_symbol_to_json, remove_symbol_from_json
+from tools.macro_tools import sort_macro_indicators
 from agents.macro_sentinel import BackgroundMacroSentinel
 from api.services import (
     safe_json_dumps, get_all_stock_data, get_stocks_response_body, get_history_response_body,
@@ -288,7 +289,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             try:
                 q_status = queue_mgr.get_queue_status()
                 shared_bulletin = cache_mgr.get_latest_market_bulletin()
-                macro_items = cache_mgr.get_cached_macro(max_age_hours=24)
+                raw_macro = cache_mgr.get_cached_macro(max_age_hours=24) or cache_mgr.get_cached_macro(max_age_hours=72)
+                macro_items = sort_macro_indicators(raw_macro)
 
                 valkey_ok = bool(getattr(cache_mgr, "use_valkey", False))
                 system_alerts = []
@@ -934,12 +936,23 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             sym = str(req_data.get("symbol", "")).upper().strip()
             name = str(req_data.get("name", "")).strip()[:120]
             sector = str(req_data.get("sector", "")).strip()[:80]
+            sub_sector = str(req_data.get("sub_sector", "")).strip()[:120]
+            raw_tags = req_data.get("tags")
+            tags = [str(t).strip()[:48] for t in raw_tags if str(t).strip()] if isinstance(raw_tags, list) else None
             exchange = str(req_data.get("exchange", "NSE")).strip()[:10]
             if not valid_symbol(sym):
                 self._send_json(400, {"status": "error", "message": "Invalid symbol"})
                 return
 
-            self._send_json(200, add_symbol_to_json(symbol=sym, name=name, sector=sector, exchange=exchange, queue_manager=queue_mgr))
+            self._send_json(200, add_symbol_to_json(
+                symbol=sym,
+                name=name,
+                sector=sector,
+                exchange=exchange,
+                queue_manager=queue_mgr,
+                sub_sector=sub_sector,
+                tags=tags or None,
+            ))
             return
 
         elif parsed_path.path == "/api/remove-symbol":

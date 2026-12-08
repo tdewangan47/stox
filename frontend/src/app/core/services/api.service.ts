@@ -159,10 +159,24 @@ export class ApiService {
   /**
    * POST /api/add-symbol: Add a symbol to the watchlist.
    */
-  static addSymbol(symbol: string, name: string, sector: string, exchange: string = 'NSE'): Promise<any> {
+  static addSymbol(
+    symbol: string,
+    name: string,
+    sector: string,
+    exchange: string = 'NSE',
+    subSector: string = '',
+    tags?: string[],
+  ): Promise<any> {
+    const payload: Record<string, any> = { symbol, name, sector, exchange };
+    if (subSector.trim()) {
+      payload['sub_sector'] = subSector.trim();
+    }
+    if (tags && tags.length > 0) {
+      payload['tags'] = tags;
+    }
     return fetchJson('/add-symbol', withCsrfHeaders({
       method: 'POST',
-      body: JSON.stringify({ symbol, name, sector, exchange })
+      body: JSON.stringify(payload)
     }));
   }
 

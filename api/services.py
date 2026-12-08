@@ -545,6 +545,7 @@ def get_all_stock_data(cache_mgr, queue_mgr, hist_engine, tech_engine, events_en
             "symbol": sym,
             "name": name,
             "sector": sector,
+            "sub_sector": s.get("sub_sector", ""),
             "tags": s.get("tags") or [],
             "queue_status": q_status,
             "is_stale": is_stale,

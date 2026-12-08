@@ -1,6 +1,6 @@
 {
   "description": "NSE stock universe with concise sector, sub-sector and investment-theme tags; index membership tags retained.",
-  "updated_at": "2026-12-04",
+  "updated_at": "2026-12-08",
   "default_timeframe_days": 1825,
   "symbols": [
     {
@@ -41,6 +41,18 @@
         "Credit & Finance"
       ],
       "sub_sector": "Diversified NBFC & Financial Services"
+    },
+    {
+      "symbol": "ACUTAAS",
+      "name": "Acutaas Chemicals Limited",
+      "sector": "Specialty Chemicals",
+      "exchange": "NSE",
+      "tags": [
+        "Spec Chemicals",
+        "Pharma Intermediates and",
+        "Semiconductors"
+      ],
+      "sub_sector": "Pharma Intermediates & Battery Electrolyte Additives"
     },
     {
       "symbol": "ADANIENSOL",
@@ -297,6 +309,18 @@
       "sub_sector": "Pharmaceuticals, Biologics & Hospitals"
     },
     {
+      "symbol": "AVALON",
+      "name": "Avalon Technologies Limited",
+      "sector": "Electronics Manufacturing",
+      "exchange": "NSE",
+      "tags": [
+        "Electronics Mfg",
+        "Integrated Electronics Mfg",
+        "Semiconductors"
+      ],
+      "sub_sector": "Integrated Electronics Manufacturing"
+    },
+    {
       "symbol": "AXISBANK",
       "name": "Axis Bank Ltd.",
       "sector": "Banking & Financial Services",
@@ -308,6 +332,18 @@
         "Credit & Finance"
       ],
       "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
+    },
+    {
+      "symbol": "AZAD",
+      "name": "Azad Engineering Limited",
+      "sector": "Precision Engineering",
+      "exchange": "NSE",
+      "tags": [
+        "Precision Engg",
+        "Aerospace and Defence",
+        "Defence"
+      ],
+      "sub_sector": "Aerospace & Defence Components"
     },
     {
       "symbol": "BAJAJ-AUTO",
@@ -616,6 +652,18 @@
       ]
     },
     {
+      "symbol": "CENTUM",
+      "name": "Centum Electronics Limited",
+      "sector": "Defence & Industrial Electronics",
+      "exchange": "NSE",
+      "tags": [
+        "Defence and",
+        "High-reliability Electronics and",
+        "Semiconductors"
+      ],
+      "sub_sector": "High-reliability Electronics & Subsystems"
+    },
+    {
       "symbol": "CGPOWER",
       "name": "CG Power and Industrial Solutions Limited",
       "sector": "Electrical Equipment",
@@ -733,6 +781,18 @@
       "sub_sector": "Power Generation & Engines"
     },
     {
+      "symbol": "CYIENT",
+      "name": "Cyient Limited",
+      "sector": "Engineering R&D Services",
+      "exchange": "NSE",
+      "tags": [
+        "Engg RandD",
+        "Aerospace, Telecom and",
+        "Digital & AI"
+      ],
+      "sub_sector": "Aerospace, Telecom & Digital Engineering"
+    },
+    {
       "symbol": "DABUR",
       "name": "Dabur India Ltd.",
       "sector": "Consumer & Retail",
@@ -832,6 +892,18 @@
         "Food & Exports"
       ],
       "sub_sector": "Food Processing, Agriculture & Exports"
+    },
+    {
+      "symbol": "DYNAMATECH",
+      "name": "Dynamatic Technologies Limited",
+      "sector": "Precision Engineering",
+      "exchange": "NSE",
+      "tags": [
+        "Precision Engg",
+        "Aerospace and Automotive",
+        "Defence"
+      ],
+      "sub_sector": "Aerospace & Automotive Structures"
     },
     {
       "symbol": "EICHERMOT",
@@ -1566,6 +1638,30 @@
       "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
+      "symbol": "JWL",
+      "name": "Jupiter Wagons Limited",
+      "sector": "Capital Goods",
+      "sub_sector": "Railway Wagons & Rolling Stock",
+      "exchange": "NSE",
+      "tags": [
+        "Capital Goods",
+        "Railway Wagons",
+        "Infra Buildout"
+      ]
+    },
+    {
+      "symbol": "JYOTICNC",
+      "name": "Jyoti CNC Automation Limited",
+      "sector": "Industrial Machinery",
+      "exchange": "NSE",
+      "tags": [
+        "Ind Machinery",
+        "CNC Machine Tools",
+        "Capex & Automation"
+      ],
+      "sub_sector": "CNC Machine Tools"
+    },
+    {
       "symbol": "KALYANKJIL",
       "name": "Kalyan Jewellers India Ltd.",
       "sector": "Consumer & Retail",
@@ -1604,6 +1700,18 @@
       "sub_sector": "Wires & Cables"
     },
     {
+      "symbol": "KIRLOSENG",
+      "name": "Kirloskar Oil Engines Limited",
+      "sector": "Capital Goods",
+      "exchange": "NSE",
+      "tags": [
+        "Capital Goods",
+        "Engines, Gensets and",
+        "AI & Data Centres"
+      ],
+      "sub_sector": "Engines, Gensets & Data Centre Backup Power"
+    },
+    {
       "symbol": "KOTAKBANK",
       "name": "KOTAK MAHINDRA BANK LTD",
       "sector": "Banking & Financial Services",
@@ -1639,6 +1747,18 @@
         "Basmati Rice Processing",
         "Food & Exports"
       ]
+    },
+    {
+      "symbol": "KRN",
+      "name": "KRN Heat Exchanger and Refrigeration Limited",
+      "sector": "Industrial Cooling",
+      "exchange": "NSE",
+      "tags": [
+        "Ind Cooling",
+        "Heat Exchangers and",
+        "AI & Data Centres"
+      ],
+      "sub_sector": "Heat Exchangers & HVAC Systems"
     },
     {
       "symbol": "LAURUSLABS",
@@ -2314,6 +2434,30 @@
       "sub_sector": "Banks, NBFCs, Insurance & Asset Management"
     },
     {
+      "symbol": "PCBL",
+      "name": "PCBL Chemical Limited",
+      "sector": "Specialty Chemicals",
+      "exchange": "NSE",
+      "tags": [
+        "Spec Chemicals",
+        "Carbon Black and",
+        "Semiconductors"
+      ],
+      "sub_sector": "Carbon Black & Battery Materials"
+    },
+    {
+      "symbol": "PERMAGN",
+      "name": "Permanent Magnets Limited",
+      "sector": "Electrical Components",
+      "exchange": "NSE",
+      "tags": [
+        "Electrical Comps",
+        "Permanent Magnets and",
+        "Critical Minerals"
+      ],
+      "sub_sector": "Permanent Magnets & Magnetic Assemblies"
+    },
+    {
       "symbol": "PERSISTENT",
       "name": "Persistent Systems Ltd.",
       "sector": "IT & Digital",
@@ -2759,6 +2903,18 @@
       "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
+      "symbol": "SWSOLAR",
+      "name": "Sterling and Wilson Renewable Energy Limited",
+      "sector": "Renewable Energy EPC",
+      "exchange": "NSE",
+      "tags": [
+        "Renewable Energy",
+        "Solar EPC and",
+        "Renewables"
+      ],
+      "sub_sector": "Solar EPC & O&M"
+    },
+    {
       "symbol": "SYRMA",
       "name": "Syrma SGS Technology Limited",
       "sector": "Electronics Manufacturing",
@@ -3153,6 +3309,18 @@
       "sub_sector": "Consumer Brands, Retail & Platforms"
     },
     {
+      "symbol": "VOLTAMP",
+      "name": "Voltamp Transformers Limited",
+      "sector": "Electrical Equipment",
+      "exchange": "NSE",
+      "tags": [
+        "Electrical Equip",
+        "Power and Distribution",
+        "AI & Data Centres"
+      ],
+      "sub_sector": "Power & Distribution Transformers"
+    },
+    {
       "symbol": "VOLTAS",
       "name": "Voltas Ltd.",
       "sector": "Consumer & Retail",
@@ -3252,164 +3420,8 @@
         "Healthcare & Pharma"
       ],
       "sub_sector": "Specialty & Performance Chemicals"
-    },
-    {
-      "symbol": "AZAD",
-      "name": "Azad Engineering Limited",
-      "sector": "Precision Engineering",
-      "exchange": "NSE",
-      "tags": [
-        "Precision Engg",
-        "Aerospace and Defence",
-        "Defence"
-      ],
-      "sub_sector": "Aerospace & Defence Components"
-    },
-    {
-      "symbol": "DYNAMATECH",
-      "name": "Dynamatic Technologies Limited",
-      "sector": "Precision Engineering",
-      "exchange": "NSE",
-      "tags": [
-        "Precision Engg",
-        "Aerospace and Automotive",
-        "Defence"
-      ],
-      "sub_sector": "Aerospace & Automotive Structures"
-    },
-    {
-      "symbol": "JYOTICNC",
-      "name": "Jyoti CNC Automation Limited",
-      "sector": "Industrial Machinery",
-      "exchange": "NSE",
-      "tags": [
-        "Ind Machinery",
-        "CNC Machine Tools",
-        "Capex & Automation"
-      ],
-      "sub_sector": "CNC Machine Tools"
-    },
-    {
-      "symbol": "CENTUM",
-      "name": "Centum Electronics Limited",
-      "sector": "Defence & Industrial Electronics",
-      "exchange": "NSE",
-      "tags": [
-        "Defence and",
-        "High-reliability Electronics and",
-        "Semiconductors"
-      ],
-      "sub_sector": "High-reliability Electronics & Subsystems"
-    },
-    {
-      "symbol": "PCBL",
-      "name": "PCBL Chemical Limited",
-      "sector": "Specialty Chemicals",
-      "exchange": "NSE",
-      "tags": [
-        "Spec Chemicals",
-        "Carbon Black and",
-        "Semiconductors"
-      ],
-      "sub_sector": "Carbon Black & Battery Materials"
-    },
-    {
-      "symbol": "PERMAGN",
-      "name": "Permanent Magnets Limited",
-      "sector": "Electrical Components",
-      "exchange": "NSE",
-      "tags": [
-        "Electrical Comps",
-        "Permanent Magnets and",
-        "Critical Minerals"
-      ],
-      "sub_sector": "Permanent Magnets & Magnetic Assemblies"
-    },
-    {
-      "symbol": "ACUTAAS",
-      "name": "Acutaas Chemicals Limited",
-      "sector": "Specialty Chemicals",
-      "exchange": "NSE",
-      "tags": [
-        "Spec Chemicals",
-        "Pharma Intermediates and",
-        "Semiconductors"
-      ],
-      "sub_sector": "Pharma Intermediates & Battery Electrolyte Additives"
-    },
-    {
-      "symbol": "SWSOLAR",
-      "name": "Sterling and Wilson Renewable Energy Limited",
-      "sector": "Renewable Energy EPC",
-      "exchange": "NSE",
-      "tags": [
-        "Renewable Energy",
-        "Solar EPC and",
-        "Renewables"
-      ],
-      "sub_sector": "Solar EPC & O&M"
-    },
-    {
-      "symbol": "CYIENT",
-      "name": "Cyient Limited",
-      "sector": "Engineering R&D Services",
-      "exchange": "NSE",
-      "tags": [
-        "Engg RandD",
-        "Aerospace, Telecom and",
-        "Digital & AI"
-      ],
-      "sub_sector": "Aerospace, Telecom & Digital Engineering"
-    },
-    {
-      "symbol": "AVALON",
-      "name": "Avalon Technologies Limited",
-      "sector": "Electronics Manufacturing",
-      "exchange": "NSE",
-      "tags": [
-        "Electronics Mfg",
-        "Integrated Electronics Mfg",
-        "Semiconductors"
-      ],
-      "sub_sector": "Integrated Electronics Manufacturing"
-    },
-    {
-      "symbol": "KIRLOSENG",
-      "name": "Kirloskar Oil Engines Limited",
-      "sector": "Capital Goods",
-      "exchange": "NSE",
-      "tags": [
-        "Capital Goods",
-        "Engines, Gensets and",
-        "AI & Data Centres"
-      ],
-      "sub_sector": "Engines, Gensets & Data Centre Backup Power"
-    },
-    {
-      "symbol": "KRN",
-      "name": "KRN Heat Exchanger and Refrigeration Limited",
-      "sector": "Industrial Cooling",
-      "exchange": "NSE",
-      "tags": [
-        "Ind Cooling",
-        "Heat Exchangers and",
-        "AI & Data Centres"
-      ],
-      "sub_sector": "Heat Exchangers & HVAC Systems"
-    },
-    {
-      "symbol": "VOLTAMP",
-      "name": "Voltamp Transformers Limited",
-      "sector": "Electrical Equipment",
-      "exchange": "NSE",
-      "tags": [
-        "Electrical Equip",
-        "Power and Distribution",
-        "AI & Data Centres"
-      ],
-      "sub_sector": "Power & Distribution Transformers"
     }
   ],
-  "count": 255,
+  "count": 269,
   "tagging_methodology": "Concise tags represent sector, sub-sector and investment theme, plus existing index membership where applicable. Watchlist tag removed."
 }

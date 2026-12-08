@@ -13,6 +13,16 @@ export interface SchedulerStatus {
   last_summary?: string | null;
 }
 
+export interface MacroTickerItem {
+  indicator: string;
+  value: number | string;
+  unit: string;
+  pct_change: number | null;
+  category?: string;
+  stale?: boolean;
+  summary?: string;
+}
+
 export interface Status {
   model: string;
   timestamp: string;
@@ -27,6 +37,6 @@ export interface Status {
   };
   scheduler?: SchedulerStatus | null;
   running_symbols?: string[];
-  bulletin?: string;
-  macro_items?: any[];
+  bulletin?: any;
+  macro_items?: MacroTickerItem[];
 }
