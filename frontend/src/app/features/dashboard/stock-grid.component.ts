@@ -3,8 +3,9 @@
  * and compact Table View across all 3 symbol universes (Curated Watchlist, Nifty 100, Midcap 100).
  */
 
-import { Component, Output, EventEmitter, TemplateRef, ViewChild, signal, computed } from '@angular/core';
+import { Component, Output, EventEmitter, TemplateRef, ViewChild, HostListener, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { ScrollingModule } from '@angular/cdk/scrolling';
 import { Stock } from '../../core/models/stock.model';
 import { stocksStore, HorizonStrategy } from '../../core/stores/stocks.store';
 import { StockCardComponent } from './stock-card.component';
@@ -81,7 +82,7 @@ function buildSparkPoints(prices: number[] | undefined): string {
 @Component({
   selector: 'app-stock-grid',
   standalone: true,
-  imports: [CommonModule, StockCardComponent, StoxGridComponent],
+  imports: [CommonModule, ScrollingModule, StockCardComponent, StoxGridComponent],
   template: `
     <!-- Horizon Strategy Filter Bar + Pure-UI Cards/Table View Switcher -->
     <div class="horizon-filter-bar">
@@ -194,19 +195,31 @@ function buildSparkPoints(prices: number[] | undefined): string {
       <button class="retry-btn" (click)="stocksStore.loadUniverse(stocksStore.activeUniverse())">Retry</button>
     </div>
 
-    <!-- CARDS VIEW -->
+    <!-- CARDS VIEW (Virtualized so 2,400+ cards never mount all at once) -->
     @if (viewMode() === 'cards') {
-      <div class="stock-grid">
-        @for (stock of displayedStocks(); track stock.symbol) {
-          <app-stock-card
-            [stock]="stock"
-            (cardClick)="onStockSelect($event)">
-          </app-stock-card>
-        }
-        @empty {
-          <div class="no-stocks">No stocks found matching the selected filter criteria</div>
-        }
-      </div>
+      @if (displayedStocks().length === 0) {
+        <div class="no-stocks">No stocks found matching the selected filter criteria</div>
+      } @else {
+        <cdk-virtual-scroll-viewport
+          class="stock-grid-viewport"
+          [itemSize]="320"
+          [minBufferPx]="640"
+          [maxBufferPx]="1280"
+        >
+          <div
+            class="stock-grid-row"
+            *cdkVirtualFor="let row of cardRows(); trackBy: trackRow"
+            [style.grid-template-columns]="'repeat(' + colsPerRow() + ', minmax(0, 1fr))'"
+          >
+            @for (stock of row; track stock.symbol) {
+              <app-stock-card
+                [stock]="stock"
+                (cardClick)="onStockSelect($event)">
+              </app-stock-card>
+            }
+          </div>
+        </cdk-virtual-scroll-viewport>
+      }
     } @else {
       <!-- TABLE VIEW (Compact Screener Layout) -->
       <div class="grid-table-pad">
@@ -374,14 +387,21 @@ function buildSparkPoints(prices: number[] | undefined): string {
       box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
     }
 
-    .stock-grid {
+    .stock-grid-viewport {
+      height: calc(100vh - 240px);
+      min-height: 540px;
+      width: 100%;
+      padding-top: 16px;
+      box-sizing: border-box;
+    }
+
+    .stock-grid-row {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
       gap: 16px;
       width: 100%;
-      padding: 16px;
+      padding: 0 16px 16px;
       box-sizing: border-box;
-      align-content: start;
+      align-items: stretch;
     }
 
     .grid-table-pad {
@@ -462,11 +482,39 @@ export class StockGridComponent {
 
   stocksStore = stocksStore;
   viewMode = signal<GridViewMode>(readStoredViewMode());
+  colsPerRow = signal<number>(StockGridComponent.computeCols(typeof window !== 'undefined' ? window.innerWidth : 1440));
   verdictFilter = signal<'ALL' | 'BUY' | 'ACCUMULATE' | 'HOLD' | 'SELL'>('ALL');
   sectorFilter = signal<string>('ALL');
   patternCatFilter = signal<string>('ALL');
   searchQuery = signal<string>('');
   highRrOnly = signal<boolean>(false);
+
+  private static computeCols(width: number): number {
+    if (width >= 1400) return 4;
+    if (width >= 1024) return 3;
+    if (width >= 680) return 2;
+    return 1;
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    const next = StockGridComponent.computeCols(window.innerWidth);
+    if (next !== this.colsPerRow()) {
+      this.colsPerRow.set(next);
+    }
+  }
+
+  cardRows = computed<Stock[][]>(() => {
+    const items = this.displayedStocks();
+    const cols = Math.max(1, this.colsPerRow());
+    const rows: Stock[][] = [];
+    for (let i = 0; i < items.length; i += cols) {
+      rows.push(items.slice(i, i + cols));
+    }
+    return rows;
+  });
+
+  trackRow = (_idx: number, row: Stock[]): string => row.map(s => s.symbol).join('|');
 
   availableSectors = computed<string[]>(() => {
     const set = new Set<string>();
@@ -653,6 +701,6 @@ export class StockGridComponent {
 
   onStockSelect(stock: Stock): void {
     this.selectStock.emit(stock);
-    stocksStore.selectSymbol(stock.symbol);
+    stocksStore.selectStock(stock);
   }
 }

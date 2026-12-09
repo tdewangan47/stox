@@ -4,14 +4,15 @@ Fundamental Picks Scoring Engine
 Pure rule-based, deterministic multi-criteria scoring for
 "Top 10 Fundamental Stocks — Right Time to Buy".
 
-Scoring rubric (0–100 pts, can go negative):
+Scoring rubric (0–100+ pts, can go negative):
   PEG ratio quality   : up to +25 pts
-  Intrinsic value MoS : up to +15 pts  (Margin of safety vs sustainable fair value)
+  Intrinsic value MoS : up to +15 pts  (+10 capped when MoS > 80%)
   Balance sheet       : up to +15 pts
   Valuation           : up to +12 pts  (gate: Overvalued = disqualified)
   52W timing window   : up to +15 pts  (sweet spot –5% to –20% from peak)
   Institutional flow  : up to +10 pts
   LT Verdict moat     : up to +10 pts
+  Forensic & F-Score  : up to +22 pts  (Audited clean +10, CFO/PAT +6, Piotroski >=7 +6)
   Liquidity / coverage: up to  +5 pts
   Catalyst bonus      : up to  +3 pts
 
@@ -19,8 +20,14 @@ Eligibility gate (ALL must pass):
   - Has synthesizer output (any age; prefer < 7 days for scoring bonus)
   - valuation_assessment must NOT be "Overvalued" or "High Premium"
     (unless PEG < 1.0 — cheap enough to override valuation label)
-  - pct_from_52w_high < –3%  (not at all-time high — can't be right entry)
-  - action_verdict is NOT "SELL"
+  - pct_from_52w_high >= -28% (rejects falling knives) and < -3% (unless GARP/MoS breakout leader)
+  - action_verdict is NOT "SELL", and long_term_verdict is not LAGGARD/TURNAROUND/AVOID/UNDERWEIGHT
+  - No heavy institutional distribution (ud_ratio > 0.65 when available)
+  - Non-BFSI cash conversion CFO/PAT >= 0.50 (when available)
+  - Piotroski F-Score > 3 (when available)
+  - No dual revenue & earnings contraction (both < 0%)
+  - Extreme MoS (> 80%) requires no distribution (ud_ratio > 0.85), no weak cash flow, and no negative earnings growth
+  - Minimum conviction score >= 35 for Top 10 ranking
 """
 
 from __future__ import annotations
@@ -29,6 +36,10 @@ from typing import Any
 
 _BFSI_RE = re.compile(
     r"\b(bank|banking|nbfc|financial services|insurance|housing finance|microfinance|capital markets|fintech)\b",
+    re.I,
+)
+_CYCLICAL_RE = re.compile(
+    r"\b(metal|mining|chemical|commodit|oil|gas|sugar|cement|shipping|steel|textile|paper|real estate|construction)\b",
     re.I,
 )
 
@@ -69,13 +80,13 @@ def score_fundamental_pick(
     if verdict == "SELL":
         return None                               # hard gate
 
-    # Disqualify chronic sector-relative multi-year laggards & deep 1Y falling knives (>32% off 52W high) from Top 10 Picks
+    # Disqualify chronic sector-relative multi-year laggards & deep 1Y falling knives (>28% off 52W high) from Top 10 Picks
     pct52w = _safe_float(tech_out.get("pct_from_52w_high"))
     lt_verdict_check = str(sig.get("long_term_verdict") or "").upper()
     if any(k in lt_verdict_check for k in ("LAGGARD", "TURNAROUND", "AVOID", "UNDERWEIGHT")):
         return None
-    if pct52w is not None and pct52w < -32.0:
-        return None                               # falling knife (>32% below 52W high) is not a right-time-to-buy leader
+    if pct52w is not None and pct52w < -28.0:
+        return None                               # falling knife (>28% below 52W high) is not a right-time-to-buy leader
     try:
         from tools.long_term_strategy import _get_cached_multi_year_perf
         perf = _get_cached_multi_year_perf(sym, sector=sector)
@@ -130,6 +141,49 @@ def score_fundamental_pick(
     eff_sector = str(sector or fund_raw.get("sector") or forensic.get("sector") or "")
     is_bfsi = bool(_BFSI_RE.search(eff_sector))
 
+    # Cycle-adjusted normalization for cyclical sectors showing extreme (>60%) trailing MoS
+    cycle_adjusted = False
+    if fair_value is not None and last_price is not None and last_price > 0 and mos_pct is not None:
+        if _CYCLICAL_RE.search(eff_sector) and mos_pct > 60.0:
+            fair_value = round(fair_value * 0.75, 2)
+            mos_pct = round(((fair_value - last_price) / last_price) * 100.0, 2)
+            cycle_adjusted = True
+
+    # Forward consensus & earnings revision momentum
+    fwd_eg = _safe_float(fund_out.get("forward_eps_growth_pct") or fund_raw.get("forward_eps_growth_pct"))
+    fwd_pe = _safe_float(fund_out.get("forward_pe") or fund_raw.get("forward_pe"))
+    rec_key = str(fund_out.get("recommendation_key") or fund_raw.get("recommendation_key") or "").lower()
+    if fwd_eg is not None and fwd_eg < -15.0:
+        return None                               # steep forward earnings contraction
+
+    # Strict value-trap, cash-flow, distribution, and business-contraction gates (data-present only)
+    if ud_ratio is not None and ud_ratio <= 0.65:
+        return None                               # heavy institutional distribution
+
+    cfo_ratio = _safe_float(forensic.get("cash_conversion", {}).get("cfo_to_pat_ratio"))
+    if not is_bfsi and cfo_ratio is not None and cfo_ratio < 0.50:
+        return None                               # paper profits / weak operating cash realization
+
+    raw_f_score = forensic.get("piotroski_f_score")
+    if isinstance(raw_f_score, dict):
+        raw_f_score = raw_f_score.get("score")
+    f_score = _safe_float(raw_f_score)
+    if f_score is not None and f_score <= 3:
+        return None                               # weak financial health / Piotroski quality fail
+
+    eg_pct = _safe_float(fund_out.get("earnings_growth_pct") or fund_raw.get("earnings_growth_pct"))
+    rg_pct = _safe_float(fund_out.get("revenue_growth_pct") or fund_raw.get("revenue_growth_pct"))
+    if eg_pct is not None and eg_pct < 0 and rg_pct is not None and rg_pct < 0:
+        return None                               # dual revenue & earnings contraction
+
+    if mos_pct is not None and mos_pct > 80.0:
+        if (
+            (ud_ratio is not None and ud_ratio <= 0.85)
+            or (not is_bfsi and cfo_ratio is not None and cfo_ratio < 0.65)
+            or (eg_pct is not None and eg_pct < 0)
+        ):
+            return None                           # extreme (>80%) intrinsic upside with confirming trap signal
+
     # ── Score ─────────────────────────────────────────────────────────────────
     score = 0
     reasons = []
@@ -160,8 +214,13 @@ def score_fundamental_pick(
             score -= 8
 
     # 1b. Intrinsic Fair Value & Margin of Safety (DCF / Sustainable Core Valuation)
+    if cycle_adjusted:
+        reasons.append("Cycle-Adjusted FV")
     if mos_pct is not None:
-        if mos_pct >= 25.0:
+        if mos_pct > 80.0:
+            score += 10
+            reasons.append(f"High MoS (+{mos_pct:.0f}% — Verify Cycle)")
+        elif mos_pct >= 25.0:
             score += 15
             reasons.append(f"Deep MoS (+{mos_pct:.0f}% Intrinsic Discount)")
         elif mos_pct >= 15.0:
@@ -258,18 +317,37 @@ def score_fundamental_pick(
     if any(kw in upcoming_ev for kw in catalyst_keywords):
         score += 3; reasons.append("Near Catalyst")
 
-    # 9. Forensic Quality & Cash Conversion Bonus
-    cfo_ratio = _safe_float(forensic.get("cash_conversion", {}).get("cfo_to_pat_ratio"))
+    # 9. Forensic Quality, Piotroski F-Score & Cash Conversion Bonus
     distortion = _safe_float(forensic.get("earnings_quality", {}).get("distortion_pct"))
     if forensic_verdict in ("STRONG_BUY", "BUY"):
         score += 10
         reasons.append("Audited Clean Earnings")
+    if f_score is not None and f_score >= 7:
+        score += 6
+        reasons.append(f"Strong Piotroski ({int(f_score)}/9)")
     if cfo_ratio is not None and cfo_ratio >= 0.85:
         score += 6
         reasons.append(f"High Cash Realization ({cfo_ratio*100:.0f}% CFO/PAT)")
     elif cfo_ratio is not None and cfo_ratio < 0.50:
         score -= 8
         reasons.append("Paper Profit / Weak Cash Flow")
+
+    # 10. Forward Consensus & Revision Momentum
+    if fwd_eg is not None:
+        if fwd_eg >= 15.0:
+            score += 8
+            reasons.append(f"Forward EPS +{fwd_eg:.0f}%")
+        elif fwd_eg >= 8.0:
+            score += 4
+        elif fwd_eg < 0:
+            score -= 6
+            reasons.append("Forward EPS Contraction")
+    if fwd_pe is not None and pe_raw is not None and fwd_pe > 0 and pe_raw > 0 and fwd_pe < pe_raw * 0.85:
+        score += 4
+        reasons.append("Forward P/E Compression")
+    if rec_key in ("sell", "underperform"):
+        score -= 8
+        reasons.append("Consensus Underperform")
 
     # Build timing reason tag (most informative single reason)
     timing_reason = _pick_primary_reason(reasons, pct52w, ud_ratio, val_text, swing_low20, last_price)
@@ -354,7 +432,7 @@ def build_fundamental_picks_section(symbols_list: list, results_dict: dict, cach
             fund_res = cache_mgr.get_latest_agent_output(sym, "Fundamental Analyst Agent", max_age_hours=None)
 
         pick = score_fundamental_pick(sym, synth_res, tech_res, fund_res=fund_res, sector=sec)
-        if pick is None or (pick.get("score") or 0) <= 20:
+        if pick is None or (pick.get("score") or 0) < 35:
             continue
 
         pick["cname"] = cname
@@ -367,7 +445,8 @@ def build_fundamental_picks_section(symbols_list: list, results_dict: dict, cach
             "> No qualifying fundamentally-sound stocks found in the current universe.\n\n---\n"
         )
 
-    # Rank by score descending, cap at 10
+    # Apply sector-relative percentile ranking, sort by score descending, cap at 10
+    scored = apply_sector_relative_ranking(scored)
     scored.sort(key=lambda x: x["score"], reverse=True)
     top10 = scored[:10]
 
@@ -458,3 +537,121 @@ def _pick_primary_reason(reasons, pct52w, ud_ratio, val_text, swing_low20, last_
     if reasons:
         return reasons[0]
     return "Multi-Factor Entry"
+
+
+def apply_sector_relative_ranking(picks: list[dict]) -> list[dict]:
+    """
+    Compute cross-sectional sector-relative percentile rank for each pick and apply
+    top-quartile / bottom-quartile score adjustments.
+    """
+    n_all = len(picks)
+    if n_all == 0:
+        return picks
+
+    groups: dict[str, list[dict]] = {}
+    for p in picks:
+        sec_key = str(p.get("sector") or p.get("sec") or "").strip().lower()
+        groups.setdefault(sec_key, []).append(p)
+
+    all_scores = [float(p.get("score") or 0.0) for p in picks]
+
+    for p in picks:
+        sec_key = str(p.get("sector") or p.get("sec") or "").strip().lower()
+        peer_list = groups.get(sec_key, [])
+        ref_scores = [float(x.get("score") or 0.0) for x in peer_list] if len(peer_list) >= 3 else all_scores
+        s_val = float(p.get("score") or 0.0)
+        if len(ref_scores) <= 1:
+            pct = 100.0
+        else:
+            below_or_eq = sum(1 for x in ref_scores if x <= s_val)
+            pct = (below_or_eq / len(ref_scores)) * 100.0
+
+        p["sector_rank_pct"] = round(pct, 1)
+        if n_all >= 4:
+            reasons = p.setdefault("reasons", [])
+            if pct >= 75.0:
+                p["score"] = int(p.get("score") or 0) + 8
+                if "Top-Quartile Sector Leader" not in reasons:
+                    reasons.append("Top-Quartile Sector Leader")
+            elif pct >= 50.0:
+                p["score"] = int(p.get("score") or 0) + 4
+            elif pct < 25.0:
+                p["score"] = int(p.get("score") or 0) - 4
+
+    return picks
+
+
+def run_fundamental_picks_backtest(
+    cache_mgr: Any,
+    symbols_list: list,
+    lookback_days: int = 180,
+    forward_days: int = 60,
+) -> dict:
+    """
+    Walk-forward historical validation over cached daily candles.
+    Evaluates symbols meeting the technical entry criteria (pct52w in [-28, -3] and ud_ratio >= 1.0)
+    at `forward_days` ago and measures realized return to latest close.
+    """
+    if cache_mgr is None or not callable(getattr(cache_mgr, "get_cached_candles", None)):
+        return {"samples": 0, "hit_rate_pct": None, "avg_return_pct": None, "forward_days": forward_days}
+
+    returns: list[float] = []
+    for item in (symbols_list or [])[:60]:
+        sym = str(item.get("symbol") or "").upper().strip()
+        if not sym:
+            continue
+        try:
+            candles = cache_mgr.get_cached_candles(sym, limit_days=lookback_days + forward_days + 20)
+        except Exception:
+            candles = None
+        if not candles or len(candles) < forward_days + 40:
+            continue
+
+        idx = len(candles) - 1 - forward_days
+        hist_slice = candles[: idx + 1]
+        entry_close = _safe_float(hist_slice[-1].get("CLOSE_PRICE"))
+        exit_close = _safe_float(candles[-1].get("CLOSE_PRICE"))
+        if not entry_close or entry_close <= 0 or not exit_close or exit_close <= 0:
+            continue
+
+        highs = [_safe_float(c.get("HIGH_PRICE")) or _safe_float(c.get("CLOSE_PRICE")) or 0.0 for c in hist_slice]
+        high_52w = max(highs) if highs else 0.0
+        if high_52w <= 0:
+            continue
+        pct52w = ((entry_close - high_52w) / high_52w) * 100.0
+        if not (-28.0 <= pct52w <= -3.0):
+            continue
+
+        # 20-day up/down volume ratio up to idx
+        recent = hist_slice[-21:]
+        up_vol = 0.0
+        down_vol = 0.0
+        for i in range(1, len(recent)):
+            prev_c = _safe_float(recent[i - 1].get("CLOSE_PRICE")) or 0.0
+            cur_c = _safe_float(recent[i].get("CLOSE_PRICE")) or 0.0
+            vol = _safe_float(recent[i].get("TOTTRDQTY") or recent[i].get("VOLUME")) or 0.0
+            if cur_c >= prev_c:
+                up_vol += vol
+            else:
+                down_vol += vol
+        if down_vol <= 0:
+            ud_ratio = 1.5 if up_vol > 0 else 1.0
+        else:
+            ud_ratio = up_vol / down_vol
+
+        if ud_ratio >= 1.0:
+            fwd_ret = ((exit_close - entry_close) / entry_close) * 100.0
+            returns.append(fwd_ret)
+
+    n = len(returns)
+    if n == 0:
+        return {"samples": 0, "hit_rate_pct": None, "avg_return_pct": None, "forward_days": forward_days}
+
+    wins = sum(1 for r in returns if r > 0)
+    mean_ret = sum(returns) / n
+    return {
+        "samples": n,
+        "hit_rate_pct": round((wins / n) * 100.0, 1),
+        "avg_return_pct": round(mean_ret, 2),
+        "forward_days": forward_days,
+    }

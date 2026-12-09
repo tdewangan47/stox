@@ -3,7 +3,7 @@
  * Views: 'watchlist' (existing dashboard) | 'screener' (Pattern Screener).
  */
 
-import { Component, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TickerBarComponent } from './ticker-bar.component';
 import { HeaderComponent, AppView } from './header.component';
@@ -41,6 +41,20 @@ import { AppStore } from '../../core/stores/app.store';
     ActivityChatComponent,
   ],
   template: `
+    @if (detailSymbol(); as sym) {
+      <div class="detail-page-shell">
+        <div class="detail-page-topbar">
+          <a class="detail-back-link" href="?" (click)="goHome($event)">← Back to All Stocks</a>
+          <span class="detail-page-badge">{{ sym }} &bull; Stock Deep Dive</span>
+        </div>
+        @if (stocksStore.loading() && !stocksStore.selectedStock()) {
+          <div class="detail-page-status">⏳ Loading {{ sym }} details…</div>
+        } @else if (stocksStore.error() && !stocksStore.selectedStock()) {
+          <div class="detail-page-status detail-page-error">⚠️ {{ stocksStore.error() }}</div>
+        }
+        <app-stock-detail-modal [standalonePage]="true"></app-stock-detail-modal>
+      </div>
+    } @else {
     <div class="app-container">
       <!-- Sticky Top Macro Ticker & Header -->
       <div class="top-chrome-sticky">
@@ -117,6 +131,7 @@ import { AppStore } from '../../core/stores/app.store';
         </div>
       </footer>
     </div>
+    }
   `,
   styles: [`
 :host {
@@ -283,14 +298,95 @@ import { AppStore } from '../../core/stores/app.store';
       min-width: 34px;
       text-align: right;
     }
+
+    .detail-page-shell {
+      min-height: 100vh;
+      width: 100%;
+      background: var(--bg-primary, #070d19);
+      padding-bottom: 0;
+    }
+
+    .detail-page-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 12px 24px;
+      box-sizing: border-box;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .detail-back-link {
+      color: #38bdf8;
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .detail-back-link:hover {
+      background: rgba(56, 189, 248, 0.16);
+    }
+
+    .detail-page-badge {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    .detail-page-status {
+      max-width: 600px;
+      margin: 48px auto;
+      text-align: center;
+      padding: 20px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      color: #e2e8f0;
+      font-weight: 600;
+    }
+
+    .detail-page-error {
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
   `]
 })
-export class ShellComponent {
+export class ShellComponent implements OnInit {
   stocksStore = stocksStore;
   activeView = signal<AppView>('watchlist');
   showPortfolioModal = signal<boolean>(false);
+  detailSymbol = signal<string | null>(ShellComponent.readDetailSymbol());
 
   constructor(public appStore: AppStore) {}
+
+  private static readDetailSymbol(): string | null {
+    try {
+      const sym = new URLSearchParams(window.location.search).get('stock')?.toUpperCase().trim();
+      return sym || null;
+    } catch {
+      return null;
+    }
+  }
+
+  ngOnInit(): void {
+    const sym = this.detailSymbol();
+    if (sym) {
+      document.title = `${sym} — Stock Details | Stox`;
+      void stocksStore.loadSingleStockForDetailPage(sym);
+    }
+  }
+
+  goHome(e: Event): void {
+    e.preventDefault();
+    window.location.href = window.location.pathname;
+  }
 
   readonly isAnalyzing = computed(() => {
     const s = this.appStore.status();

@@ -89,10 +89,10 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
     </ng-template>
 
     <div class="stox-banner-wrap">
-      <div class="stox-banner-card stox-banner-card--emerald trig-banner-accent">
+      <div class="stox-banner-card stox-banner-card--emerald">
         <div class="stox-banner-header">
           <div class="stox-banner-title-block">
-            <span class="stox-banner-icon">🚨</span>
+            <span class="stox-banner-icon accent-green">🚨</span>
             <div>
               <div class="stox-banner-heading">
                 Automated Trigger-Crossed Alerts (Auto-Monitored)
@@ -106,47 +106,49 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
               <div class="stox-banner-sub">
                 System automatically watches every stock's breakout trigger vs daily close &amp; live LTP
                 <span *ngIf="data() as d">
-                  · Monitoring <strong>{{ d.total_monitored }}</strong> triggers ({{ d.watching_near_count }} within 1.5% below)
+                  &bull; Monitoring <strong>{{ d.total_monitored }}</strong> triggers ({{ d.watching_near_count }} within 1.5% below)
                 </span>
               </div>
             </div>
           </div>
 
           <div class="stox-banner-controls">
-            <div class="pill-group">
-              <button type="button" class="pb-pill" [class.active]="scope() === 'universe'" (click)="setScope('universe')">
+            <div class="stox-filter-pills">
+              <button type="button" class="stox-filter-pill pill-acc" [class.active]="scope() === 'universe'" (click)="setScope('universe')">
                 Active Universe
               </button>
-              <button type="button" class="pb-pill" [class.active]="scope() === 'monitored'" (click)="setScope('monitored')">
+              <button type="button" class="stox-filter-pill pill-acc" [class.active]="scope() === 'monitored'" (click)="setScope('monitored')">
                 All Monitored
               </button>
             </div>
-            <button type="button" class="pb-btn-refresh" (click)="load()" [disabled]="loading()">
+            <button type="button" class="stox-banner-toggle stox-banner-toggle--emerald" (click)="load()" [disabled]="loading()">
               {{ loading() ? '⏳' : '↻' }} Refresh
             </button>
-            <button type="button" class="stox-banner-toggle" (click)="collapsed.update(v => !v)">
+            <button type="button" class="stox-banner-toggle stox-banner-toggle--emerald" (click)="collapsed.update(v => !v)">
               {{ collapsed() ? '▼ Show' : '▲ Hide' }}
             </button>
           </div>
         </div>
 
         <div class="stox-banner-body" *ngIf="!collapsed()">
-          <div class="trig-filter-bar">
-            <button type="button" class="stage-pill" [class.active]="filter() === 'ALL'" (click)="filter.set('ALL')">
-              All Crossed ({{ allAlerts().length }})
-            </button>
-            <button type="button" class="stage-pill fresh" [class.active]="filter() === 'CONFIRMED_DAILY_CLOSE'" (click)="filter.set('CONFIRMED_DAILY_CLOSE')">
-              ✅ Confirmed Daily Close ({{ confirmedCount() }})
-            </button>
-            <button type="button" class="stage-pill imminent" [class.active]="filter() === 'INTRADAY_TRIGGER_CROSSED'" (click)="filter.set('INTRADAY_TRIGGER_CROSSED')">
-              ⚡ Live Intraday Cross ({{ intradayCount() }})
-            </button>
-            <button type="button" class="stage-pill hq" [class.active]="filter() === 'HIGH_FT'" (click)="filter.set('HIGH_FT')">
-              🎯 High Follow-Through ≥75 ({{ highQualityCount() }})
-            </button>
-            <button type="button" class="stage-pill fresh" [class.active]="emaAlignedOnly()" (click)="emaAlignedOnly.update(v => !v)">
-              📈 EMA 5&gt;13&gt;26
-            </button>
+          <div class="stox-filter-bar">
+            <div class="stox-filter-pills">
+              <button type="button" class="stox-filter-pill" [class.active]="filter() === 'ALL'" (click)="filter.set('ALL')">
+                All Crossed <span>{{ allAlerts().length }}</span>
+              </button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="filter() === 'CONFIRMED_DAILY_CLOSE'" (click)="filter.set('CONFIRMED_DAILY_CLOSE')">
+                ✅ Confirmed Daily Close <span>{{ confirmedCount() }}</span>
+              </button>
+              <button type="button" class="stox-filter-pill pill-acc" [class.active]="filter() === 'INTRADAY_TRIGGER_CROSSED'" (click)="filter.set('INTRADAY_TRIGGER_CROSSED')">
+                ⚡ Live Intraday Cross <span>{{ intradayCount() }}</span>
+              </button>
+              <button type="button" class="stox-filter-pill pill-acc" [class.active]="filter() === 'HIGH_FT'" (click)="filter.set('HIGH_FT')">
+                🎯 High Follow-Through ≥75 <span>{{ highQualityCount() }}</span>
+              </button>
+              <button type="button" class="stox-filter-pill pill-buy" [class.active]="emaAlignedOnly()" (click)="emaAlignedOnly.update(v => !v)">
+                📈 EMA 5&gt;13&gt;26
+              </button>
+            </div>
             <select class="stox-filter-select" [value]="sectorFilter()" (change)="onSectorChange($event)" title="Filter by Sector">
               <option value="ALL">All Sectors</option>
               <option *ngFor="let sec of availableSectors()" [value]="sec">{{ sec }}</option>
@@ -172,7 +174,7 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
             <span *ngIf="data()?.watching_near_count"> ({{ data()?.watching_near_count }} stocks are within 1.5% below trigger — watch list active).</span>
           </div>
 
-          <div *ngIf="filteredAlerts().length > 0">
+          @if (filteredAlerts().length > 0) {
             <app-stox-grid
               [data]="filteredAlerts()"
               [columns]="columns"
@@ -182,7 +184,7 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
               [rowSymbolFn]="rowSymbolFn"
               (rowClick)="openDetail($event)"
             ></app-stox-grid>
-          </div>
+          }
 
           <div class="stox-banner-tip stox-banner-tip--emerald">
             💡 <strong>Follow-Through Filter:</strong> High scores (≥75) require strong close near the high (CLV ≥60%), expanding volume (RVOL), fresh proximity (≤4% above trigger), and EMA 5&gt;13&gt;26 alignment to filter out bull traps. Advisory research only — no strategy guarantees next-day price gains.
@@ -192,9 +194,6 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
     </div>
   `,
   styles: [`
-    .trig-banner-accent {
-      border-color: rgba(16, 185, 129, 0.45);
-    }
     .trig-badge-count {
       background: rgba(16, 185, 129, 0.2);
       border: 1px solid rgba(16, 185, 129, 0.4);
@@ -212,74 +211,6 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
       border-radius: 999px;
       font-size: 0.7rem;
       font-weight: 700;
-    }
-    .pill-group {
-      display: flex;
-      gap: 4px;
-      background: rgba(255, 255, 255, 0.04);
-      padding: 3px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .pb-pill {
-      background: transparent;
-      border: none;
-      color: #94a3b8;
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 0.72rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .pb-pill.active {
-      background: rgba(56, 189, 248, 0.18);
-      color: #38bdf8;
-    }
-    .pb-btn-refresh {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #38bdf8;
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 0.73rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .trig-filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
-    .stage-pill {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      color: #94a3b8;
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.71rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .stage-pill.active {
-      background: rgba(56, 189, 248, 0.18);
-      border-color: #38bdf8;
-      color: #7dd3fc;
-    }
-    .stage-pill.fresh.active {
-      background: rgba(16, 185, 129, 0.18);
-      border-color: #10b981;
-      color: #34d399;
-    }
-    .stage-pill.imminent.active {
-      background: rgba(245, 158, 11, 0.18);
-      border-color: #f59e0b;
-      color: #fbbf24;
-    }
-    .stage-pill.hq.active {
-      background: rgba(168, 85, 247, 0.18);
-      border-color: #a855f7;
-      color: #e9d5ff;
     }
     .trig-loading, .trig-empty {
       padding: 14px 4px;
@@ -317,9 +248,6 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
     }
 
     :host-context([data-theme='light']) .trig-pat-name { color: #0f172a; }
-    :host-context([data-theme='light']) .pill-group { background: #f1f5f9; border-color: #cbd5e1; }
-    :host-context([data-theme='light']) .pb-pill,
-    :host-context([data-theme='light']) .stage-pill { color: #475569; border-color: #cbd5e1; }
     :host-context([data-theme='light']) .trig-crossed-pct { color: #047857; }
   `]
 })

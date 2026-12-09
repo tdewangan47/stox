@@ -26,7 +26,7 @@ from tools.outcome_tracker import compute_accuracy
 from tools.symbol_search_tools import search_internet_symbols, add_symbol_to_json, remove_symbol_from_json
 from tools.macro_tools import sort_macro_indicators
 from api.services import (
-    safe_json_dumps, get_stocks_response_body, get_history_response_body,
+    safe_json_dumps, get_stocks_response_body, get_single_stock_data, get_history_response_body,
     get_top_pattern_picks, get_pre_breakout_projections, _load_symbols_list,
 )
 from tools import events_bus
@@ -108,13 +108,35 @@ async def stocks(request: Request) -> Response:
         events_engine = _managers["events_engine"]
 
         universe = request.query_params.get("universe", "curated").lower().strip()
-        if universe not in ("curated", "midcap250", "all_nse"):
+        if universe not in ("curated", "midcap250", "all_nse", "catalog"):
             universe = "curated"
+        full = request.query_params.get("full", "").lower() in ("1", "true", "yes")
 
-        body = get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe=universe)
+        body = get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe=universe, summary_only=not full)
         return Response(content=body, media_type="application/json", headers={"Cache-Control": "no-store"})
     except Exception as e:
         return _json_response({"error": str(e), "stocks": []}, status_code=500)
+
+
+async def stock_detail(request: Request) -> Response:
+    """GET /api/stock/{symbol}: Full detailed payload for a single stock."""
+    try:
+        sym = str(request.path_params.get("symbol") or "").upper().strip()
+        if not sym or not valid_symbol(sym):
+            return _json_response({"error": "Invalid symbol"}, status_code=400)
+        item = get_single_stock_data(
+            sym,
+            _managers["cache_mgr"],
+            _managers["queue_mgr"],
+            _managers["hist_engine"],
+            _managers["tech_engine"],
+            _managers["events_engine"],
+        )
+        if item is None:
+            return _json_response({"error": f"Stock {sym} not found"}, status_code=404)
+        return _json_response(item)
+    except Exception as e:
+        return _json_response({"error": str(e)}, status_code=500)
 
 
 async def quotes(request: Request) -> Response:
@@ -325,7 +347,8 @@ async def fundamental_picks(request: Request) -> Response:
         from api.services import get_fundamental_picks_data
         cache_mgr = _managers.get("cache_mgr")
         universe = request.query_params.get("universe", "curated").lower().strip()
-        data = get_fundamental_picks_data(cache_mgr, universe=universe)
+        refresh = request.query_params.get("refresh", "") in ("1", "true", "yes") or request.query_params.get("force", "") in ("1", "true", "yes")
+        data = get_fundamental_picks_data(cache_mgr, universe=universe, force_refresh=refresh)
         return _json_response(data)
     except Exception as e:
         return _json_response({"error": str(e), "picks": [], "count": 0}, status_code=500)
@@ -825,6 +848,7 @@ async def activity_feed(request: Request) -> Response:
 routes = [
     Route("/api/status", endpoint=status, methods=["GET"]),
     Route("/api/stocks", endpoint=stocks, methods=["GET"]),
+    Route("/api/stock/{symbol}", endpoint=stock_detail, methods=["GET"]),
     Route("/api/quotes", endpoint=quotes, methods=["GET"]),
     Route("/api/accuracy", endpoint=accuracy, methods=["GET"]),
     Route("/api/history", endpoint=history, methods=["GET"]),

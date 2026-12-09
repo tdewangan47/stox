@@ -54,6 +54,9 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     console.log('[App] Initializing...');
+    if (stocksStore.isDetailPageMode()) {
+      return;
+    }
     // Start WebSocket
     ws.connect();
     // Load initial stocks through sequence-guarded store action

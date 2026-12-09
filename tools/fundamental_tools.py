@@ -48,6 +48,11 @@ class FundamentalAnalysisEngine:
             "profit_margin_pct": "N/A",
             "book_value": "N/A",
             "eps": "N/A",
+            "forward_pe": "N/A",
+            "forward_eps": "N/A",
+            "forward_eps_growth_pct": "N/A",
+            "target_mean_price": "N/A",
+            "recommendation_key": "N/A",
             "ev_to_ebitda": "N/A",
             "enterprise_value": "N/A",
             "ebitda": "N/A",
@@ -162,6 +167,17 @@ class FundamentalAnalysisEngine:
                 elif pe_val > 45:
                     val_status = "High Growth / Premium Valuation"
 
+                forward_pe = _num(info.get("forwardPE"))
+                forward_eps = _num(info.get("forwardEps"))
+                trailing_eps = _num(info.get("trailingEps"))
+                target_mean_price = _num(info.get("targetMeanPrice"))
+                recommendation_key = str(info.get("recommendationKey") or "N/A")
+                forward_eps_growth_pct = (
+                    round(((forward_eps - trailing_eps) / abs(trailing_eps)) * 100.0, 2)
+                    if isinstance(forward_eps, (int, float)) and isinstance(trailing_eps, (int, float)) and trailing_eps > 0
+                    else "N/A"
+                )
+
                 return {
                     "symbol": symbol_clean,
                     "sector": info.get("sector") or info.get("industry") or "",
@@ -174,6 +190,11 @@ class FundamentalAnalysisEngine:
                     "roa_pct": _num(info.get("returnOnAssets"), 100),
                     "book_value": _num(info.get("bookValue")),
                     "eps": _num(info.get("trailingEps") or info.get("forwardEps")),
+                    "forward_pe": forward_pe,
+                    "forward_eps": forward_eps,
+                    "forward_eps_growth_pct": forward_eps_growth_pct,
+                    "target_mean_price": target_mean_price,
+                    "recommendation_key": recommendation_key,
                     "ev_to_ebitda": _num(info.get("enterpriseToEbitda")),
                     "enterprise_value": _num(info.get("enterpriseValue")),
                     "ebitda": _num(info.get("ebitda")),

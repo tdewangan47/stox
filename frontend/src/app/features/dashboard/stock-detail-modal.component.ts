@@ -13,7 +13,7 @@
  *  - Full Master Synthesizer AI Report (Markdown formatted tables, key rationale, trade plan)
  */
 
-import { Component, OnInit, OnDestroy, HostListener, signal, computed, ViewChild, ElementRef, TemplateRef, AfterViewInit, effect } from '@angular/core';
+import { Component, Input, OnInit, OnDestroy, HostListener, signal, computed, ViewChild, ElementRef, TemplateRef, AfterViewInit, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { apiService } from '../../core/services/api.service';
@@ -158,7 +158,7 @@ interface RecHistorySummary {
       </div>
     </ng-template>
 
-    <div class="modal-overlay" *ngIf="selectedStock as s" (click)="closeModal()">
+    <div class="modal-overlay" [class.standalone-page]="standalonePage" *ngIf="selectedStock as s" (click)="!standalonePage && closeModal()">
       <div class="modal-card" (click)="$event.stopPropagation()">
         
         <!-- Header -->
@@ -176,7 +176,7 @@ interface RecHistorySummary {
             <button class="btn-reanalyze" (click)="reAnalyze()" [disabled]="isAnalyzing()">
               {{ isAnalyzing() ? '⏳ Re-Analyzing...' : '⚡ Re-Analyze Stock' }}
             </button>
-            <button class="modal-close-icon" (click)="closeModal()" title="Close (Esc)">✕</button>
+            <button class="modal-close-icon" (click)="closeModal()" [title]="standalonePage ? 'Close Tab (Esc)' : 'Close (Esc)'">✕</button>
           </div>
         </div>
 
@@ -720,6 +720,29 @@ interface RecHistorySummary {
       justify-content: center;
       z-index: 2000;
       padding: 20px;
+    }
+
+    .modal-overlay.standalone-page {
+      position: static;
+      inset: auto;
+      background: transparent;
+      backdrop-filter: none;
+      display: block;
+      z-index: auto;
+      padding: 0;
+    }
+
+    .modal-overlay.standalone-page .modal-card {
+      width: 100%;
+      max-width: none;
+      max-height: none;
+      overflow-y: visible;
+      margin: 0;
+      border-radius: 0;
+      border: none;
+      box-shadow: none;
+      padding: 16px 24px 32px;
+      box-sizing: border-box;
     }
 
     .modal-card {
@@ -1602,6 +1625,7 @@ interface RecHistorySummary {
   `]
 })
 export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestroy {
+  @Input() standalonePage = false;
   @ViewChild('chartCanvas', { static: false }) canvasRef!: ElementRef<HTMLCanvasElement>;
   @ViewChild('recDateCell', { static: true }) recDateCell!: TemplateRef<any>;
   @ViewChild('recVerdictCell', { static: true }) recVerdictCell!: TemplateRef<any>;
@@ -2389,6 +2413,11 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
   }
 
   closeModal(): void {
+    if (this.standalonePage) {
+      window.close();
+      window.location.href = window.location.pathname;
+      return;
+    }
     this.stocksStore.selectSymbol(null);
   }
 

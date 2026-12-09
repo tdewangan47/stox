@@ -89,12 +89,18 @@ import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tre
     :host {
       display: flex;
       flex: 1;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
       min-height: 0;
     }
 
     .dashboard-container {
       display: flex;
       flex: 1;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
       gap: 0;
       min-height: 0;
       align-items: flex-start;
@@ -103,10 +109,18 @@ import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tre
     .dashboard-main-flow {
       flex: 1;
       min-width: 0;
+      max-width: 100%;
+      overflow-x: hidden;
       display: flex;
       flex-direction: column;
       padding: 16px 20px 40px 20px;
       gap: 16px;
+      box-sizing: border-box;
+    }
+
+    .dashboard-main-flow > * {
+      min-width: 0;
+      max-width: 100%;
     }
 
     .grid-header {

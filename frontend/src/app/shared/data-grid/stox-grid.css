@@ -1,11 +1,24 @@
+n be
 /* =====================================================================================
  * Centralized Stox Data Grid, Cell Chips/Badges & Collapsible Banner Card Styles
  * Imported globally via src/styles.css so all grids & ng-template cells share one source.
  * ===================================================================================== */
 
 /* ---- Grid Wrapper & Table ---- */
+app-stox-grid {
+  display: block;
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
 .stox-grid-wrap {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   overflow-x: auto;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -163,10 +176,18 @@
   color: #475569;
 }
 
-.accent-green { color: #34d399; }
+.accent-green {
+  color: #34d399;
+}
+
 .accent-sky,
-.accent-blue  { color: #38bdf8; }
-.accent-red   { color: #f87171; }
+.accent-blue {
+  color: #38bdf8;
+}
+
+.accent-red {
+  color: #f87171;
+}
 
 .sub-name,
 .dist-sub,
@@ -244,9 +265,18 @@
   font-size: 0.82rem;
 }
 
-.dir-dot { font-size: 0.65rem; color: #64748b; }
-.dir-dot.bull { color: #10b981; }
-.dir-dot.bear { color: #ef4444; }
+.dir-dot {
+  font-size: 0.65rem;
+  color: #64748b;
+}
+
+.dir-dot.bull {
+  color: #10b981;
+}
+
+.dir-dot.bear {
+  color: #ef4444;
+}
 
 .stock-name {
   color: #e2e8f0;
@@ -412,13 +442,43 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
-.verdict-BUY        { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.3); }
-.verdict-ACCUMULATE { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
-.verdict-HOLD       { background: rgba(100, 116, 139, 0.15); color: #94a3b8; border: 1px solid rgba(100, 116, 139, 0.3); }
-.verdict-REDUCE     { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
-.verdict-SELL       { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+
+.verdict-BUY {
+  background: rgba(16, 185, 129, 0.15);
+  color: #10b981;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.verdict-ACCUMULATE {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.verdict-HOLD {
+  background: rgba(100, 116, 139, 0.15);
+  color: #94a3b8;
+  border: 1px solid rgba(100, 116, 139, 0.3);
+}
+
+.verdict-REDUCE {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.verdict-SELL {
+  background: rgba(239, 68, 68, 0.15);
+  color: #ef4444;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
 .verdict-RUNNING,
-.verdict-PENDING    { background: rgba(100, 116, 139, 0.12); color: #64748b; border: 1px solid rgba(100, 116, 139, 0.2); }
+.verdict-PENDING {
+  background: rgba(100, 116, 139, 0.12);
+  color: #64748b;
+  border: 1px solid rgba(100, 116, 139, 0.2);
+}
 
 .category-badge {
   display: inline-block;
@@ -429,12 +489,36 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.cat-ma           { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
-.cat-reversal     { background: rgba(139, 92, 246, 0.15); color: #a78bfa; }
-.cat-breakout     { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
-.cat-accumulation { background: rgba(16, 185, 129, 0.15); color: #10b981; }
-.cat-candlestick  { background: rgba(236, 72, 153, 0.15); color: #f472b6; }
-.cat-other        { background: rgba(100, 116, 139, 0.15); color: #94a3b8; }
+
+.cat-ma {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+}
+
+.cat-reversal {
+  background: rgba(139, 92, 246, 0.15);
+  color: #a78bfa;
+}
+
+.cat-breakout {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+}
+
+.cat-accumulation {
+  background: rgba(16, 185, 129, 0.15);
+  color: #10b981;
+}
+
+.cat-candlestick {
+  background: rgba(236, 72, 153, 0.15);
+  color: #f472b6;
+}
+
+.cat-other {
+  background: rgba(100, 116, 139, 0.15);
+  color: #94a3b8;
+}
 
 .stage-badge {
   display: inline-block;
@@ -445,11 +529,36 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.stage-imminent { background: rgba(245, 158, 11, 0.18); border: 1px solid rgba(245, 158, 11, 0.45); color: #fbbf24; }
-.stage-forming  { background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); color: #38bdf8; }
-.stage-fresh    { background: rgba(16, 185, 129, 0.16); border: 1px solid rgba(16, 185, 129, 0.38); color: #34d399; }
-.stage-late     { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.35); color: #f87171; }
-.stage-neutral  { background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(148, 163, 184, 0.25); color: #94a3b8; }
+
+.stage-imminent {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fbbf24;
+}
+
+.stage-forming {
+  background: rgba(56, 189, 248, 0.15);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #38bdf8;
+}
+
+.stage-fresh {
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  color: #34d399;
+}
+
+.stage-late {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #f87171;
+}
+
+.stage-neutral {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #94a3b8;
+}
 
 .proj-note {
   font-size: 0.7rem;
@@ -468,18 +577,54 @@
   color: #94a3b8;
 }
 
-.target-val { font-family: 'JetBrains Mono', monospace; color: #10b981; font-size: 0.75rem; }
-.sl-val     { font-family: 'JetBrains Mono', monospace; color: #ef4444; font-size: 0.75rem; }
-.upside-val { font-family: 'JetBrains Mono', monospace; font-weight: 700; font-size: 0.78rem; }
-.upside-val.positive { color: #10b981; }
-.upside-val.negative { color: #ef4444; }
-.rr-val     { font-family: 'JetBrains Mono', monospace; color: #94a3b8; font-size: 0.78rem; }
-.rr-val.good-rr { color: #10b981; }
-.mini-spark { width: 60px; height: 24px; display: block; }
+.target-val {
+  font-family: 'JetBrains Mono', monospace;
+  color: #10b981;
+  font-size: 0.75rem;
+}
+
+.sl-val {
+  font-family: 'JetBrains Mono', monospace;
+  color: #ef4444;
+  font-size: 0.75rem;
+}
+
+.upside-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.upside-val.positive {
+  color: #10b981;
+}
+
+.upside-val.negative {
+  color: #ef4444;
+}
+
+.rr-val {
+  font-family: 'JetBrains Mono', monospace;
+  color: #94a3b8;
+  font-size: 0.78rem;
+}
+
+.rr-val.good-rr {
+  color: #10b981;
+}
+
+.mini-spark {
+  width: 60px;
+  height: 24px;
+  display: block;
+}
 
 /* ---- Collapsible Dashboard Grid Banner Card ---- */
 .stox-banner-wrap {
   padding: 12px 20px 0 20px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .stox-banner-card {
@@ -488,6 +633,9 @@
   border-radius: 12px;
   padding: 14px 18px;
   backdrop-filter: blur(12px);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .stox-banner-card--emerald {
@@ -555,6 +703,8 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .stox-banner-tip {
@@ -573,7 +723,9 @@
 }
 
 @media (max-width: 768px) {
-  .stox-banner-wrap { padding: 8px 12px 0 12px; }
+  .stox-banner-wrap {
+    padding: 8px 12px 0 12px;
+  }
 }
 
 /* =====================================================================================
@@ -583,36 +735,45 @@
   border-color: #cbd5e1;
   background: #ffffff;
 }
+
 [data-theme='light'] .stox-grid-table {
   color: #0f172a;
 }
+
 [data-theme='light'] .stox-grid-table thead tr {
   background: #f1f5f9;
 }
+
 [data-theme='light'] .stox-grid-table th {
   color: #475569;
   background: #f1f5f9;
   border-bottom-color: #cbd5e1;
 }
+
 [data-theme='light'] .stox-grid-table th.sortable:hover {
   color: #0f172a;
   background: #e2e8f0;
 }
+
 [data-theme='light'] .stox-grid-table th.sorted,
 [data-theme='light'] .stox-grid-table th.sorted .sort-ind {
   color: #0284c7;
   background: #e0f2fe;
 }
+
 [data-theme='light'] .stox-grid-table tbody tr:nth-child(even) td {
   background: #f8fafc;
 }
+
 [data-theme='light'] .stox-grid-table td {
   border-bottom-color: #e2e8f0;
   color: #0f172a;
 }
+
 [data-theme='light'] .stox-grid-table tbody tr.row-clickable:hover td {
   background: #e0f2fe;
 }
+
 [data-theme='light'] .stox-grid-table tbody tr:not(.row-clickable):hover td {
   background: #f1f5f9;
 }
@@ -627,22 +788,29 @@
 [data-theme='light'] .proj-line {
   color: #475569;
 }
-[data-theme='light'] .dist-imminent { color: #b45309; }
+
+[data-theme='light'] .dist-imminent {
+  color: #b45309;
+}
+
 [data-theme='light'] .micro-tag {
   background: #f1f5f9;
   color: #475569;
   border-color: #cbd5e1;
 }
+
 [data-theme='light'] .micro-tag--good {
   background: #dcfce7;
   color: #047857;
   border-color: #86efac;
 }
+
 [data-theme='light'] .micro-tag--warn {
   background: #fef3c7;
   color: #b45309;
   border-color: #fcd34d;
 }
+
 [data-theme='light'] .symbol-ticker,
 [data-theme='light'] .stock-name,
 [data-theme='light'] .ltp-val,
@@ -650,61 +818,89 @@
 [data-theme='light'] .pattern-name {
   color: #0f172a;
 }
-[data-theme='light'] .accent-green { color: #059669; }
+
+[data-theme='light'] .accent-green {
+  color: #059669;
+}
+
 [data-theme='light'] .accent-sky,
-[data-theme='light'] .accent-blue  { color: #0284c7; }
-[data-theme='light'] .accent-red   { color: #dc2626; }
+[data-theme='light'] .accent-blue {
+  color: #0284c7;
+}
+
+[data-theme='light'] .accent-red {
+  color: #dc2626;
+}
 
 [data-theme='light'] .sym-pill {
   background: #e0f2fe;
   border-color: #38bdf8;
   color: #0369a1;
 }
+
 [data-theme='light'] .sym-pill--green {
   background: #dcfce7;
   border-color: #10b981;
   color: #047857;
 }
+
 [data-theme='light'] .entry-chip,
 [data-theme='light'] .trig-chip {
   background: #e0f2fe;
   border-color: #bae6fd;
   color: #0369a1;
 }
+
 [data-theme='light'] .sl-chip {
   background: #fef2f2;
   border-color: #fecaca;
   color: #dc2626;
 }
+
 [data-theme='light'] .upside-pill,
 [data-theme='light'] .rr-pill {
   background: #dcfce7;
   border-color: #10b981;
   color: #047857;
 }
+
 [data-theme='light'] .upside-pill--neg {
   background: #fef2f2;
   border-color: #fecaca;
   color: #dc2626;
 }
+
 [data-theme='light'] .pat-chip {
   background: #f1f5f9;
   border-color: #cbd5e1;
   color: #334155;
 }
+
 [data-theme='light'] .score-pill {
   background: #e0f2fe;
   border-color: #7dd3fc;
   color: #0369a1;
 }
+
 [data-theme='light'] .score-pill.high-score {
   background: #dcfce7;
   border-color: #10b981;
   color: #047857;
 }
-[data-theme='light'] .val-pill { color: #334155; }
-[data-theme='light'] .val-pill.undervalued { color: #047857; }
-[data-theme='light'] .verdict-pill { background: #e0f2fe; color: #0369a1; }
+
+[data-theme='light'] .val-pill {
+  color: #334155;
+}
+
+[data-theme='light'] .val-pill.undervalued {
+  color: #047857;
+}
+
+[data-theme='light'] .verdict-pill {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
 [data-theme='light'] .proj-note {
   color: #475569;
 }
@@ -714,21 +910,34 @@
   border-color: rgba(56, 189, 248, 0.4);
   box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
 }
+
 [data-theme='light'] .stox-banner-card--emerald {
   border-color: rgba(16, 185, 129, 0.45);
 }
-[data-theme='light'] .stox-banner-heading { color: #0f172a; }
-[data-theme='light'] .stox-banner-sub { color: #475569; }
+
+[data-theme='light'] .stox-banner-heading {
+  color: #0f172a;
+}
+
+[data-theme='light'] .stox-banner-sub {
+  color: #475569;
+}
+
 [data-theme='light'] .stox-banner-toggle {
   background: #f8fafc;
   border-color: #cbd5e1;
   color: #0284c7;
 }
-[data-theme='light'] .stox-banner-toggle--emerald { color: #047857; }
+
+[data-theme='light'] .stox-banner-toggle--emerald {
+  color: #047857;
+}
+
 [data-theme='light'] .stox-banner-tip {
   background: #fffbeb;
   color: #78350f;
 }
+
 [data-theme='light'] .stox-banner-tip--emerald {
   background: #f0fdf4;
   color: #166534;
@@ -905,4 +1114,66 @@
   background: #f8fafc;
   border-color: #cbd5e1;
   color: #0f172a;
+}
+
+/* ---- Grid Copy Toolbar ---- */
+.stox-grid-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.stox-filter-bar:has(+ app-stox-grid) {
+  padding-right: 112px;
+}
+
+.stox-filter-bar + app-stox-grid .stox-grid-toolbar {
+  position: absolute;
+  top: -40px;
+  right: 0;
+  margin-bottom: 0;
+  z-index: 3;
+}
+
+.stox-grid-copy-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.stox-grid-copy-btn:hover {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #e0f2fe;
+}
+
+.stox-grid-copy-btn.copied {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+[data-theme='light'] .stox-grid-copy-btn {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+[data-theme='light'] .stox-grid-copy-btn:hover {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+[data-theme='light'] .stox-grid-copy-btn.copied {
+  background: #dcfce7;
+  border-color: #10b981;
+  color: #047857;
 }

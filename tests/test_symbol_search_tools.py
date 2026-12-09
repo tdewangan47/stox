@@ -170,7 +170,17 @@ class TestSymbolSearchAndAdd(unittest.TestCase):
         self.assertEqual(saved["count"], 1)
 
     def test_repo_symbols_json_integrity_and_ordering(self):
+        # Verify default active universe file (symbols_nse_catalog.json) is valid, sorted, and count-consistent
         with open(SYMBOLS_FILE_PATH, "r", encoding="utf-8") as f:
+            active_data = json.load(f)
+        active_syms = active_data["symbols"]
+        active_names = [str(s["symbol"]).upper().strip() for s in active_syms]
+        self.assertEqual(active_names, sorted(active_names), "SYMBOLS_FILE_PATH must stay strictly sorted by symbol")
+        self.assertEqual(active_data.get("count"), len(active_syms), "SYMBOLS_FILE_PATH count must match len(symbols)")
+
+        # Verify curated symbols.json metadata integrity
+        curated_path = os.path.join(os.path.dirname(SYMBOLS_FILE_PATH), "symbols.json")
+        with open(curated_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         syms = data["symbols"]
         sym_names = [str(s["symbol"]).upper().strip() for s in syms]

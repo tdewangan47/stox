@@ -115,8 +115,11 @@ def safe_json_dumps(obj) -> bytes:
 
 
 def _load_symbols_list(universe: str = "curated"):
-    """Load and mtime-cache symbols list from unified symbols.json (optionally filtered by universe tag)."""
-    target_path = SYMBOLS_FILE_PATH
+    """Load and mtime-cache symbols list from unified symbols.json (or temporary NSE catalog)."""
+    if universe == "catalog":
+        target_path = os.path.join(os.path.dirname(SYMBOLS_FILE_PATH), "symbols_nse_catalog.json")
+    else:
+        target_path = SYMBOLS_FILE_PATH
     if not os.path.exists(target_path):
         return []
 
@@ -313,12 +316,78 @@ def _refresh_peg_and_forensic(
             pass
 
 
-def get_all_stock_data(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe: str = "curated"):
+def _slim_stock_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """Return a lightweight summary dict for /api/stocks (strips heavy markdown, agent_outputs, news, risk, hist)."""
+    synth_src = entry.get("synth_output")
+    slim_synth = None
+    if isinstance(synth_src, dict):
+        slim_synth = {
+            "structured_signal": synth_src.get("structured_signal"),
+            "last_price": synth_src.get("last_price"),
+            "timestamp": synth_src.get("timestamp"),
+        }
+
+    fund_src = entry.get("fund_output")
+    slim_fund = None
+    if isinstance(fund_src, dict):
+        fa = fund_src.get("forensic_analysis")
+        slim_fa = (
+            {
+                "fair_value": fa.get("fair_value"),
+                "margin_of_safety_pct": fa.get("margin_of_safety_pct"),
+            }
+            if isinstance(fa, dict)
+            else None
+        )
+        slim_fund = {
+            "forensic_badge": fund_src.get("forensic_badge"),
+            "forensic_analysis": slim_fa,
+        }
+
+    patterns = entry.get("patterns")
+    slim_patterns = patterns[:2] if isinstance(patterns, list) else []
+
+    events = entry.get("events")
+    slim_events = events[:2] if isinstance(events, list) else events
+
+    return {
+        "long_term_signal": entry.get("long_term_signal"),
+        "symbol": entry.get("symbol"),
+        "name": entry.get("name"),
+        "sector": entry.get("sector"),
+        "sub_sector": entry.get("sub_sector", ""),
+        "tags": entry.get("tags") or [],
+        "queue_status": entry.get("queue_status"),
+        "is_stale": entry.get("is_stale"),
+        "has_analysis": entry.get("has_analysis"),
+        "synth_output": slim_synth,
+        "tech_output": None,
+        "hist_output": None,
+        "news_output": None,
+        "risk_output": None,
+        "fund_output": slim_fund,
+        "patterns": slim_patterns,
+        "events": slim_events,
+        "sparkline": entry.get("sparkline"),
+        "price_info": entry.get("price_info"),
+    }
+
+
+def get_all_stock_data(
+    cache_mgr,
+    queue_mgr,
+    hist_engine,
+    tech_engine,
+    events_engine,
+    universe: str = "curated",
+    summary_only: bool = False,
+    symbols_override: Optional[List[Dict[str, Any]]] = None,
+):
     """
     Assemble the complete stock data for all symbols: latest analysis, queue status, patterns, events, sparklines.
     Uses single-pass bulk Valkey queries (or SQLite fallback when Valkey is offline) instead of N+1 queries.
     """
-    symbols_list = _load_symbols_list(universe=universe)
+    symbols_list = list(symbols_override) if symbols_override is not None else _load_symbols_list(universe=universe)
     sym_names = [s.get("symbol", "").upper() for s in symbols_list if s.get("symbol")]
 
     queue_statuses = queue_mgr.get_symbol_statuses()
@@ -561,10 +630,52 @@ def get_all_stock_data(cache_mgr, queue_mgr, hist_engine, tech_engine, events_en
             "sparkline": sparkline,
             "price_info": price_info,
         })
+    if summary_only:
+        return [_slim_stock_entry(r) for r in results]
     return results
 
 
-def get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe: str = "curated") -> bytes:
+def get_single_stock_data(
+    symbol: str,
+    cache_mgr,
+    queue_mgr,
+    hist_engine,
+    tech_engine,
+    events_engine,
+) -> Optional[Dict[str, Any]]:
+    """Assemble full detail payload (all agents, markdown report, forensic details) for a single symbol."""
+    sym = str(symbol or "").upper().strip()
+    if not sym:
+        return None
+    entry = None
+    for item in _load_symbols_list("curated"):
+        if str(item.get("symbol") or "").upper().strip() == sym:
+            entry = item
+            break
+    if entry is None:
+        entry = {"symbol": sym, "name": sym, "sector": "Indian Equities", "tags": []}
+    rows = get_all_stock_data(
+        cache_mgr,
+        queue_mgr,
+        hist_engine,
+        tech_engine,
+        events_engine,
+        universe="curated",
+        summary_only=False,
+        symbols_override=[entry],
+    )
+    return rows[0] if rows else None
+
+
+def get_stocks_response_body(
+    cache_mgr,
+    queue_mgr,
+    hist_engine,
+    tech_engine,
+    events_engine,
+    universe: str = "curated",
+    summary_only: bool = True,
+) -> bytes:
     """
     JSON body for /api/stocks with Stale-While-Revalidate (SWR):
     - If a fresh cached body exists, return it immediately.
@@ -577,8 +688,11 @@ def get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, eve
         symbols_mtime = os.path.getmtime(target_path)
     except OSError:
         symbols_mtime = 0
+    mode_tag = "slim" if summary_only else "full"
+    cache_slot = f"{universe}:{mode_tag}"
     key = (
         universe,
+        mode_tag,
         cache_mgr.get_agent_runs_marker(),
         tuple(sorted(queue_mgr.get_symbol_statuses().items())),
         symbols_mtime,
@@ -586,16 +700,26 @@ def get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, eve
     )
 
     def _rebuild():
-        body = safe_json_dumps(get_all_stock_data(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe=universe))
+        body = safe_json_dumps(
+            get_all_stock_data(
+                cache_mgr,
+                queue_mgr,
+                hist_engine,
+                tech_engine,
+                events_engine,
+                universe=universe,
+                summary_only=summary_only,
+            )
+        )
         with _stocks_lock:
-            _stocks_cache[universe] = {"key": key, "body": body}
+            _stocks_cache[cache_slot] = {"key": key, "body": body}
         return body
 
     with _stocks_lock:
-        cached_entry = _stocks_cache.get(universe)
+        cached_entry = _stocks_cache.get(cache_slot)
         if cached_entry:
             if cached_entry.get("key") != key:
-                _trigger_bg_refresh(f"stocks:{universe}", _rebuild)
+                _trigger_bg_refresh(f"stocks:{cache_slot}", _rebuild)
             return cached_entry["body"]
 
     # Cold cache: compute synchronously once
@@ -700,7 +824,7 @@ def _compute_pre_breakout_projections(
     high_conviction_only: bool = True,
 ) -> Dict[str, Any]:
     sym_meta: Dict[str, Dict[str, str]] = {}
-    if universe in ("curated", "midcap250", "all_nse"):
+    if universe in ("curated", "midcap250", "all_nse", "catalog"):
         symbols_list = _load_symbols_list(universe=universe)
     else:
         symbols_list = load_active_monitored_symbols()
@@ -1233,13 +1357,14 @@ def get_signal_history_data(
     return data
 
 
-def get_fundamental_picks_data(cache_mgr, universe: str = "curated") -> Dict[str, Any]:
+_fund_bt_cache: Dict[str, Dict[str, Any]] = {}
+
+
+def get_fundamental_picks_data(cache_mgr, universe: str = "curated", force_refresh: bool = False) -> Dict[str, Any]:
     """
     Compute Top 10 Fundamental Picks for the requested universe using single bulk SQLite queries.
     """
-    from tools.fundamental_picks import score_fundamental_pick
-
-    if universe not in ("curated", "midcap250", "all_nse"):
+    if universe not in ("curated", "midcap250", "all_nse", "catalog"):
         universe = "curated"
 
     try:
@@ -1249,23 +1374,28 @@ def get_fundamental_picks_data(cache_mgr, universe: str = "curated") -> Dict[str
     fkey = (universe, marker, int(time.time() // PICKS_CACHE_SECONDS))
 
     def _rebuild():
-        res = _compute_fundamental_picks(cache_mgr, universe)
+        res = _compute_fundamental_picks(cache_mgr, universe, force_refresh=force_refresh)
         with _picks_lock:
             _picks_cache["fund_" + universe] = {"key": fkey, "data": res}
         return res
 
-    with _picks_lock:
-        hit = _picks_cache.get("fund_" + universe)
-        if hit:
-            if hit["key"] != fkey:
-                _trigger_bg_refresh(f"fund_picks:{universe}", _rebuild)
-            return hit["data"]
+    if not force_refresh:
+        with _picks_lock:
+            hit = _picks_cache.get("fund_" + universe)
+            if hit:
+                if hit["key"] != fkey:
+                    _trigger_bg_refresh(f"fund_picks:{universe}", _rebuild)
+                return hit["data"]
 
     return _rebuild()
 
 
-def _compute_fundamental_picks(cache_mgr, universe: str) -> Dict[str, Any]:
-    from tools.fundamental_picks import score_fundamental_pick
+def _compute_fundamental_picks(cache_mgr, universe: str, force_refresh: bool = False) -> Dict[str, Any]:
+    from tools.fundamental_picks import (
+        score_fundamental_pick,
+        apply_sector_relative_ranking,
+        run_fundamental_picks_backtest,
+    )
 
     symbols_list = _load_symbols_list(universe=universe)
     sym_meta: Dict[str, Dict[str, str]] = {}
@@ -1369,15 +1499,24 @@ def _compute_fundamental_picks(cache_mgr, universe: str) -> Dict[str, Any]:
             synth_res["structured_signal"]["long_term_target"] = lt_sig["long_term_target"]
 
         pick = score_fundamental_pick(sym, synth_res, tech_res, fund_res=fund_res, sector=sec)
-        if pick is None or (pick.get("score") or 0) <= 20 or not pick.get("last_price"):
+        if pick is None or (pick.get("score") or 0) < 35 or not pick.get("last_price"):
             continue
         pick["company"] = cname
         pick["sector"] = sec
         picks.append(pick)
 
+    picks = apply_sector_relative_ranking(picks)
     picks.sort(key=lambda x: x["score"], reverse=True)
     top10 = picks[:10]
-    return {"picks": top10, "count": len(top10), "universe": len(symbols_list)}
+
+    with _picks_lock:
+        bt_hit = None if force_refresh else _fund_bt_cache.get(universe)
+    if bt_hit is None:
+        bt_hit = run_fundamental_picks_backtest(cache_mgr, symbols_list)
+        with _picks_lock:
+            _fund_bt_cache[universe] = bt_hit
+
+    return {"picks": top10, "count": len(top10), "universe": len(symbols_list), "backtest": bt_hit}
 
 
 _swing_5d_lock = threading.Lock()

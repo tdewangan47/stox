@@ -10,7 +10,7 @@ import { ApiService } from '../services/api.service';
 import { verdictToBucket, VerdictBucket, getStockBucket } from '../utils/verdict';
 
 export type HorizonStrategy = 'ALL' | 'SHORT' | 'LONG';
-export type StockUniverse = 'curated' | 'midcap250' | 'all_nse';
+export type StockUniverse = 'curated' | 'midcap250' | 'all_nse' | 'catalog';
 
 export interface TagTreeGroup {
   id: string;
@@ -322,15 +322,124 @@ class StocksStore {
     this.updateState(s => ({ ...s, error }));
   }
 
+  isDetailPageMode(): boolean {
+    try {
+      return Boolean(new URLSearchParams(window.location.search).get('stock')?.trim());
+    } catch {
+      return false;
+    }
+  }
+
+  openStockInNewTab(symbol: string, stock?: Stock | null): void {
+    const sym = String(symbol || '').toUpperCase().trim();
+    if (!sym) return;
+
+    const resolved = stock ?? this.state().stocks.find(s => s.symbol === sym) ?? null;
+    if (resolved) {
+      try {
+        localStorage.setItem(`stox_detail_stock_${sym}`, JSON.stringify(resolved));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    const url = `${window.location.origin}${window.location.pathname}?stock=${encodeURIComponent(sym)}`;
+    const win = window.open(url, '_blank');
+    if (!win) {
+      // Popup blocked fallback: open in-place
+      this.updateState(s => ({
+        ...s,
+        selectedSymbol: sym,
+        adHocStock: resolved ?? s.adHocStock,
+      }));
+    }
+  }
+
+  async loadSingleStockForDetailPage(symbol: string): Promise<void> {
+    const sym = String(symbol || '').toUpperCase().trim();
+    if (!sym) return;
+
+    let cachedStock: Stock | null = null;
+    try {
+      const raw = localStorage.getItem(`stox_detail_stock_${sym}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.symbol === sym) {
+          cachedStock = parsed as Stock;
+        }
+      }
+    } catch {
+      cachedStock = null;
+    }
+
+    if (cachedStock) {
+      this.updateState(s => ({
+        ...s,
+        selectedSymbol: sym,
+        adHocStock: cachedStock,
+        loading: false,
+      }));
+    } else {
+      this.setLoading(true);
+    }
+
+    try {
+      const found = await ApiService.getStockDetail(sym);
+      if (found && found.symbol) {
+        try {
+          localStorage.setItem(`stox_detail_stock_${sym}`, JSON.stringify(found));
+        } catch {}
+        this.updateState(s => ({
+          ...s,
+          selectedSymbol: sym,
+          adHocStock: found,
+          loading: false,
+        }));
+      } else if (!cachedStock) {
+        this.updateState(s => ({
+          ...s,
+          error: `Stock ${sym} not found`,
+          loading: false,
+        }));
+      }
+    } catch (err: any) {
+      if (!cachedStock) {
+        this.updateState(s => ({
+          ...s,
+          error: err?.message || `Failed to load ${sym}`,
+          loading: false,
+        }));
+      }
+    }
+  }
+
   selectSymbol(symbol: string | null): void {
-    this.updateState(s => ({
-      ...s,
-      selectedSymbol: symbol,
-      adHocStock: symbol ? s.adHocStock : null,
-    }));
+    if (!symbol) {
+      this.updateState(s => ({
+        ...s,
+        selectedSymbol: null,
+        adHocStock: null,
+      }));
+      return;
+    }
+    const sym = String(symbol).toUpperCase().trim();
+    if (!this.isDetailPageMode()) {
+      this.openStockInNewTab(sym);
+      return;
+    }
+    try {
+      document.title = `${sym} — Stock Details | Stox`;
+      const nextUrl = `${window.location.pathname}?stock=${encodeURIComponent(sym)}`;
+      window.history.replaceState({}, '', nextUrl);
+    } catch {}
+    void this.loadSingleStockForDetailPage(sym);
   }
 
   selectStock(stock: Stock): void {
+    if (!this.isDetailPageMode()) {
+      this.openStockInNewTab(stock.symbol, stock);
+      return;
+    }
     this.updateState(s => ({
       ...s,
       selectedSymbol: stock.symbol,

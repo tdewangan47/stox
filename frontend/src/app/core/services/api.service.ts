@@ -82,12 +82,19 @@ export class ApiService {
   }
 
   /**
-   * GET /api/stocks: All stocks with analysis and quotes. Supports ?universe=curated|midcap250|all_nse
+   * GET /api/stocks: All stocks with analysis and quotes. Supports ?universe=curated|midcap250|all_nse|catalog
    */
   static getStocks(universe: string = 'curated'): Promise<Stock[]> {
     const params = universe && universe !== 'curated' ? `?universe=${encodeURIComponent(universe)}` : '';
     const resp = fetchJson<any>(`/stocks${params}`);
     return resp.then((r: any) => r || []);
+  }
+
+  /**
+   * GET /api/stock/{symbol}: Full detailed payload for a single stock.
+   */
+  static getStockDetail(symbol: string): Promise<Stock> {
+    return fetchJson<Stock>(`/stock/${encodeURIComponent(symbol.toUpperCase().trim())}`);
   }
 
   /**
@@ -227,8 +234,15 @@ export class ApiService {
   /**
    * GET /api/fundamental-picks: Top 10 fundamental compounders scored on 8 dimensions.
    */
-  static getFundamentalPicks(universe: string = 'curated'): Promise<any> {
-    const params = universe && universe !== 'curated' ? `?universe=${encodeURIComponent(universe)}` : '';
+  static getFundamentalPicks(universe: string = 'curated', forceRefresh: boolean = false): Promise<any> {
+    const q: string[] = [];
+    if (universe && universe !== 'curated') {
+      q.push(`universe=${encodeURIComponent(universe)}`);
+    }
+    if (forceRefresh) {
+      q.push('refresh=1');
+    }
+    const params = q.length ? `?${q.join('&')}` : '';
     return fetchJson<any>(`/fundamental-picks${params}`);
   }
 

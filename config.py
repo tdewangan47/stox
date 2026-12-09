@@ -21,8 +21,9 @@ if hasattr(sys.stderr, "reconfigure"):
 # Verbose & Execution Settings
 VERBOSE_LOGGING = os.getenv("VERBOSE_LOGGING", "false").lower() in ("true", "1", "yes")
 MAX_PARALLEL_WORKERS = int(os.getenv("MAX_PARALLEL_WORKERS", "6"))   # analyst agents per symbol
-MAX_SYMBOL_WORKERS = int(os.getenv("MAX_SYMBOL_WORKERS", "4"))       # symbols analysed concurrently
-AGENT_TIMEOUT_SECONDS = int(os.getenv("AGENT_TIMEOUT_SECONDS", "90"))  # max wait per analyst agent
+_DEFAULT_SYMBOL_WORKERS = min(20, max(10, os.cpu_count() or 12))
+MAX_SYMBOL_WORKERS = int(os.getenv("MAX_SYMBOL_WORKERS", str(_DEFAULT_SYMBOL_WORKERS)))  # auto-scaled 10-20 concurrent symbols
+AGENT_TIMEOUT_SECONDS = int(os.getenv("AGENT_TIMEOUT_SECONDS", "45"))  # max wait per analyst agent
 MAX_CONCURRENT_TRIGGERS = int(os.getenv("MAX_CONCURRENT_TRIGGERS", "4"))  # dashboard "Re-Analyze" cap
 
 # Dashboard / live quotes / scheduler
@@ -34,12 +35,12 @@ CATALYST_AUTO_SCAN = os.getenv("CATALYST_AUTO_SCAN", "0").lower() in ("1", "true
 CATALYST_POLL_SECONDS = int(os.getenv("CATALYST_POLL_SECONDS", "900"))  # 15 min default catalyst polling interval
 
 # Target Symbols Config Files
-SYMBOLS_FILE_PATH = os.path.join(os.path.dirname(__file__), "symbols.json")
+# `symbols_nse_catalog.json` (all 2,405 NSE equities) is the default active analysis universe.
+SYMBOLS_FILE_PATH = os.path.join(os.path.dirname(__file__), "symbols_nse_catalog.json")
 ALL_NSE_SYMBOLS_FILE_PATH = os.path.join(os.path.dirname(__file__), "symbols_nse_all.json")
 MIDCAP_250_SYMBOLS_FILE_PATH = os.path.join(os.path.dirname(__file__), "symbols_midcap_250.json")
-# Full NSE master list (~2,400 stocks) - used ONLY for Add-Symbol search / sector lookup, never analysed in bulk.
 # `symbols_nse_all.json` = Nifty 100 (large cap), `symbols_midcap_250.json` = Nifty Midcap 100 (see tools/refresh_index_universe.py)
-NSE_CATALOG_FILE_PATH = os.path.join(os.path.dirname(__file__), "symbols_nse_catalog.json")
+NSE_CATALOG_FILE_PATH = SYMBOLS_FILE_PATH
 CACHE_DB_PATH = os.path.join(os.path.dirname(__file__), "storage", "cache.db")
 REPORTS_DIR = os.path.join(os.path.dirname(__file__), "reports")
 HISTORICAL_EXCEL_PATH = os.path.join(REPORTS_DIR, "NSE_Historical_Data.xlsx")

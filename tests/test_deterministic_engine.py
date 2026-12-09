@@ -972,6 +972,184 @@ class TestFundamentalPicksEngine(unittest.TestCase):
         self.assertEqual(pick_deep["intrinsic_value"], 700.0)
         self.assertEqual(pick_deep["margin_of_safety_pct"], 40.0)
 
+    def test_strict_gates_reject_value_traps_and_falling_knives(self):
+        """Stricter gates reject heavy distribution, paper profits, low F-Score, dual contraction, extreme MoS traps, and falling knives."""
+        from tools.fundamental_picks import score_fundamental_pick
+
+        base_synth = self._make_synth(peg_ratio=0.9, valuation_assessment="Undervalued")
+        base_tech = self._make_tech(pct52w=-12.0, ud=1.2)
+
+        # 1. Heavy institutional distribution (ud_ratio <= 0.65)
+        self.assertIsNone(
+            score_fundamental_pick("DIST", base_synth, self._make_tech(pct52w=-12.0, ud=0.65))
+        )
+
+        # 2. Weak cash conversion (cfo_to_pat_ratio < 0.50) rejected for non-BFSI, exempt for BFSI
+        weak_cfo = {"forensic_analysis": {"verdict": "HOLD", "cash_conversion": {"cfo_to_pat_ratio": 0.40}}}
+        self.assertIsNone(
+            score_fundamental_pick("PAPERCFO", base_synth, base_tech, fund_res=weak_cfo, sector="Chemicals")
+        )
+        self.assertIsNotNone(
+            score_fundamental_pick("BANKCFO", base_synth, base_tech, fund_res=weak_cfo, sector="Financial Services")
+        )
+
+        # 3. Low Piotroski F-Score (<= 3) rejected; high F-Score (>= 7) adds +6 bonus
+        low_f = {"forensic_analysis": {"verdict": "HOLD", "piotroski_f_score": {"score": 3}}}
+        high_f = {"forensic_analysis": {"verdict": "HOLD", "piotroski_f_score": {"score": 8}}}
+        mid_f = {"forensic_analysis": {"verdict": "HOLD", "piotroski_f_score": {"score": 5}}}
+        self.assertIsNone(score_fundamental_pick("LOWF", base_synth, base_tech, fund_res=low_f))
+        pick_high_f = score_fundamental_pick("HIGHF", base_synth, base_tech, fund_res=high_f)
+        pick_mid_f = score_fundamental_pick("MIDF", base_synth, base_tech, fund_res=mid_f)
+        self.assertIsNotNone(pick_high_f)
+        self.assertIsNotNone(pick_mid_f)
+        self.assertEqual(pick_high_f["score"] - pick_mid_f["score"], 6)
+        self.assertTrue(any("Strong Piotroski (8/9)" in r for r in pick_high_f["reasons"]))
+
+        # 4. Extreme MoS (> 80%) rejected if distribution (ud <= 0.85) or negative earnings growth
+        extreme_mos = {"forensic_analysis": {"verdict": "HOLD", "fair_value": 1000.0, "margin_of_safety_pct": 100.0}}
+        self.assertIsNone(
+            score_fundamental_pick("TRAPUD", base_synth, self._make_tech(pct52w=-12.0, ud=0.80), fund_res=extreme_mos)
+        )
+        extreme_neg_eg = {
+            "raw_fundamentals": {"earnings_growth_pct": -15.0},
+            "forensic_analysis": {"verdict": "HOLD", "fair_value": 1000.0, "margin_of_safety_pct": 100.0},
+        }
+        self.assertIsNone(
+            score_fundamental_pick("TRAPEG", base_synth, base_tech, fund_res=extreme_neg_eg)
+        )
+
+        # 5. Dual revenue & earnings contraction rejected
+        dual_shrink = {"raw_fundamentals": {"earnings_growth_pct": -5.0, "revenue_growth_pct": -3.0}}
+        self.assertIsNone(
+            score_fundamental_pick("SHRINK", base_synth, base_tech, fund_res=dual_shrink)
+        )
+
+        # 6. Falling knife (< -28% from 52W high) rejected
+        self.assertIsNone(
+            score_fundamental_pick("KNIFE", base_synth, self._make_tech(pct52w=-29.0, ud=1.2))
+        )
+
+    def test_forward_consensus_cycle_normalization_sector_rank_and_backtest(self):
+        """Verifies forward consensus momentum, cyclical FV haircut, sector percentile ranking, and walk-forward backtest."""
+        from tools.fundamental_picks import (
+            score_fundamental_pick,
+            apply_sector_relative_ranking,
+            run_fundamental_picks_backtest,
+        )
+
+        base_synth = self._make_synth(peg_ratio=1.0, valuation_assessment="Undervalued")
+        base_tech = self._make_tech(pct52w=-12.0, ud=1.2)
+
+        # 1. Steep forward EPS contraction (< -15%) is disqualified
+        fwd_drop = {"raw_fundamentals": {"forward_eps_growth_pct": -20.0, "pe_ratio": 20.0, "forward_pe": 25.0}}
+        self.assertIsNone(score_fundamental_pick("FWDDROP", base_synth, base_tech, fund_res=fwd_drop))
+
+        # 2. Strong forward EPS growth + forward P/E compression earns bonus
+        fwd_up = {"raw_fundamentals": {"forward_eps_growth_pct": 22.0, "forward_pe": 15.0}}
+        pick_fwd = score_fundamental_pick("FWDUP", base_synth, base_tech, fund_res=fwd_up)
+        self.assertIsNotNone(pick_fwd)
+        self.assertTrue(any("Forward EPS +22%" in r for r in pick_fwd["reasons"]))
+        self.assertIn("Forward P/E Compression", pick_fwd["reasons"])
+
+        # 3. Cyclical sector with >60% trailing MoS gets 0.75x fair-value normalization
+        cyc_fund = {"forensic_analysis": {"verdict": "HOLD", "fair_value": 1000.0, "margin_of_safety_pct": 100.0}}
+        pick_cyc = score_fundamental_pick("STEELCO", base_synth, base_tech, fund_res=cyc_fund, sector="Metals & Mining")
+        self.assertIsNotNone(pick_cyc)
+        self.assertEqual(pick_cyc["intrinsic_value"], 750.0)
+        self.assertEqual(pick_cyc["margin_of_safety_pct"], 50.0)
+        self.assertIn("Cycle-Adjusted FV", pick_cyc["reasons"])
+
+        # 4. Sector-relative percentile ranking boosts top quartile and penalizes bottom quartile
+        sample_picks = [
+            {"sym": "A", "sector": "IT", "score": 80, "reasons": []},
+            {"sym": "B", "sector": "IT", "score": 60, "reasons": []},
+            {"sym": "C", "sector": "IT", "score": 45, "reasons": []},
+            {"sym": "D", "sector": "IT", "score": 35, "reasons": []},
+        ]
+        ranked = apply_sector_relative_ranking(sample_picks)
+        self.assertEqual(ranked[0]["score"], 88)
+        self.assertIn("Top-Quartile Sector Leader", ranked[0]["reasons"])
+        self.assertEqual(ranked[-1]["score"], 35)  # pct = 1/4*100 = 25.0 (not < 25)
+
+        # 5. Walk-forward backtest computes hit rate and average return over synthetic candles
+        class _FakeCache:
+            def get_cached_candles(self, sym, limit_days=260):
+                # 120 bars: peak 120 at bar 30, dip to 100 (-16.7% from peak) at idx=59 (60 bars before end),
+                # with up-volume bias in bars 40..59, then rally to 115 at bar 119 (+15% forward return).
+                candles = []
+                for i in range(120):
+                    if i == 30:
+                        close, high, vol = 120.0, 120.0, 1000
+                    elif 40 <= i <= 59:
+                        close = 98.0 + (i - 40) * 0.1 if i < 59 else 100.0
+                        high = close + 1.0
+                        vol = 2000 if i % 2 == 0 else 1500
+                    elif i > 59:
+                        close = 100.0 + (i - 59) * 0.25
+                        high = close + 1.0
+                        vol = 1200
+                    else:
+                        close, high, vol = 105.0, 106.0, 1000
+                    candles.append({"CLOSE_PRICE": close, "HIGH_PRICE": high, "TOTTRDQTY": vol})
+                return candles
+
+        bt = run_fundamental_picks_backtest(_FakeCache(), [{"symbol": "MOCK1"}], lookback_days=120, forward_days=60)
+        self.assertEqual(bt["samples"], 1)
+        self.assertEqual(bt["hit_rate_pct"], 100.0)
+        self.assertGreater(bt["avg_return_pct"], 10.0)
+
+    def test_slim_stock_entry_strips_heavy_fields(self):
+        """_slim_stock_entry strips heavy markdown/agent blobs while keeping card/table summary fields."""
+        from api.services import _slim_stock_entry
+
+        full = {
+            "symbol": "TCS",
+            "name": "Tata Consultancy Services",
+            "sector": "Information Technology",
+            "sub_sector": "IT Services",
+            "tags": ["Nifty 100"],
+            "queue_status": "completed",
+            "is_stale": False,
+            "has_analysis": True,
+            "long_term_signal": {"long_term_verdict": "BUY"},
+            "price_info": {"price": 4100.0},
+            "sparkline": [4000.0, 4050.0, 4100.0],
+            "patterns": [{"name": "P1"}, {"name": "P2"}, {"name": "P3"}],
+            "events": [{"title": "E1"}, {"title": "E2"}, {"title": "E3"}],
+            "synth_output": {
+                "structured_signal": {"action_verdict": "BUY"},
+                "last_price": 4100.0,
+                "timestamp": "2026-12-08T10:00:00",
+                "report_markdown": "# Very long report...",
+                "agent_outputs": {"technical": {"huge": "blob"}},
+            },
+            "tech_output": {"raw_indicators": {"rsi_14": 60}},
+            "hist_output": {"huge": "blob"},
+            "news_output": {"articles": ["a", "b"]},
+            "risk_output": {"huge": "blob"},
+            "fund_output": {
+                "forensic_badge": "🟢 SOUND",
+                "forensic_analysis": {"fair_value": 4500.0, "margin_of_safety_pct": 9.8, "heavy_table": [1, 2, 3]},
+                "raw_fundamentals": {"pe": 25},
+            },
+        }
+        slim = _slim_stock_entry(full)
+        self.assertEqual(slim["symbol"], "TCS")
+        self.assertEqual(slim["price_info"]["price"], 4100.0)
+        self.assertEqual(len(slim["patterns"]), 2)
+        self.assertEqual(len(slim["events"]), 2)
+        self.assertIsNone(slim["tech_output"])
+        self.assertIsNone(slim["hist_output"])
+        self.assertIsNone(slim["news_output"])
+        self.assertIsNone(slim["risk_output"])
+        self.assertNotIn("report_markdown", slim["synth_output"])
+        self.assertNotIn("agent_outputs", slim["synth_output"])
+        self.assertEqual(slim["synth_output"]["structured_signal"]["action_verdict"], "BUY")
+        self.assertEqual(slim["fund_output"]["forensic_badge"], "🟢 SOUND")
+        self.assertEqual(slim["fund_output"]["forensic_analysis"]["fair_value"], 4500.0)
+        self.assertNotIn("heavy_table", slim["fund_output"]["forensic_analysis"])
+
+
 
 # =============================================================================
 # Macro Risk Shield Engine Tests

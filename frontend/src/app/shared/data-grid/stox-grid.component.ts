@@ -1,9 +1,11 @@
 import {
   Component,
+  ElementRef,
   EventEmitter,
   Input,
   Output,
   TemplateRef,
+  ViewChild,
   ViewEncapsulation,
   computed,
   signal,
@@ -48,12 +50,25 @@ const features = tableFeatures({
   imports: [CommonModule, FlexRender],
   encapsulation: ViewEncapsulation.None,
   template: `
+    @if (showCopyButton && _data().length > 0) {
+      <div class="stox-grid-toolbar">
+        <button
+          type="button"
+          class="stox-grid-copy-btn"
+          [class.copied]="copied()"
+          (click)="copyTableFormatted($event)"
+          title="Copy table formatted as Markdown"
+        >
+          {{ copied() ? '✓ Copied' : '📋 Copy Table' }}
+        </button>
+      </div>
+    }
     <div
       class="stox-grid-wrap"
       [class.stox-grid-scroll]="maxVisibleRows > 0"
       [style.max-height.px]="maxVisibleRows > 0 ? headerHeightPx + maxVisibleRows * rowHeightPx : null"
     >
-      <table class="stox-grid-table">
+      <table #gridTable class="stox-grid-table">
         <thead>
           @for (headerGroup of table.getHeaderGroups(); track headerGroup.id) {
             <tr>
@@ -120,6 +135,10 @@ export class StoxGridComponent<T extends RowData = any> {
   private _data = signal<T[]>([]);
   protected _columns = signal<StoxGridColumn<T>[]>([]);
   sorting = signal<SortingState>([]);
+  copied = signal(false);
+  private copyTimer: ReturnType<typeof setTimeout> | null = null;
+
+  @ViewChild('gridTable') gridTable?: ElementRef<HTMLTableElement>;
 
   @Input() set data(val: T[]) {
     this._data.set(val || []);
@@ -131,6 +150,7 @@ export class StoxGridComponent<T extends RowData = any> {
     this.sorting.set(val || []);
   }
   @Input() clickable = true;
+  @Input() showCopyButton = true;
   @Input() emptyText = '';
   /** When > 0, the grid scrolls vertically and shows about this many rows at a time (sticky header). */
   @Input() maxVisibleRows = 0;
@@ -185,5 +205,65 @@ export class StoxGridComponent<T extends RowData = any> {
 
   getRowClass(row: T, index: number): string {
     return this.rowClass ? this.rowClass(row, index) : '';
+  }
+
+  async copyTableFormatted(e: Event): Promise<void> {
+    e.stopPropagation();
+    const tableEl = this.gridTable?.nativeElement;
+    if (!tableEl) return;
+
+    const cleanCell = (raw: string): string =>
+      raw
+        .replace(/[▲▼⇅↗]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/\|/g, '\\|');
+
+    const headers = Array.from(tableEl.querySelectorAll('thead tr th')).map(th =>
+      cleanCell((th as HTMLElement).innerText || th.textContent || '')
+    );
+    const bodyRows = Array.from(tableEl.querySelectorAll('tbody tr')).map(tr =>
+      Array.from(tr.querySelectorAll('td')).map(td =>
+        cleanCell((td as HTMLElement).innerText || td.textContent || '')
+      )
+    );
+
+    if (!headers.length || !bodyRows.length) return;
+
+    const lines: string[] = [
+      `| ${headers.join(' | ')} |`,
+      `| ${headers.map(() => '---').join(' | ')} |`,
+      ...bodyRows.map(cells => `| ${cells.join(' | ')} |`),
+    ];
+    const formatted = lines.join('\n');
+
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(formatted);
+      } else {
+        this.fallbackCopyText(formatted);
+      }
+    } catch {
+      this.fallbackCopyText(formatted);
+    }
+
+    this.copied.set(true);
+    if (this.copyTimer) clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => this.copied.set(false), 1800);
+  }
+
+  private fallbackCopyText(text: string): void {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+    } finally {
+      document.body.removeChild(ta);
+    }
   }
 }

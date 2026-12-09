@@ -6,6 +6,7 @@ Reads directly from SQLite (storage/cache.db) and Valkey queue.
 
 import http.server
 import socketserver
+import gzip
 import json
 import math
 import os
@@ -40,7 +41,7 @@ from tools.symbol_search_tools import search_internet_symbols, add_symbol_to_jso
 from tools.macro_tools import sort_macro_indicators
 from agents.macro_sentinel import BackgroundMacroSentinel
 from api.services import (
-    safe_json_dumps, get_all_stock_data, get_stocks_response_body, get_history_response_body,
+    safe_json_dumps, get_all_stock_data, get_stocks_response_body, get_single_stock_data, get_history_response_body,
     get_top_pattern_picks, get_pre_breakout_projections, _load_symbols_list, load_active_monitored_symbols, NaNSafeEncoder,
     SYNTH_AGENT, TECH_AGENT, HIST_AGENT, NEWS_AGENT, RISK_AGENT, FUND_AGENT, STALE_SYNTH_HOURS,
     STOCKS_CACHE_SECONDS, _stocks_lock, _stocks_cache, _pattern_memo
@@ -258,8 +259,15 @@ def generate_markdown_viewer_html(title: str, md_content: str, raw_url: str) -> 
 class DashboardHandler(http.server.SimpleHTTPRequestHandler):
     def _send_json(self, code: int, obj, cors: bool = False):
         body = obj if isinstance(obj, (bytes, bytearray)) else safe_json_dumps(obj)
+        use_gzip = False
+        if len(body) > 1024 and "gzip" in (self.headers.get("Accept-Encoding") or "").lower():
+            body = gzip.compress(body, compresslevel=6)
+            use_gzip = True
         self.send_response(code)
         self.send_header("Content-type", "application/json")
+        if use_gzip:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         if cors:
@@ -334,11 +342,27 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             try:
                 query = urllib.parse.parse_qs(parsed_path.query)
                 universe = query.get("universe", ["curated"])[0].lower().strip()
-                if universe not in ("curated", "midcap250", "all_nse"):
+                if universe not in ("curated", "midcap250", "all_nse", "catalog"):
                     universe = "curated"
-                self._send_json(200, get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe=universe))
+                full = query.get("full", [""])[0].lower() in ("1", "true", "yes")
+                self._send_json(200, get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe=universe, summary_only=not full))
             except Exception as e:
                 self._send_json(500, {"error": str(e), "stocks": []}, cors=False)
+            return
+
+        elif path.startswith("/api/stock/"):
+            try:
+                sym = urllib.parse.unquote(path[len("/api/stock/"):]).strip("/").upper()
+                if not sym or not valid_symbol(sym):
+                    self._send_json(400, {"error": "Invalid symbol"})
+                    return
+                item = get_single_stock_data(sym, cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine)
+                if item is None:
+                    self._send_json(404, {"error": f"Stock {sym} not found"})
+                else:
+                    self._send_json(200, item)
+            except Exception as e:
+                self._send_json(500, {"error": str(e)})
             return
 
         elif path == "/api/quotes":
@@ -471,7 +495,11 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 from api.services import get_fundamental_picks_data
                 query = urllib.parse.parse_qs(parsed_path.query)
                 universe = query.get("universe", ["curated"])[0].lower().strip()
-                data = get_fundamental_picks_data(cache_mgr, universe=universe)
+                refresh = (
+                    query.get("refresh", [""])[0].lower() in ("1", "true", "yes")
+                    or query.get("force", [""])[0].lower() in ("1", "true", "yes")
+                )
+                data = get_fundamental_picks_data(cache_mgr, universe=universe, force_refresh=refresh)
                 self._send_json(200, safe_json_dumps(data))
             except Exception as e:
                 self._send_json(500, {"error": str(e), "picks": [], "count": 0})

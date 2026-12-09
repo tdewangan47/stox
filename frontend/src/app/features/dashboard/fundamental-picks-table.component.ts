@@ -26,24 +26,49 @@ interface FundPickRow {
   lt_rating: string;
 }
 
+interface FundPickBacktest {
+  samples: number;
+  hit_rate_pct: number | null;
+  avg_return_pct: number | null;
+  forward_days: number;
+}
+
 @Component({
   selector: 'app-fundamental-picks-table',
   standalone: true,
   imports: [CommonModule, StoxGridComponent],
   template: `
-    <div class="stox-banner-wrap" *ngIf="picks().length">
+    <div class="stox-banner-wrap" *ngIf="picks().length || rerunning()">
       <div class="stox-banner-card stox-banner-card--emerald">
         <div class="stox-banner-header">
           <div class="stox-banner-title-block">
             <span class="stox-banner-icon accent-green">🏛️</span>
             <div>
               <div class="stox-banner-heading">Top 10 Fundamental Picks — Right Time to Buy</div>
-              <div class="stox-banner-sub">Long-term compounders at the right valuation &amp; technical entry &bull; Scored on 8 dimensions &bull; Accumulate in tranches</div>
+              <div class="stox-banner-sub">
+                Long-term compounders at the right valuation &amp; technical entry &bull; Scored on 8 dimensions &bull; Accumulate in tranches
+                @if (backtest(); as bt) {
+                  @if (bt.samples > 0 && bt.hit_rate_pct !== null && bt.avg_return_pct !== null) {
+                    &bull; Walk-Forward ({{ bt.forward_days }}D): <strong>{{ bt.hit_rate_pct }}%</strong> hit ({{ bt.avg_return_pct >= 0 ? '+' : '' }}{{ bt.avg_return_pct }}% avg, n={{ bt.samples }})
+                  }
+                }
+              </div>
             </div>
           </div>
-          <button class="stox-banner-toggle stox-banner-toggle--emerald" (click)="collapsed.update(v => !v)">
-            {{ collapsed() ? '▼ Show' : '▲ Hide' }}
-          </button>
+          <div class="stox-banner-controls">
+            <button
+              type="button"
+              class="stox-banner-toggle stox-banner-toggle--emerald"
+              [disabled]="rerunning()"
+              (click)="rerunPicks()"
+              title="Recompute Fundamental Picks & Walk-Forward Backtest"
+            >
+              {{ rerunning() ? '↻ Rerunning…' : '↻ Rerun' }}
+            </button>
+            <button type="button" class="stox-banner-toggle stox-banner-toggle--emerald" (click)="collapsed.update(v => !v)">
+              {{ collapsed() ? '▼ Show' : '▲ Hide' }}
+            </button>
+          </div>
         </div>
 
         <div class="stox-banner-body" *ngIf="!collapsed()">
@@ -107,6 +132,8 @@ interface FundPickRow {
 export class FundamentalPicksTableComponent {
   stocksStore = stocksStore;
   collapsed = signal(false);
+  rerunning = signal(false);
+  backtest = signal<FundPickBacktest | null>(null);
   picks = signal<FundPickRow[]>([]);
   searchQuery = signal<string>('');
   sectorFilter = signal<string>('ALL');
@@ -184,11 +211,19 @@ export class FundamentalPicksTableComponent {
     });
   }
 
-  private async loadPicks(universe: string): Promise<void> {
+  rerunPicks(): void {
+    void this.loadPicks(this.stocksStore.activeUniverse(), true);
+  }
+
+  private async loadPicks(universe: string, forceRefresh: boolean = false): Promise<void> {
     const seq = ++this.fetchSeq;
+    if (forceRefresh) {
+      this.rerunning.set(true);
+    }
     try {
-      const resp = await ApiService.getFundamentalPicks(universe);
+      const resp = await ApiService.getFundamentalPicks(universe, forceRefresh);
       if (seq !== this.fetchSeq) return;
+      this.backtest.set(resp?.backtest && typeof resp.backtest === 'object' ? resp.backtest : null);
       const rawPicks = Array.isArray(resp?.picks) ? resp.picks : [];
       this.picks.set(rawPicks.map((p: any): FundPickRow => {
         const ltp = typeof p.last_price === 'number' && Number.isFinite(p.last_price) && p.last_price > 0
@@ -233,6 +268,10 @@ export class FundamentalPicksTableComponent {
       if (seq !== this.fetchSeq) return;
       console.error('[FundamentalPicks] Failed to load picks:', err);
       this.picks.set([]);
+    } finally {
+      if (seq === this.fetchSeq) {
+        this.rerunning.set(false);
+      }
     }
   }
 
