@@ -52,6 +52,12 @@ class CacheManager:
         self.valkey_port = valkey_port
         self.valkey = None
         self.use_valkey = False
+        try:
+            from storage.parquet_candle_store import ParquetCandleStore
+            _pq_dir = os.path.dirname(os.path.abspath(db_path))
+            self.parquet_store = ParquetCandleStore(os.path.join(_pq_dir, "candles.parquet"))
+        except Exception:
+            self.parquet_store = None
 
         should_try_valkey = prefer_valkey if prefer_valkey is not None else (
             os.path.abspath(db_path) == os.path.abspath(CACHE_DB_PATH)
@@ -828,6 +834,11 @@ class CacheManager:
                 for r in records
             ])
             conn.commit()
+        if getattr(self, "parquet_store", None) and self.parquet_store.available:
+            try:
+                self.parquet_store.upsert_records(records, replace_symbol=replace_symbol)
+            except Exception:
+                pass
 
     def update_delivery_data(self, records: List[Dict[str, Any]]) -> int:
         """
@@ -1479,6 +1490,18 @@ class CacheManager:
                 if not missing:
                     return out
                 clean_syms = missing
+            except Exception:
+                pass
+
+        if getattr(self, "parquet_store", None) and self.parquet_store.ready:
+            try:
+                pq_out = self.parquet_store.get_bulk_ohlcv(clean_syms, limit_days=lim)
+                if pq_out:
+                    out.update(pq_out)
+                    missing = [s for s in clean_syms if s not in out]
+                    if not missing:
+                        return out
+                    clean_syms = missing
             except Exception:
                 pass
 
