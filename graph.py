@@ -88,6 +88,23 @@ class MultiAgentWorkflow:
         self.risk_agent = RiskAgent(risk_engine=risk_engine)
         self.synth_agent = MasterPredictionSynthesizerAgent(cache_manager=self.cache_manager)
 
+    def _evict_symbol_candles(self, symbol: str) -> None:
+        """Drop per-symbol candle DataFrame after analysis finishes so RAM doesn't grow across batches."""
+        hist_eng = getattr(self, "hist_engine", None)
+        df_cache = getattr(hist_eng, "df_cache", None)
+        if isinstance(df_cache, dict):
+            lock = getattr(hist_eng, "_cache_lock", None)
+            loaded_at = getattr(hist_eng, "_df_loaded_at", None)
+            if lock is not None:
+                with lock:
+                    df_cache.pop(symbol, None)
+                    if isinstance(loaded_at, dict):
+                        loaded_at.pop(symbol, None)
+            else:
+                df_cache.pop(symbol, None)
+                if isinstance(loaded_at, dict):
+                    loaded_at.pop(symbol, None)
+
     def run_analysis(self, symbol: str, company_name: str = "", sector: str = "", force_refresh: bool = False) -> Dict[str, Any]:
         """
         Executes multi-agent workflow for a stock symbol.
@@ -95,7 +112,12 @@ class MultiAgentWorkflow:
         Executes all 6 analyst agents in parallel for maximum speed!
         """
         symbol = symbol.upper()
+        try:
+            return self._run_analysis_impl(symbol, company_name=company_name, sector=sector, force_refresh=force_refresh)
+        finally:
+            self._evict_symbol_candles(symbol)
 
+    def _run_analysis_impl(self, symbol: str, company_name: str = "", sector: str = "", force_refresh: bool = False) -> Dict[str, Any]:
         # Make sure stored candles reach the last completed NSE session. Network-free when already up to date,
         # so Re-Analyze and batch runs always analyse current data instead of whatever was stored last week.
         try:

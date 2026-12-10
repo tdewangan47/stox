@@ -11,18 +11,118 @@ runs on Saturday).
 """
 
 import concurrent.futures
+import gc
 import threading
-from datetime import datetime, time as dtime
+from datetime import datetime, time as dtime, timedelta
 from typing import Any, Callable, Dict, List, Optional
 
+from config import WORKER_RECYCLE_AFTER, SYMBOL_TIMEOUT_SECONDS, POSTCLOSE_TWO_TIER
 from tools import market_calendar
 from tools.outcome_tracker import resolve_open_predictions
 from tools import events_bus
+from tools.worker_pool import RecycledProcessPool
 
 PREMARKET_FROM = dtime(8, 45)
 POSTCLOSE_FROM = dtime(16, 15)   # wait until 15:30 + 45m EOD_DATA_BUFFER (16:15 IST) so today's candle is final
 TICK_SECONDS = 60
-PRUNE_KEEP_DAYS = 30
+PRUNE_KEEP_DAYS = 7
+
+_PRIORITY_TAGS = {"nifty 100", "midcap 100", "holdings", "watchlist", "curated"}
+
+_SCHED_WORKER_WORKFLOW = None
+
+
+def _has_recent_catalyst(cache_mgr, sym: str, cutoff: datetime) -> bool:
+    """True when sym has a recorded catalyst within the recent window."""
+    if not hasattr(cache_mgr, "get_latest_catalyst_timestamp"):
+        return False
+    try:
+        ts_raw = cache_mgr.get_latest_catalyst_timestamp(sym)
+        if not ts_raw:
+            return False
+        ts_dt = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00")).replace(tzinfo=None)
+        return ts_dt >= cutoff
+    except Exception:
+        return False
+
+
+def _filter_postclose_tier2_symbols(cache_mgr, symbols: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Two-tier post-close filter:
+      - Always keep priority-tagged stocks (Nifty 100, Midcap 100, Holdings, Watchlist, Curated)
+        and stocks with a catalyst in the last 72h.
+      - For remaining stocks, keep only active movers (>=3% daily move, >=1.5x 20D avg volume,
+        or within 5% of 60-day high) using bulk local OHLCV reads.
+    """
+    if not symbols:
+        return []
+
+    cat_cutoff = datetime.now() - timedelta(hours=72)
+    priority_syms: set = set()
+    remaining_syms: List[str] = []
+
+    for item in symbols:
+        sym = str(item.get("symbol") or "").upper().strip()
+        if not sym:
+            continue
+        tags = {str(t).lower().strip() for t in (item.get("tags") or []) if t}
+        if (tags & _PRIORITY_TAGS) or _has_recent_catalyst(cache_mgr, sym, cat_cutoff):
+            priority_syms.add(sym)
+        else:
+            remaining_syms.append(sym)
+
+    active_movers: set = set()
+    if remaining_syms and hasattr(cache_mgr, "get_candles_bulk_ohlcv"):
+        try:
+            ohlcv_bulk = cache_mgr.get_candles_bulk_ohlcv(remaining_syms, limit_days=60) or {}
+        except Exception:
+            ohlcv_bulk = {}
+        for sym in remaining_syms:
+            candles = ohlcv_bulk.get(sym) or []
+            if len(candles) < 2:
+                continue
+            last_close = float(candles[-1].get("CLOSE_PRICE") or 0.0)
+            prev_close = float(candles[-2].get("CLOSE_PRICE") or 0.0)
+            day_move = abs(last_close - prev_close) / prev_close if prev_close > 0 else 0.0
+            prior_vols = [float(c.get("VOLUME") or 0.0) for c in candles[-21:-1]]
+            avg_vol_20 = (sum(prior_vols) / len(prior_vols)) if prior_vols else 0.0
+            latest_vol = float(candles[-1].get("VOLUME") or 0.0)
+            high_60 = max((float(c.get("HIGH_PRICE") or c.get("CLOSE_PRICE") or 0.0) for c in candles), default=0.0)
+
+            if (
+                day_move >= 0.03
+                or (avg_vol_20 > 0 and latest_vol >= 1.5 * avg_vol_20)
+                or (high_60 > 0 and last_close >= high_60 * 0.95)
+            ):
+                active_movers.add(sym)
+
+    keep_syms = priority_syms | active_movers
+    selected = [
+        item for item in symbols
+        if str(item.get("symbol") or "").upper().strip() in keep_syms
+    ]
+    print(f"⚡ [Scheduler] Two-tier filter: {len(selected)}/{len(symbols)} symbols selected for deep 6-agent analysis", flush=True)
+    return selected
+
+
+def _run_postclose_symbol_worker(task: Dict[str, Any]) -> Dict[str, Any]:
+    """Top-level worker entrypoint for Scheduler post-close runs (reuses one workflow per recycled process)."""
+    global _SCHED_WORKER_WORKFLOW
+    if _SCHED_WORKER_WORKFLOW is None:
+        from storage.cache_manager import CacheManager
+        from graph import MultiAgentWorkflow
+
+        cache_mgr = CacheManager()
+        _SCHED_WORKER_WORKFLOW = MultiAgentWorkflow(cache_mgr)
+
+    sym = str(task.get("symbol", "")).upper()
+    _SCHED_WORKER_WORKFLOW.run_analysis(
+        sym,
+        company_name=task.get("name", ""),
+        sector=task.get("sector", ""),
+        force_refresh=False,
+    )
+    return {"symbol": sym, "ok": True}
 
 
 class Scheduler:
@@ -34,6 +134,10 @@ class Scheduler:
         max_workers: int = 4,
         on_symbol_done: Optional[Callable[[str], None]] = None,
         clock: Callable[[], datetime] = market_calendar.now_ist,
+        use_process_pool: bool = True,
+        recycle_after: int = WORKER_RECYCLE_AFTER,
+        symbol_timeout: float = SYMBOL_TIMEOUT_SECONDS,
+        two_tier: bool = POSTCLOSE_TWO_TIER,
     ):
         self.cache = cache_manager
         self.workflow_getter = workflow_getter
@@ -41,6 +145,10 @@ class Scheduler:
         self.max_workers = max_workers
         self.on_symbol_done = on_symbol_done
         self.clock = clock
+        self.use_process_pool = bool(use_process_pool)
+        self.recycle_after = max(1, int(recycle_after))
+        self.symbol_timeout = max(0.1, float(symbol_timeout))
+        self.two_tier = bool(two_tier)
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._running = threading.Lock()          # one job at a time
@@ -235,39 +343,82 @@ class Scheduler:
                 except Exception as e:
                     print(f"⚠️ [Scheduler] benchmark sync warning: {type(e).__name__}: {e}", flush=True)
 
+            if self.two_tier and len(symbols) > 50:
+                symbols = _filter_postclose_tier2_symbols(self.cache, symbols)
+                self._set_status(total=len(symbols))
+
             self._set_status(phase="analyzing_stocks")
 
-            def _analyse(item: Dict[str, Any]) -> None:
-                sym = item["symbol"].upper()
+            def _mark_in_progress(sym: str) -> None:
                 with self._status_lock:
                     if sym not in self._status["in_progress"]:
                         self._status["in_progress"].append(sym)
-                try:
-                    workflow.run_analysis(sym, company_name=item.get("name", ""), sector=item.get("sector", ""), force_refresh=True)
+
+            def _mark_finished(sym: str, ok: bool) -> None:
+                with self._status_lock:
+                    if sym in self._status["in_progress"]:
+                        self._status["in_progress"].remove(sym)
+                    if ok:
+                        self._status["completed"] += 1
+                    else:
+                        self._status["failed"] += 1
+                if ok:
                     if self.on_symbol_done:
                         self.on_symbol_done(sym)
-                    with self._status_lock:
-                        self._status["completed"] += 1
-                    # Publish analysis completion event for WebSocket broadcast
                     events_bus.publish(events_bus.ANALYSIS_DONE, {
                         "symbol": sym,
-                        "timestamp": datetime.now().isoformat()
+                        "timestamp": datetime.now().isoformat(),
                     })
-                except Exception as e:
-                    with self._status_lock:
-                        self._status["failed"] += 1
-                    print(f"⚠️ [Scheduler] analysis failed for {sym}: {type(e).__name__}: {e}", flush=True)
-                finally:
-                    with self._status_lock:
-                        if sym in self._status["in_progress"]:
-                            self._status["in_progress"].remove(sym)
 
-            with concurrent.futures.ThreadPoolExecutor(max_workers=self.max_workers) as pool:
-                list(pool.map(_analyse, symbols))
+            if self.use_process_pool and symbols:
+                tasks = [
+                    {
+                        "symbol": item["symbol"].upper(),
+                        "name": item.get("name", ""),
+                        "sector": item.get("sector", ""),
+                    }
+                    for item in symbols
+                ]
+                pool = RecycledProcessPool(
+                    max_workers=self.max_workers,
+                    recycle_after=self.recycle_after,
+                    task_timeout=self.symbol_timeout,
+                    worker_fn=_run_postclose_symbol_worker,
+                )
+                pool.run(
+                    tasks,
+                    on_start=lambda t: _mark_in_progress(t["symbol"]),
+                    on_complete=lambda t, _res, _elapsed: _mark_finished(t["symbol"], ok=True),
+                    on_timeout=lambda t, elapsed: (
+                        _mark_finished(t["symbol"], ok=False),
+                        print(f"⚠️ [Scheduler] analysis timed out for {t['symbol']} after {elapsed:.1f}s", flush=True),
+                    ),
+                    on_error=lambda t, err, _elapsed: (
+                        _mark_finished(t["symbol"], ok=False),
+                        print(f"⚠️ [Scheduler] analysis failed for {t['symbol']}: {err}", flush=True),
+                    ),
+                )
+            else:
+                def _analyse(item: Dict[str, Any]) -> None:
+                    sym = item["symbol"].upper()
+                    _mark_in_progress(sym)
+                    ok = False
+                    try:
+                        workflow.run_analysis(sym, company_name=item.get("name", ""), sector=item.get("sector", ""), force_refresh=False)
+                        ok = True
+                    except Exception as e:
+                        print(f"⚠️ [Scheduler] analysis failed for {sym}: {type(e).__name__}: {e}", flush=True)
+                    finally:
+                        _mark_finished(sym, ok=ok)
+
+                with concurrent.futures.ThreadPoolExecutor(max_workers=self.max_workers) as pool:
+                    list(pool.map(_analyse, symbols))
+
+            gc.collect()
 
             self._set_status(phase="scoring_predictions")
             counts = resolve_open_predictions(self.cache)
-            pruned = self.cache.prune_agent_runs(PRUNE_KEEP_DAYS)
+            pruned = self.cache.prune_agent_runs(PRUNE_KEEP_DAYS, vacuum=True)
             print(f"🗓️ [Scheduler] Post-close done. Predictions scored: {counts}; old agent rows pruned: {pruned}", flush=True)
             try:
                 from api.services import get_swing_5d_response

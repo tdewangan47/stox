@@ -493,6 +493,42 @@ export interface FinancialStatementRow {
 
 export type ChartInterval = '15m' | '30m' | '1h' | '1d' | '1wk' | '1mo';
 
+export type ChartMode = 'price' | 'pe' | 'sales_margin' | 'ev_ebitda' | 'pb' | 'mcap_sales';
+
+export interface ValuationChartPoint {
+  date: string;
+  label?: string;
+  value?: number | null;
+  price?: number | null;
+  eps?: number | null;
+  bvps?: number | null;
+  ev_cr?: number | null;
+  ebitda_cr?: number | null;
+  mcap_cr?: number | null;
+  sales_cr?: number | null;
+  pat_cr?: number | null;
+  opm_pct?: number | null;
+  npm_pct?: number | null;
+}
+
+export interface ValuationChartData {
+  symbol: string;
+  chart_type: string;
+  title?: string;
+  period_mode?: string;
+  unit?: string;
+  days?: number;
+  points: ValuationChartPoint[];
+  current?: number | null;
+  current_opm?: number | null;
+  current_npm?: number | null;
+  median?: number | null;
+  min?: number | null;
+  max?: number | null;
+  note?: string | null;
+  error?: string;
+}
+
 export interface ChartData {
   symbol: string;
   interval?: ChartInterval | string;

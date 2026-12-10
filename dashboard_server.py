@@ -26,7 +26,6 @@ from config import (ENGINE_LABEL, SYMBOLS_FILE_PATH, CACHE_DB_PATH, MAX_CONCURRE
                     CATALYST_AUTO_SCAN, CATALYST_POLL_SECONDS)
 from storage.cache_manager import CacheManager
 from storage.queue_manager import ValkeyQueueManager
-from graph import MultiAgentWorkflow
 from tools.historical_data_tools import HistoricalDataEngine
 from tools.tech_tools import TechnicalAnalysisEngine
 from tools.events_tools import EventsEngine
@@ -65,6 +64,7 @@ _workflow_instance = None
 def get_workflow():
     global _workflow_instance
     if _workflow_instance is None:
+        from graph import MultiAgentWorkflow
         _workflow_instance = MultiAgentWorkflow(cache_mgr)
     return _workflow_instance
 
@@ -257,6 +257,12 @@ def generate_markdown_viewer_html(title: str, md_content: str, raw_url: str) -> 
     return template.replace("{{TITLE}}", title).replace("{{RAW_URL}}", raw_url).replace("{{CONTENT}}", safe_md)
 
 class DashboardHandler(http.server.SimpleHTTPRequestHandler):
+    def handle(self):
+        try:
+            super().handle()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+
     def _send_json(self, code: int, obj, cors: bool = False):
         body = obj if isinstance(obj, (bytes, bytearray)) else safe_json_dumps(obj)
         use_gzip = False
@@ -273,7 +279,10 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
         if cors:
             self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
 
     def _host_ok(self) -> bool:
         if host_header_ok(self.headers.get("Host"), ENFORCE_HOST_CHECK):
@@ -329,6 +338,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                raise
             except Exception as e:
                 err_body = safe_json_dumps({"error": str(e)})
                 self.send_response(500)
@@ -346,6 +357,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                     universe = "curated"
                 full = query.get("full", [""])[0].lower() in ("1", "true", "yes")
                 self._send_json(200, get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe=universe, summary_only=not full))
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                raise
             except Exception as e:
                 self._send_json(500, {"error": str(e), "stocks": []}, cors=False)
             return
@@ -407,6 +420,36 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             except Exception as e:
                 print(f"Error fetching chart data for {sym}: {e}", flush=True)
                 self._send_json(500, {"symbol": sym, "candles": [], "error": str(e)})
+            return
+
+        elif path.startswith("/api/valuation-chart"):
+            query = urllib.parse.parse_qs(parsed_path.query)
+            sym = query.get("symbol", [""])[0].upper().strip()
+            if not sym:
+                self._send_json(400, {"error": "Missing symbol", "points": []})
+                return
+            if not valid_symbol(sym):
+                self._send_json(400, {"error": "Invalid symbol", "points": []})
+                return
+            chart_type = query.get("type", ["pe"])[0].lower().strip() or "pe"
+            raw_days = query.get("days", ["365"])[0]
+            try:
+                days = int(''.join(c for c in str(raw_days) if c.isdigit())) or 365
+            except Exception:
+                days = 365
+            try:
+                from tools.valuation_chart_engine import get_valuation_chart_data
+                data = get_valuation_chart_data(
+                    sym,
+                    chart_type=chart_type,
+                    limit_days=days,
+                    hist_engine=hist_engine,
+                    cache_mgr=cache_mgr,
+                )
+                self._send_json(200, data)
+            except Exception as e:
+                print(f"Error fetching valuation chart for {sym} ({chart_type}): {e}", flush=True)
+                self._send_json(500, {"symbol": sym, "chart_type": chart_type, "points": [], "error": str(e)})
             return
 
         elif path.startswith("/api/events"):
@@ -1133,21 +1176,25 @@ def open_browser_delayed(url: str, delay: float = 0.5):
             pass
     threading.Thread(target=_open, daemon=True).start()
 
-def start_dashboard_server(port=None, open_browser=True):
-    if port is None:
-        port = PORT
-    os.makedirs(os.path.join(PROJECT_ROOT, "static"), exist_ok=True)
-    if not getattr(cache_mgr, "use_valkey", False):
-        events_bus.publish("system_alert", {
-            "level": "warning",
-            "message": "Valkey is not available on localhost:6379. Running in SQLite fallback mode.",
-        })
-    quote_poller.start()
-    try:
+def _start_background_workers_staggered():
+    """Launch background workers after the HTTP server is already bound so initial page load stays fast."""
+    def _delayed(delay_s: float, label: str, fn):
+        def _runner():
+            if delay_s > 0:
+                time.sleep(delay_s)
+            try:
+                fn()
+            except Exception as exc:
+                print(f"⚠️ [{label}] Failed to start: {exc}", flush=True)
+        threading.Thread(target=_runner, daemon=True, name=f"init-{label}").start()
+
+    def _start_warmer():
         from api.services import start_background_cache_warmer
         start_background_cache_warmer(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine)
-    except Exception as _cw_err:
-        print(f"⚠️ [CacheWarmer] Failed to start: {_cw_err}", flush=True)
+
+    _delayed(3.0, "CacheWarmer", _start_warmer)
+    _delayed(5.0, "QuotePoller", quote_poller.start)
+
     if AUTO_SCHEDULE:
         global _scheduler
         _scheduler = Scheduler(
@@ -1157,20 +1204,35 @@ def start_dashboard_server(port=None, open_browser=True):
             max_workers=MAX_SYMBOL_WORKERS,
             on_symbol_done=queue_mgr.mark_completed,
         )
-        _scheduler.start()
-        BackgroundMacroSentinel(cache_mgr).start()
-        print("🗓️ [Scheduler] Auto-schedule ON (pre-market refresh 08:45 IST, post-close analysis 16:00 IST) + MacroSentinel. "
+        _delayed(20.0, "MacroSentinel", lambda: BackgroundMacroSentinel(cache_mgr).start())
+        _delayed(45.0, "Scheduler", _scheduler.start)
+        print("🗓️ [Scheduler] Auto-schedule ON (delayed start: MacroSentinel +20s, Scheduler +45s). "
               "Disable with AUTO_SCHEDULE=0.", flush=True)
+
     if CATALYST_AUTO_SCAN:
-        from tools.catalyst_scanner import CatalystPoller
-        CatalystPoller(cache_mgr, poll_seconds=CATALYST_POLL_SECONDS).start()
-        print(f"⚡ [CatalystPoller] Scheduled NSE/BSE/PIB scan ON (every {CATALYST_POLL_SECONDS}s).", flush=True)
+        def _start_catalyst():
+            from tools.catalyst_scanner import CatalystPoller
+            CatalystPoller(cache_mgr, poll_seconds=CATALYST_POLL_SECONDS).start()
+            print(f"⚡ [CatalystPoller] Scheduled NSE/BSE/PIB scan ON (every {CATALYST_POLL_SECONDS}s).", flush=True)
+        _delayed(30.0, "CatalystPoller", _start_catalyst)
+
+
+def start_dashboard_server(port=None, open_browser=True):
+    if port is None:
+        port = PORT
+    os.makedirs(os.path.join(PROJECT_ROOT, "static"), exist_ok=True)
+    if not getattr(cache_mgr, "use_valkey", False):
+        events_bus.publish("system_alert", {
+            "level": "warning",
+            "message": "Valkey is not available on localhost:6379. Running in SQLite fallback mode.",
+        })
     for p in [port, port + 1, port + 2]:
         try:
             with ThreadedTCPServer((DASHBOARD_HOST, p), DashboardHandler) as httpd:
                 server_url = f"http://localhost:{p}"
                 frontend_url = os.getenv("FRONTEND_URL", "http://localhost:4200")
                 print(f"🌐 [Realtime Dashboard Server] API running live at {server_url} | Angular UI: {frontend_url}", flush=True)
+                _start_background_workers_staggered()
                 if open_browser:
                     open_browser_delayed(frontend_url, delay=0.5)
                 httpd.serve_forever()

@@ -226,6 +226,25 @@ class ValkeyQueueManager:
             cursor.execute("UPDATE persistent_stock_queue SET status = 'completed' WHERE symbol = ?", (symbol,))
             conn.commit()
 
+    def mark_failed(self, symbol: str, task_id: Optional[int] = None):
+        """Marks a stock symbol analysis task as failed/timed-out."""
+        symbol = symbol.upper().strip()
+        if self.use_valkey and self.client:
+            try:
+                pipe = self.client.pipeline(transaction=False)
+                pipe.srem("nse_in_progress_symbols", symbol)
+                pipe.hset("nse_symbol_statuses", symbol, "failed")
+                pipe.execute()
+            except Exception:
+                pass
+            return
+
+        self._init_sqlite_queue()
+        with open_db(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE persistent_stock_queue SET status = 'failed' WHERE symbol = ?", (symbol,))
+            conn.commit()
+
     def remove_symbol(self, symbol: str):
         """Removes a symbol from queue tracking."""
         symbol = symbol.upper().strip()
@@ -299,4 +318,5 @@ class ValkeyQueueManager:
                 "pending": counts.get("pending", 0),
                 "in_progress": counts.get("in_progress", 0),
                 "completed": counts.get("completed", 0),
+                "failed": counts.get("failed", 0),
             }

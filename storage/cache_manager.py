@@ -24,8 +24,15 @@ class _ClosingConnection(sqlite3.Connection):
 
 
 def open_db(db_path: str) -> sqlite3.Connection:
-    """Connection for the shared cache DB: 30s busy timeout, and `with open_db(p) as conn:` closes it on exit."""
-    return sqlite3.connect(db_path, timeout=30, factory=_ClosingConnection)
+    """Connection for the shared cache DB: 30s busy timeout, WAL mode, and `with open_db(p) as conn:` closes it on exit."""
+    conn = sqlite3.connect(db_path, timeout=30, factory=_ClosingConnection)
+    try:
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA busy_timeout=30000")
+    except sqlite3.Error:
+        pass
+    return conn
 
 
 VALKEY_HOST = os.getenv("VALKEY_HOST", "localhost")
@@ -1408,9 +1415,11 @@ class CacheManager:
                 pass
             return out
         lim = max(25, int(limit_days))
+        clean_syms = sorted({str(s).upper().strip() for s in symbols if str(s).strip()}) if symbols else None
+        apply_cutoff = lim < 1000 and (clean_syms is None or len(clean_syms) > 50)
+        cutoff = (datetime.now() - timedelta(days=int(lim * 1.6) + 30)).strftime("%Y-%m-%d") if apply_cutoff else None
         with self._get_connection() as conn:
-            if symbols:
-                clean_syms = sorted({str(s).upper().strip() for s in symbols if str(s).strip()})
+            if clean_syms is not None:
                 if not clean_syms:
                     return {}
                 out: Dict[str, Dict[str, Any]] = {}
@@ -1418,16 +1427,29 @@ class CacheManager:
                 for start in range(0, len(clean_syms), 400):
                     batch = clean_syms[start:start + 400]
                     placeholders = ",".join("?" for _ in batch)
-                    rows = conn.execute(
-                        f"SELECT symbol, date, high, low, close FROM historical_candles "
-                        f"WHERE symbol IN ({placeholders}) ORDER BY symbol, date DESC",
-                        tuple(batch),
-                    ).fetchall()
+                    if cutoff:
+                        rows = conn.execute(
+                            f"SELECT symbol, date, high, low, close FROM historical_candles "
+                            f"WHERE symbol IN ({placeholders}) AND date >= ? ORDER BY symbol, date DESC",
+                            (*batch, cutoff),
+                        ).fetchall()
+                    else:
+                        rows = conn.execute(
+                            f"SELECT symbol, date, high, low, close FROM historical_candles "
+                            f"WHERE symbol IN ({placeholders}) ORDER BY symbol, date DESC",
+                            tuple(batch),
+                        ).fetchall()
                     out.update(self._aggregate_bulk_candle_rows(rows, lim, sparkline_days))
                 return out
-            rows = conn.execute(
-                "SELECT symbol, date, high, low, close FROM historical_candles ORDER BY symbol, date DESC"
-            ).fetchall()
+            if cutoff:
+                rows = conn.execute(
+                    "SELECT symbol, date, high, low, close FROM historical_candles WHERE date >= ? ORDER BY symbol, date DESC",
+                    (cutoff,),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT symbol, date, high, low, close FROM historical_candles ORDER BY symbol, date DESC"
+                ).fetchall()
         return self._aggregate_bulk_candle_rows(rows, lim, sparkline_days)
 
     def get_candles_bulk_ohlcv(
@@ -1460,15 +1482,24 @@ class CacheManager:
             except Exception:
                 pass
 
+        apply_cutoff = lim < 1000 and len(clean_syms) > 50
+        cutoff = (datetime.now() - timedelta(days=int(lim * 1.6) + 30)).strftime("%Y-%m-%d") if apply_cutoff else None
         with self._get_connection() as conn:
             for start in range(0, len(clean_syms), 400):
                 batch = clean_syms[start:start + 400]
                 placeholders = ",".join("?" for _ in batch)
-                rows = conn.execute(
-                    f"SELECT symbol, date, open, high, low, close, volume, delivery_pct FROM historical_candles "
-                    f"WHERE symbol IN ({placeholders}) ORDER BY symbol, date DESC",
-                    tuple(batch),
-                ).fetchall()
+                if cutoff:
+                    rows = conn.execute(
+                        f"SELECT symbol, date, open, high, low, close, volume, delivery_pct FROM historical_candles "
+                        f"WHERE symbol IN ({placeholders}) AND date >= ? ORDER BY symbol, date DESC",
+                        (*batch, cutoff),
+                    ).fetchall()
+                else:
+                    rows = conn.execute(
+                        f"SELECT symbol, date, open, high, low, close, volume, delivery_pct FROM historical_candles "
+                        f"WHERE symbol IN ({placeholders}) ORDER BY symbol, date DESC",
+                        tuple(batch),
+                    ).fetchall()
                 grouped: Dict[str, List[tuple]] = {}
                 for sym, dt, o, h, l, c, v, deliv in rows:
                     bucket = grouped.setdefault(sym, [])
@@ -1955,7 +1986,7 @@ class CacheManager:
             conn.commit()
 
     # --- Housekeeping ---
-    def prune_agent_runs(self, keep_days: int = 30) -> int:
+    def prune_agent_runs(self, keep_days: int = 7, vacuum: bool = False) -> int:
         """Delete agent outputs older than keep_days, always keeping the newest one per (symbol, agent)."""
         if self.use_valkey and self.valkey:
             return 0
@@ -1972,7 +2003,15 @@ class CacheManager:
                   )
             """, (cutoff,))
             conn.commit()
-            return cur.rowcount
+            deleted = cur.rowcount
+            if vacuum and deleted > 0:
+                try:
+                    conn.isolation_level = None
+                    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                    conn.execute("VACUUM")
+                except sqlite3.Error:
+                    pass
+            return deleted
 
     # --- Dynamic Sector & Industry Research ---
     def _ensure_sector_tables(self, conn: sqlite3.Connection) -> None:

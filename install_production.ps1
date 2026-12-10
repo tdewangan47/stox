@@ -9,7 +9,8 @@
 
 [CmdletBinding()]
 param(
-    [switch]$NoStart
+    [switch]$NoStart,
+    [switch]$NoBrowser
 )
 
 $ErrorActionPreference = "Stop"
@@ -91,7 +92,35 @@ Write-Host "  Quick Launch: $QuickLaunchLink" -ForegroundColor Green
 if (-not $NoStart) {
     Write-Host "[4/4] Starting new Stox Workstation process..." -ForegroundColor Cyan
     Start-Process -FilePath $PythonW -ArgumentList "`"$TrayScript`"" -WorkingDirectory $RepoRoot
-    Write-Host "  Stox Workstation started in system tray." -ForegroundColor Green
+    Write-Host "  Stox Workstation started in system tray. Waiting for dashboard server on http://127.0.0.1:8765 ..." -ForegroundColor Green
+
+    $DashboardUrl = "http://127.0.0.1:8765"
+    $Ready = $false
+    for ($i = 0; $i -lt 45; $i++) {
+        Start-Sleep -Seconds 1
+        try {
+            $tcp = New-Object System.Net.Sockets.TcpClient
+            $iar = $tcp.BeginConnect("127.0.0.1", 8765, $null, $null)
+            if ($iar.AsyncWaitHandle.WaitOne(500, $false) -and $tcp.Connected) {
+                $tcp.EndConnect($iar)
+                $tcp.Close()
+                $Ready = $true
+                break
+            }
+            $tcp.Close()
+        } catch {}
+    }
+
+    if ($Ready) {
+        Write-Host "  Dashboard server is live at $DashboardUrl" -ForegroundColor Green
+        if (-not $NoBrowser) {
+            Start-Process $DashboardUrl
+            Write-Host "  Opened $DashboardUrl in your default browser." -ForegroundColor Green
+        }
+    } else {
+        Write-Host "  WARNING: Dashboard server did not respond on $DashboardUrl within 45s." -ForegroundColor Red
+        Write-Host "  Check storage\stox_production.log for startup errors." -ForegroundColor Yellow
+    }
 } else {
     Write-Host "[4/4] Skipped auto-start (-NoStart specified)." -ForegroundColor DarkGray
 }

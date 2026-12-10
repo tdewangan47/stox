@@ -37,44 +37,38 @@ ROLE_BONUSES = {
     "challenger": 0.0,
 }
 
-_SECTOR_PROMPT_TEMPLATE = """You are a senior institutional Indian equity research analyst specializing in NSE-listed companies and industrial value-chain economics.
-Perform a DEEP, exhaustive, institutional-grade industry and value-chain research report for:
+_SECTOR_PROMPT_TEMPLATE = """You are an Indian equity research analyst specializing in NSE-listed companies and value-chain economics.
+Perform a concise, high-signal industry and value-chain research report for:
 
 SECTOR / INDUSTRY QUERY: "{sector_query}"
 
-Go far beyond surface-level names. Decompose the entire industry value chain into 6 to 9 granular layers (from upstream raw materials/feedstock, specialized sub-components & IP, bottleneck manufacturing equipment, Tier-1 OEMs, EPC/system integrators, to downstream operators & aftermarket).
+Decompose the industry value chain into 4 to 6 key layers (upstream inputs/IP, bottleneck equipment/components, Tier-1 OEMs/EPC, downstream). Keep descriptions and rationales crisp (1 sentence each) to stay token-efficient.
 
-For every layer, analyze:
-- Where the profit pool sits, pricing power, entry barriers (certifications, gestation period, capex/IP), and why supply is constrained if it is a bottleneck.
-- The most relevant NSE-listed Indian companies (exact NSE ticker WITHOUT '.NS' or '.BO', e.g. 'CGPOWER', 'BEL', 'POWERGRID', 'TRENT', 'ABB', 'SIEMENS', 'CUMMINSIND').
-- Classify each company's role strictly as one of:
-  - "bottleneck": Controls a scarce, high-barrier chokepoint or critical input where supply is constrained and margins expand.
-  - "critical_beneficiary": Disproportionate earnings/order-book beneficiary of sector capex, import substitution, or policy shift.
-  - "market_leader": Dominant market share, scale, balance sheet, and pricing power in this layer.
-  - "challenger": High-growth pure-play or emerging challenger gaining share.
+For each layer, list 2 to 4 relevant NSE-listed Indian companies (exact NSE ticker WITHOUT '.NS' or '.BO', e.g. 'CGPOWER', 'BEL', 'POWERGRID', 'ABB', 'SIEMENS') and classify each company's role strictly as one of:
+- "bottleneck", "critical_beneficiary", "market_leader", "challenger"
 
 Return ONLY valid JSON matching this exact schema:
 {{
   "normalized_sector": "Clean canonical sector name",
   "overview": {{
-    "thesis": "3-5 sentence deep structural thesis explaining why this sector matters now and where value accrues",
-    "tam_and_growth": "Addressable market size in India/exports and expected multi-year growth rate (CAGR)",
-    "unit_economics": "Key margin drivers, operating leverage, working capital dynamics, and raw material pass-through",
-    "policy_and_regulatory_tailwinds": ["PLI / policy / tariff / indigenization tailwind 1", "tailwind 2"],
-    "bottleneck_summary": "Explicit identification of the #1 chokepoint in the value chain and who captures the scarcity rent",
-    "demand_drivers": ["concrete driver 1", "concrete driver 2", "concrete driver 3"],
+    "thesis": "2-3 sentence structural thesis on why this sector matters now and where value accrues",
+    "tam_and_growth": "India/export TAM and expected multi-year CAGR",
+    "unit_economics": "Key margin drivers, operating leverage, and raw material pass-through",
+    "policy_and_regulatory_tailwinds": ["tailwind 1", "tailwind 2"],
+    "bottleneck_summary": "The #1 chokepoint in the value chain and who captures scarcity rent",
+    "demand_drivers": ["driver 1", "driver 2", "driver 3"],
     "capex_cycle_stage": "Early | Expansion | Peak | Consolidation",
-    "key_risks": ["risk 1", "risk 2", "risk 3"],
-    "bear_case_triggers": ["what could break the thesis 1", "trigger 2"]
+    "key_risks": ["risk 1", "risk 2"],
+    "bear_case_triggers": ["trigger 1", "trigger 2"]
   }},
   "components": [
     {{
       "name": "Value-Chain Layer Name",
-      "description": "Detailed explanation of what this layer does and its strategic importance",
+      "description": "1-sentence explanation of this layer's role",
       "is_bottleneck_layer": true,
       "pricing_power": "High | Medium | Low",
-      "entry_barriers": "Specific barriers: IP, approvals, capex intensity, lead times, switching costs",
-      "capacity_bottleneck_reason": "Why supply cannot scale rapidly (or 'N/A' if commoditized)",
+      "entry_barriers": "Key barriers (IP, approvals, capex, lead times)",
+      "capacity_bottleneck_reason": "Why supply cannot scale rapidly (or 'N/A')",
       "value_capture_score": 9,
       "companies": [
         {{
@@ -84,7 +78,7 @@ Return ONLY valid JSON matching this exact schema:
           "moat_type": "Capacity Scarcity | Technology/IP | Scale & Distribution | Regulatory/Certification | Cost Advantage",
           "revenue_purity": "Pure-Play (>70%) | Core Segment (30-70%) | Diversified (<30%)",
           "bottleneck_exposure": "Direct Chokepoint | High Beneficiary | Moderate | Downstream",
-          "rationale": "2-3 sentence deep explanation of competitive positioning, pricing power, and order-book/capex leverage"
+          "rationale": "1-sentence explanation of competitive positioning and capex leverage"
         }}
       ]
     }}
@@ -148,8 +142,7 @@ def call_gemini_sector_research(
         model,
         "gemini-2.5-flash-lite",
         "gemini-2.0-flash-lite",
-        "gemini-2.0-flash",
-        "gemini-3.8-flash",
+        "gemini-2.5-flash",
     ]))
     search_modes = [True, False] if use_search else [False]
     last_error = "Gemini API request failed"
@@ -159,7 +152,7 @@ def call_gemini_sector_research(
         for search_on in search_modes:
             gen_cfg: Dict[str, Any] = {
                 "temperature": 0.15,
-                "maxOutputTokens": 4096,
+                "maxOutputTokens": 2048,
                 "responseMimeType": "application/json",
             }
             if "2.5" in m or "3." in m:
@@ -316,7 +309,7 @@ class SectorResearchEngine:
     def run_research(
         self,
         sector_query: str,
-        use_search: bool = True,
+        use_search: bool = False,
         model: str = DEFAULT_GEMINI_MODEL,
         force_refresh: bool = False,
     ) -> Dict[str, Any]:

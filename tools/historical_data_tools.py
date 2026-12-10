@@ -447,7 +447,15 @@ class HistoricalDataEngine:
 
     # ---- helpers -------------------------------------------------------------------------------
     def _load_cached_df(self, symbol: str) -> pd.DataFrame:
-        """Full cached window (HISTORY_WINDOW candles) for a symbol straight from SQLite."""
+        """Full cached window (HISTORY_WINDOW candles) for a symbol, reusing fresh in-memory cache (30s)."""
+        sym_key = str(symbol or "").upper().strip()
+        now = time.time()
+        with self._cache_lock:
+            cached = self.df_cache.get(sym_key)
+            loaded_at = self._df_loaded_at.get(sym_key, 0.0)
+        if cached is not None and not cached.empty and (now - loaded_at) < 30.0:
+            return cached.copy()
+
         records = self.cache_manager.get_cached_candles(symbol, limit_days=HISTORY_WINDOW)
         if not records:
             return pd.DataFrame()

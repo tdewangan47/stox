@@ -8,7 +8,6 @@ import json
 import sys
 import os
 import signal
-import concurrent.futures
 import time
 import argparse
 from datetime import datetime
@@ -70,12 +69,47 @@ if sys.stderr is None or getattr(sys.stderr, "closed", False):
 sys.stdout = _SafeStream(sys.stdout)
 sys.stderr = _SafeStream(sys.stderr)
 
-from config import SYMBOLS_FILE_PATH, ALL_NSE_SYMBOLS_FILE_PATH, ENGINE_LABEL, VERBOSE_LOGGING, MAX_PARALLEL_WORKERS, MAX_SYMBOL_WORKERS
+from config import (
+    SYMBOLS_FILE_PATH,
+    ALL_NSE_SYMBOLS_FILE_PATH,
+    ENGINE_LABEL,
+    VERBOSE_LOGGING,
+    MAX_PARALLEL_WORKERS,
+    MAX_SYMBOL_WORKERS,
+    WORKER_RECYCLE_AFTER,
+    SYMBOL_TIMEOUT_SECONDS,
+)
 from storage.queue_manager import ValkeyQueueManager
 from storage.cache_manager import CacheManager
 from agents.macro_sentinel import BackgroundMacroSentinel
 from graph import MultiAgentWorkflow
 from tools.nse_universe import ensure_nse_universe
+from tools.worker_pool import RecycledProcessPool
+
+_WORKER_WORKFLOW = None
+
+
+def _analyze_symbol_in_worker(task: dict) -> dict:
+    """Worker-process entrypoint: reuses one MultiAgentWorkflow per recycled process."""
+    global _WORKER_WORKFLOW
+    if _WORKER_WORKFLOW is None:
+        _WORKER_WORKFLOW = MultiAgentWorkflow()
+
+    symbol = task.get("symbol", "")
+    company_name = task.get("name", "")
+    sector = task.get("sector", "")
+    force_refresh = bool(task.get("force_refresh", False))
+
+    res = _WORKER_WORKFLOW.run_analysis(symbol, company_name, sector, force_refresh=force_refresh)
+    signal_data = res.get("structured_signal", {}) if isinstance(res, dict) else {}
+    return {
+        "verdict": signal_data.get("action_verdict", "HOLD"),
+        "confidence": signal_data.get("confidence_rating", "MEDIUM"),
+        "target": signal_data.get("when_to_sell_target", "N/A"),
+        "sl": signal_data.get("stop_loss", "N/A"),
+        "pattern": signal_data.get("chart_patterns", ""),
+        "events": signal_data.get("upcoming_events_note", ""),
+    }
 
 def safe_print(*args, **kwargs):
     try:
@@ -359,7 +393,10 @@ def main():
     print("=" * 80)
     print("  📈 NSE MULTI-AGENT RAG & STOCK PREDICTION SYSTEM")
     print(f"  Engine: {ENGINE_LABEL}")
-    print(f"  Execution Mode: Dual Parallel ({MAX_SYMBOL_WORKERS} symbols x {MAX_PARALLEL_WORKERS} agent threads)")
+    print(
+        f"  Execution Mode: Recycled Process Pool "
+        f"({MAX_SYMBOL_WORKERS} workers, recycle every {WORKER_RECYCLE_AFTER}, {SYMBOL_TIMEOUT_SECONDS}s timeout)"
+    )
     print(f"  Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 80)
 
@@ -413,7 +450,7 @@ def main():
     sentinel = BackgroundMacroSentinel()
     sentinel.start()
 
-    executor_ref = None
+    pool_ref = None
 
     def graceful_exit(signum=None, frame=None):
         print("\n\n🛑 Process interrupted by user (Ctrl+C). Cleaning up workers & threads...")
@@ -421,9 +458,9 @@ def main():
             sentinel.stop()
         except Exception:
             pass
-        if executor_ref:
+        if pool_ref:
             try:
-                executor_ref.shutdown(wait=False, cancel_futures=True)
+                pool_ref.shutdown()
             except Exception:
                 pass
         print("👋 Execution terminated cleanly.")
@@ -464,8 +501,6 @@ def main():
         print(f"\n📦 QUEUE STATUS: {q_status.get('engine')}")
         print(f"   • Total Symbols: {total_symbols} | Pending: {pending_count} | Completed: {completed_already}\n")
 
-        workflow = MultiAgentWorkflow()
-
         reports_dir = os.path.join(PROJECT_ROOT, "reports")
         os.makedirs(reports_dir, exist_ok=True)
 
@@ -505,46 +540,56 @@ def main():
         items_this_run = 0
         pipeline_start_time = time.time()
 
-        def process_symbol_task(task):
-            nonlocal completed_counter, items_this_run
-            symbol = task.get("symbol")
+        def on_task_start(task):
+            symbol = task.get("symbol", "")
             company_name = task.get("name", "")
-            sector = task.get("sector", "")
-            task_id = task.get("_task_id")
-
-            t_start = time.time()
             safe_print(f"🚀 [Started] {symbol:<10} ({company_name}) | Processing engines & quantitative synthesis...")
 
-            try:
-                res = workflow.run_analysis(symbol, company_name, sector, force_refresh=args.force)
-                queue_mgr.mark_completed(symbol, task_id)
-                elapsed = time.time() - t_start
-                
-                completed_counter += 1
-                items_this_run += 1
+        def on_task_complete(task, summary, elapsed):
+            nonlocal completed_counter, items_this_run
+            symbol = task.get("symbol", "")
+            task_id = task.get("_task_id")
+            queue_mgr.mark_completed(symbol, task_id)
 
-                signal_data = res.get("structured_signal", {})
-                verdict = signal_data.get("action_verdict", "HOLD")
-                conf = signal_data.get("confidence_rating", "MEDIUM")
-                target = signal_data.get("when_to_sell_target", "N/A")
-                sl = signal_data.get("stop_loss", "N/A")
+            completed_counter += 1
+            items_this_run += 1
 
-                pattern_str = signal_data.get("chart_patterns", "")
-                events_str = signal_data.get("upcoming_events_note", "")
+            summary = summary or {}
+            verdict = summary.get("verdict", "HOLD")
+            target = summary.get("target", "N/A")
+            sl = summary.get("sl", "N/A")
+            pattern_str = summary.get("pattern", "")
+            events_str = summary.get("events", "")
 
-                # Clean Live Telemetry Output
-                prog_str = render_progress_bar(completed_counter, total_symbols, items_this_run, time.time() - pipeline_start_time)
-                safe_print(f"✅ [{completed_counter}/{total_symbols}] {symbol:<10} | VERDICT: {verdict:<10} | Target: {target:<12} | SL: {sl:<10} | ({elapsed:.2f}s)")
-                if pattern_str:
-                    safe_print(f"   📐 Pattern: {pattern_str}")
-                if events_str:
-                    safe_print(f"   📅 Catalyst: {events_str}")
-                safe_print(f"   {prog_str}\n")
+            prog_str = render_progress_bar(completed_counter, total_symbols, items_this_run, time.time() - pipeline_start_time)
+            safe_print(f"✅ [{completed_counter}/{total_symbols}] {symbol:<10} | VERDICT: {verdict:<10} | Target: {target:<12} | SL: {sl:<10} | ({elapsed:.2f}s)")
+            if pattern_str:
+                safe_print(f"   📐 Pattern: {pattern_str}")
+            if events_str:
+                safe_print(f"   📅 Catalyst: {events_str}")
+            safe_print(f"   {prog_str}\n")
 
-                return symbol, company_name, sector, res
-            except Exception as e:
-                safe_print(f"⚠️ Error processing {symbol}: {e}\n")
-                return symbol, company_name, sector, None
+        def on_task_timeout(task, elapsed):
+            nonlocal completed_counter, items_this_run
+            symbol = task.get("symbol", "")
+            task_id = task.get("_task_id")
+            queue_mgr.mark_failed(symbol, task_id)
+            completed_counter += 1
+            items_this_run += 1
+            prog_str = render_progress_bar(completed_counter, total_symbols, items_this_run, time.time() - pipeline_start_time)
+            safe_print(f"⏱️ [Timeout] {symbol} exceeded {SYMBOL_TIMEOUT_SECONDS}s ({elapsed:.1f}s) — worker killed, moving on.")
+            safe_print(f"   {prog_str}\n")
+
+        def on_task_error(task, err, elapsed):
+            nonlocal completed_counter, items_this_run
+            symbol = task.get("symbol", "")
+            task_id = task.get("_task_id")
+            queue_mgr.mark_failed(symbol, task_id)
+            completed_counter += 1
+            items_this_run += 1
+            prog_str = render_progress_bar(completed_counter, total_symbols, items_this_run, time.time() - pipeline_start_time)
+            safe_print(f"⚠️ Error processing {symbol} ({elapsed:.1f}s): {err}")
+            safe_print(f"   {prog_str}\n")
 
         # Dequeue pending tasks from Valkey / SQLite queue
         target_filter = [s["symbol"] for s in symbols_list] if args.symbol else None
@@ -553,27 +598,44 @@ def main():
             t = queue_mgr.dequeue_symbol(symbols_filter=target_filter)
             if not t:
                 break
+            t["force_refresh"] = bool(args.force)
             pending_tasks.append(t)
 
         if pending_tasks:
-            print(f"⚡ Processing {len(pending_tasks)} pending stock symbol(s) using {MAX_SYMBOL_WORKERS} parallel symbol streams...\n")
-            with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_SYMBOL_WORKERS) as executor:
-                executor_ref = executor
-                future_to_task = {executor.submit(process_symbol_task, t): t for t in pending_tasks}
-                for future in concurrent.futures.as_completed(future_to_task):
-                    sym, c_name, sec, res = future.result()
-                    if res:
-                        results_dict[sym] = {"name": c_name, "sector": sec, "result": res}
+            print(
+                f"⚡ Processing {len(pending_tasks)} pending stock symbol(s) using {MAX_SYMBOL_WORKERS} "
+                f"recycled worker processes (recycle every {WORKER_RECYCLE_AFTER}, {SYMBOL_TIMEOUT_SECONDS}s timeout)...\n"
+            )
+            pool_ref = RecycledProcessPool(
+                max_workers=MAX_SYMBOL_WORKERS,
+                recycle_after=WORKER_RECYCLE_AFTER,
+                task_timeout=SYMBOL_TIMEOUT_SECONDS,
+                worker_fn=_analyze_symbol_in_worker,
+            )
+            pool_ref.run(
+                pending_tasks,
+                on_start=on_task_start,
+                on_complete=on_task_complete,
+                on_timeout=on_task_timeout,
+                on_error=on_task_error,
+            )
+            pool_ref = None
         else:
             print(f"\n✨ All {total_symbols} queued stock tasks are already completed!")
 
-        # Always format and save full report from newly processed results or SQLite cache
+        # Always format and save full report from SQLite/Valkey cache
         # --- Build Quick Picks section first (top of report, after header) ---
         quick_picks_md = build_quick_picks_section(symbols_list, results_dict, cache_mgr)
         report_markdown.append(quick_picks_md)
 
         # --- Build Pre-Breakout Bullish Radar section (forming patterns + 4W projections) ---
-        pre_breakout_md = build_pre_breakout_section(symbols_list, cache_mgr, workflow.tech_agent.tech_engine)
+        from tools.historical_data_tools import HistoricalDataEngine
+        from tools.tech_tools import TechnicalAnalysisEngine
+        _report_tech_engine = TechnicalAnalysisEngine(
+            rag_engine=HistoricalDataEngine(cache_manager=cache_mgr),
+            cache_manager=cache_mgr,
+        )
+        pre_breakout_md = build_pre_breakout_section(symbols_list, cache_mgr, _report_tech_engine)
         if pre_breakout_md:
             report_markdown.append(pre_breakout_md)
 

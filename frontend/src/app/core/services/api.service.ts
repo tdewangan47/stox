@@ -8,6 +8,8 @@ import {
   Stock,
   AccuracyReport,
   ChartData,
+  ValuationChartData,
+  ChartMode,
   QuotesResponse,
   SearchResult,
   QueueStatus,
@@ -126,6 +128,14 @@ export class ApiService {
   static getHistory(symbol: string, days: number = 365, interval: string = '1d'): Promise<ChartData> {
     const params = new URLSearchParams({ symbol, days: String(days), interval });
     return fetchJson<ChartData>(`/history?${params}`);
+  }
+
+  /**
+   * GET /api/valuation-chart?symbol=XXX&type=pe&days=1825: Screener-style valuation & sales/margin charts.
+   */
+  static getValuationChart(symbol: string, type: Exclude<ChartMode, 'price'>, days: number = 365): Promise<ValuationChartData> {
+    const params = new URLSearchParams({ symbol, type, days: String(days) });
+    return fetchJson<ValuationChartData>(`/valuation-chart?${params}`);
   }
 
   /**

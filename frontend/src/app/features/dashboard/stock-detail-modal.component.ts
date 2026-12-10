@@ -17,7 +17,7 @@ import { Component, Input, OnInit, OnDestroy, HostListener, signal, computed, Vi
 import { CommonModule } from '@angular/common';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { apiService } from '../../core/services/api.service';
-import { Stock, Candle, PatternResult, ChartInterval } from '../../core/models/stock.model';
+import { Stock, Candle, PatternResult, ChartInterval, ChartMode, ValuationChartData } from '../../core/models/stock.model';
 import { verdictInfo, getStockBucket } from '../../core/utils/verdict';
 import { bestPrice, fmtPrice, fmtChg } from '../../core/utils/price';
 import { parseMarkdown } from '../../core/utils/markdown';
@@ -208,52 +208,112 @@ interface RecHistorySummary {
           </div>
         </div>
 
-        <!-- Interactive Candlestick Chart Box -->
+        <!-- Interactive Chart Box (Price + Screener-style Valuation & Sales/Margin Charts) -->
         <div class="modal-chart-box">
           <div class="chart-controls">
-            <div class="chart-legend">
-              <span class="legend-item"><span class="legend-color bb-color"></span> Bollinger Upper/Lower</span>
-              <span class="legend-item"><span class="legend-color sma-color"></span> SMA 50</span>
-              <span class="legend-item" *ngIf="showEmaCrossover()"><span class="legend-color ema5-color"></span> EMA 5</span>
-              <span class="legend-item" *ngIf="showEmaCrossover()"><span class="legend-color ema13-color"></span> EMA 13</span>
-              <span class="legend-item" *ngIf="showEmaCrossover()"><span class="legend-color ema26-color"></span> EMA 26</span>
-              <span class="legend-item"><span class="legend-color bull-color"></span> Bullish Candle</span>
-              <span class="legend-item"><span class="legend-color bear-color"></span> Bearish Candle</span>
-              <span class="legend-item" *ngIf="showVolume()"><span class="legend-color vol-color"></span> Volume</span>
-              <span class="legend-item" *ngIf="showProjection() && activeProjection()"><span class="legend-dash trig-color"></span> Buy Trigger</span>
-              <span class="legend-item" *ngIf="showProjection() && activeProjection()"><span class="legend-dash proj-color"></span> 4W Projection</span>
-              <span class="legend-item" *ngIf="showProjection() && activeProjection()"><span class="legend-dash sl-color"></span> Stop Loss</span>
+            <!-- Chart Type Selector (Price | PE Ratio | More ▾) -->
+            <div class="chart-mode-bar">
+              <div class="tab-group chart-mode-group" title="Graph Type">
+                <button class="tab-btn" [class.active]="chartMode() === 'price'" (click)="changeChartMode('price')">Price</button>
+                <button class="tab-btn" [class.active]="chartMode() === 'pe'" (click)="changeChartMode('pe')">PE Ratio</button>
+                <div class="more-charts-wrap">
+                  <button
+                    class="tab-btn more-charts-btn"
+                    [class.active]="isMoreChartMode()"
+                    (click)="toggleMoreChartsMenu($event)"
+                  >
+                    {{ moreChartLabel() }} <span class="caret">▾</span>
+                  </button>
+                  <div class="more-charts-menu" *ngIf="showMoreChartsMenu()" (click)="$event.stopPropagation()">
+                    <button
+                      *ngFor="let opt of moreChartOptions"
+                      class="more-charts-item"
+                      [class.active]="chartMode() === opt.value"
+                      (click)="changeChartMode(opt.value)"
+                    >{{ opt.label }}</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Price Legend -->
+              <div class="chart-legend" *ngIf="chartMode() === 'price'">
+                <span class="legend-item"><span class="legend-color bb-color"></span> Bollinger Upper/Lower</span>
+                <span class="legend-item"><span class="legend-color sma-color"></span> SMA 50</span>
+                <span class="legend-item" *ngIf="showEmaCrossover()"><span class="legend-color ema5-color"></span> EMA 5</span>
+                <span class="legend-item" *ngIf="showEmaCrossover()"><span class="legend-color ema13-color"></span> EMA 13</span>
+                <span class="legend-item" *ngIf="showEmaCrossover()"><span class="legend-color ema26-color"></span> EMA 26</span>
+                <span class="legend-item"><span class="legend-color bull-color"></span> Bullish Candle</span>
+                <span class="legend-item"><span class="legend-color bear-color"></span> Bearish Candle</span>
+                <span class="legend-item" *ngIf="showVolume()"><span class="legend-color vol-color"></span> Volume</span>
+                <span class="legend-item" *ngIf="showProjection() && activeProjection()"><span class="legend-dash trig-color"></span> Buy Trigger</span>
+                <span class="legend-item" *ngIf="showProjection() && activeProjection()"><span class="legend-dash proj-color"></span> 4W Projection</span>
+                <span class="legend-item" *ngIf="showProjection() && activeProjection()"><span class="legend-dash sl-color"></span> Stop Loss</span>
+              </div>
+
+              <!-- Valuation / Sales & Margin Legend -->
+              <div class="chart-legend" *ngIf="chartMode() !== 'price'">
+                <ng-container *ngIf="chartMode() === 'sales_margin'; else ratioLegend">
+                  <span class="legend-item"><span class="legend-color sales-bar-color"></span> Sales (₹ Cr)</span>
+                  <span class="legend-item"><span class="legend-color bull-color"></span> OPM %</span>
+                  <span class="legend-item"><span class="legend-dash sma-color"></span> NPM %</span>
+                </ng-container>
+                <ng-template #ratioLegend>
+                  <span class="legend-item"><span class="legend-color val-line-color"></span> {{ activeChartTitle() }}</span>
+                  <span class="legend-item"><span class="legend-dash sma-color"></span> Median {{ activeChartTitle() }}</span>
+                </ng-template>
+              </div>
             </div>
+
             <div class="chart-time-tabs">
-              <div class="tab-group" title="Lookback Period">
+              <div class="tab-group" title="Lookback Period (up to 5 Years)">
                 <button class="tab-btn" [class.active]="chartDays() === 30" (click)="changeDays(30)">30D</button>
                 <button class="tab-btn" [class.active]="chartDays() === 60" (click)="changeDays(60)">60D</button>
                 <button class="tab-btn" [class.active]="chartDays() === 90" (click)="changeDays(90)">90D</button>
                 <button class="tab-btn" [class.active]="chartDays() === 180" (click)="changeDays(180)">6M</button>
                 <button class="tab-btn" [class.active]="chartDays() === 365" (click)="changeDays(365)">1Y</button>
+                <button class="tab-btn" [class.active]="chartDays() === 1095" (click)="changeDays(1095)">3Y</button>
+                <button class="tab-btn" [class.active]="chartDays() === 1825" (click)="changeDays(1825)">5Y</button>
               </div>
-              <div class="tab-group tick-group" title="Candle Tick Interval (15m to 1M)">
-                <span class="tick-label">Tick:</span>
-                <button
-                  *ngFor="let t of tickOptions"
-                  class="tab-btn"
-                  [class.active]="chartInterval() === t.value"
-                  (click)="changeInterval(t.value)"
-                >{{ t.label }}</button>
-              </div>
-              <button class="tab-btn ema-toggle" [class.active]="showEmaCrossover()" (click)="toggleEmaCrossover()" title="Toggle EMA Crossover (5, 13, 26)">
-                📈 EMA 5/13/26
-              </button>
-              <button class="tab-btn vol-toggle" [class.active]="showVolume()" (click)="toggleVolume()" title="Toggle Volume Pane">
-                📊 Volume
-              </button>
-              <button class="tab-btn proj-toggle" [class.active]="showProjection()" (click)="toggleProjection()" title="Toggle 4-Week Projection Overlay on Graph">
-                🚀 4W Projection
-              </button>
+              <ng-container *ngIf="chartMode() === 'price'">
+                <div class="tab-group tick-group" title="Candle Tick Interval (15m to 1M)">
+                  <span class="tick-label">Tick:</span>
+                  <button
+                    *ngFor="let t of tickOptions"
+                    class="tab-btn"
+                    [class.active]="chartInterval() === t.value"
+                    (click)="changeInterval(t.value)"
+                  >{{ t.label }}</button>
+                </div>
+                <button class="tab-btn ema-toggle" [class.active]="showEmaCrossover()" (click)="toggleEmaCrossover()" title="Toggle EMA Crossover (5, 13, 26)">
+                  📈 EMA 5/13/26
+                </button>
+                <button class="tab-btn vol-toggle" [class.active]="showVolume()" (click)="toggleVolume()" title="Toggle Volume Pane">
+                  📊 Volume
+                </button>
+                <button class="tab-btn proj-toggle" [class.active]="showProjection()" (click)="toggleProjection()" title="Toggle 4-Week Projection Overlay on Graph">
+                  🚀 4W Projection
+                </button>
+              </ng-container>
             </div>
           </div>
 
-          <div class="chart-ema-strip" *ngIf="showEmaCrossover() && emaCrossoverStatus() as es">
+          <!-- Valuation / Sales & Margin Summary Strip -->
+          <div class="chart-ema-strip" *ngIf="chartMode() !== 'price' && valuationChartData() as vd">
+            <span class="ema-align-pill ema-align-bullish">{{ vd.title || activeChartTitle() }}</span>
+            <ng-container *ngIf="chartMode() === 'sales_margin'; else ratioSummary">
+              <span class="ema-val-chip" *ngIf="vd.period_mode">Mode: <b>{{ vd.period_mode }}</b></span>
+              <span class="ema-val-chip" *ngIf="vd.current != null">Latest Sales: <b>₹{{ vd.current | number:'1.0-1' }} Cr</b></span>
+              <span class="ema-val-chip" *ngIf="vd.current_opm != null">OPM: <b class="text-green">{{ vd.current_opm | number:'1.1-1' }}%</b></span>
+              <span class="ema-val-chip" *ngIf="vd.current_npm != null">NPM: <b>{{ vd.current_npm | number:'1.1-1' }}%</b></span>
+            </ng-container>
+            <ng-template #ratioSummary>
+              <span class="ema-val-chip" *ngIf="vd.current != null">Current: <b>{{ vd.current | number:'1.2-2' }}x</b></span>
+              <span class="ema-val-chip" *ngIf="vd.median != null">Median: <b class="text-amber">{{ vd.median | number:'1.2-2' }}x</b></span>
+              <span class="ema-val-chip" *ngIf="vd.min != null && vd.max != null">Range: <b>{{ vd.min | number:'1.1-1' }}x – {{ vd.max | number:'1.1-1' }}x</b></span>
+            </ng-template>
+          </div>
+
+          <div class="chart-ema-strip" *ngIf="chartMode() === 'price' && showEmaCrossover() && emaCrossoverStatus() as es">
             <span class="ema-align-pill" [ngClass]="'ema-align-' + es.alignment">
               {{ es.alignment === 'bullish' ? '▲ EMA 5 > 13 > 26 Bullish' : (es.alignment === 'bearish' ? '▼ EMA 5 < 13 < 26 Bearish' : '• EMA 5/13/26 Mixed') }}
             </span>
@@ -275,7 +335,7 @@ interface RecHistorySummary {
             ℹ️ {{ chartNote() }}
           </div>
 
-          <div class="chart-proj-banner" *ngIf="showProjection() && activeProjection() as proj" [class.bear]="proj.direction === 'Bearish'">
+          <div class="chart-proj-banner" *ngIf="chartMode() === 'price' && showProjection() && activeProjection() as proj" [class.bear]="proj.direction === 'Bearish'">
             <div class="proj-banner-left">
               <span class="proj-banner-tag" [ngClass]="patternStageClass(proj.setupStage)">
                 {{ proj.setupStage ? patternStageLabel(proj.setupStage, proj.entryWindow) : (proj.direction + ' Setup') }}
@@ -293,12 +353,12 @@ interface RecHistorySummary {
           <div class="canvas-wrapper">
             <canvas #chartCanvas (mousemove)="onChartMouseMove($event)" (mouseleave)="onChartMouseLeave()"></canvas>
             <div class="chart-loading-overlay" *ngIf="isLoadingChart()">
-              <span>⏳ Loading candlestick telemetry...</span>
+              <span>⏳ Loading {{ chartMode() === 'price' ? 'candlestick' : activeChartTitle() }} telemetry...</span>
             </div>
           </div>
 
           <div class="chart-tooltip-box">
-            {{ chartTooltip() || 'Hover cursor over candles or the 4-week projection cone to inspect OHLC & projected levels' }}
+            {{ chartTooltip() || (chartMode() === 'price' ? 'Hover cursor over candles or the 4-week projection cone to inspect OHLC & projected levels' : 'Hover cursor over the chart to inspect historical ' + activeChartTitle() + ' values') }}
           </div>
         </div>
 
@@ -956,6 +1016,34 @@ interface RecHistorySummary {
     .ema-cross-pill.cross-bearish { background: rgba(239, 68, 68, 0.18); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
 
     .chart-time-tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .chart-mode-bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; width: 100%; justify-content: space-between; }
+    .chart-mode-group { position: relative; }
+    .more-charts-wrap { position: relative; display: inline-flex; }
+    .more-charts-btn .caret { font-size: 0.7rem; margin-left: 3px; opacity: 0.85; }
+    .more-charts-menu {
+      position: absolute; top: calc(100% + 6px); left: 0; z-index: 60;
+      min-width: 175px; padding: 6px; border-radius: 10px;
+      background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .more-charts-item {
+      text-align: left; padding: 7px 10px; border-radius: 7px; border: none;
+      background: transparent; color: #e2e8f0; font-size: 0.78rem; font-weight: 500;
+      cursor: pointer; transition: background 0.12s ease, color 0.12s ease;
+    }
+    .more-charts-item:hover { background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
+    .more-charts-item.active { background: rgba(56, 189, 248, 0.24); color: #7dd3fc; font-weight: 700; }
+    .sales-bar-color { background: #6366f1; }
+    .val-line-color { background: #38bdf8; }
+    .text-amber { color: #fbbf24; }
+    :host-context([data-theme='light']) .more-charts-menu {
+      background: #ffffff; border-color: rgba(15, 23, 42, 0.16);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+    }
+    :host-context([data-theme='light']) .more-charts-item { color: #0f172a; }
+    :host-context([data-theme='light']) .more-charts-item:hover { background: rgba(2, 132, 199, 0.1); color: #0284c7; }
+    :host-context([data-theme='light']) .more-charts-item.active { background: rgba(2, 132, 199, 0.16); color: #0369a1; }
     .tab-group { display: inline-flex; gap: 4px; align-items: center; }
     .tick-group {
       padding-left: 8px;
@@ -1656,7 +1744,20 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
     { value: '1mo', label: '1M' },
   ];
 
+  readonly moreChartOptions: { value: Exclude<ChartMode, 'price' | 'pe'>; label: string }[] = [
+    { value: 'sales_margin', label: 'Sales & Margin' },
+    { value: 'ev_ebitda', label: 'EV / EBITDA' },
+    { value: 'pb', label: 'Price to Book' },
+    { value: 'mcap_sales', label: 'Market Cap / Sales' },
+  ];
+
   stocksStore = stocksStore;
+  chartMode = signal<ChartMode>('price');
+  showMoreChartsMenu = signal<boolean>(false);
+  valuationChartData = signal<ValuationChartData | null>(null);
+  private valChartLoadSeq = 0;
+  private lastValLayout = { padLeft: 56, padRight: 64, plotW: 600, n: 0 };
+
   chartDays = signal<number>(365);
   chartInterval = signal<ChartInterval>('1d');
   chartNote = signal<string>('');
@@ -2329,12 +2430,60 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
 
   changeDays(days: number): void {
     this.chartDays.set(days);
-    this.loadCandles();
+    this.loadActiveChart();
   }
 
   changeInterval(interval: ChartInterval): void {
     this.chartInterval.set(interval);
     this.loadCandles();
+  }
+
+  isMoreChartMode(): boolean {
+    const m = this.chartMode();
+    return m !== 'price' && m !== 'pe';
+  }
+
+  moreChartLabel(): string {
+    const m = this.chartMode();
+    const match = this.moreChartOptions.find(o => o.value === m);
+    return match ? match.label : 'More';
+  }
+
+  activeChartTitle(): string {
+    const m = this.chartMode();
+    if (m === 'price') return 'Price';
+    if (m === 'pe') return 'PE Ratio';
+    const match = this.moreChartOptions.find(o => o.value === m);
+    return match ? match.label : 'Valuation';
+  }
+
+  toggleMoreChartsMenu(e: MouseEvent): void {
+    e.stopPropagation();
+    this.showMoreChartsMenu.update(v => !v);
+  }
+
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    if (this.showMoreChartsMenu()) {
+      this.showMoreChartsMenu.set(false);
+    }
+  }
+
+  changeChartMode(mode: ChartMode): void {
+    this.showMoreChartsMenu.set(false);
+    if (this.chartMode() === mode) return;
+    this.chartMode.set(mode);
+    this.hoveredSlotIdx.set(null);
+    this.chartTooltip.set('');
+    this.loadActiveChart();
+  }
+
+  private loadActiveChart(): void {
+    if (this.chartMode() === 'price') {
+      this.loadCandles();
+    } else {
+      this.loadValuationChart();
+    }
   }
 
   toggleProjection(): void {
@@ -2473,6 +2622,31 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
       });
   }
 
+  private loadValuationChart(): void {
+    const s = this.selectedStock;
+    const mode = this.chartMode();
+    if (!s || mode === 'price') return;
+
+    const seq = ++this.valChartLoadSeq;
+    this.isLoadingChart.set(true);
+    this.chartNote.set('');
+    apiService.getValuationChart(s.symbol, mode, this.chartDays())
+      .then(res => {
+        if (seq !== this.valChartLoadSeq) return;
+        this.valuationChartData.set(res);
+        this.chartNote.set(res.note || '');
+        this.isLoadingChart.set(false);
+        setTimeout(() => this.drawChart(), 20);
+      })
+      .catch(() => {
+        if (seq !== this.valChartLoadSeq) return;
+        this.valuationChartData.set({ symbol: s.symbol, chart_type: mode, points: [], note: 'Failed to load valuation chart data' });
+        this.chartNote.set('Failed to load valuation chart data');
+        this.isLoadingChart.set(false);
+        setTimeout(() => this.drawChart(), 20);
+      });
+  }
+
   private computeEmaSeries(closes: number[], span: number): (number | null)[] {
     if (!closes.length) return [];
     const k = 2 / (span + 1);
@@ -2579,6 +2753,15 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
     canvas.height = height * dpr;
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, width, height);
+
+    if (this.chartMode() !== 'price') {
+      if (this.chartMode() === 'sales_margin') {
+        this.drawSalesMarginChart(ctx, width, height);
+      } else {
+        this.drawValuationRatioChart(ctx, width, height);
+      }
+      return;
+    }
 
     const candles = this.candles();
     if (!candles || candles.length === 0) {
@@ -3118,12 +3301,305 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
     }
   }
 
+  private drawValuationRatioChart(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+    const data = this.valuationChartData();
+    const pts = (data?.points || []).filter(p => p.value != null);
+    if (!pts.length) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '13px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(data?.note || `No ${this.activeChartTitle()} data available for this period`, width / 2, height / 2);
+      return;
+    }
+
+    const padTop = 22;
+    const padBottom = 30;
+    const padLeft = 18;
+    const padRight = 64;
+    const plotW = Math.max(100, width - padLeft - padRight);
+    const plotH = Math.max(100, height - padTop - padBottom);
+    const n = pts.length;
+    this.lastValLayout = { padLeft, padRight, plotW, n };
+
+    const vals = pts.map(p => Number(p.value));
+    const med = data?.median ?? null;
+    let minV = Math.min(...vals, ...(med != null ? [med] : []));
+    let maxV = Math.max(...vals, ...(med != null ? [med] : []));
+    if (maxV - minV < 0.01) {
+      minV = Math.max(0, minV - 1);
+      maxV = maxV + 1;
+    }
+    const padV = (maxV - minV) * 0.12;
+    minV = Math.max(0, minV - padV);
+    maxV = maxV + padV;
+
+    const toX = (i: number) => padLeft + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2);
+    const toY = (v: number) => padTop + ((maxV - v) / (maxV - minV)) * plotH;
+
+    // Horizontal grid & right Y-axis labels
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'left';
+    const gridRows = 5;
+    for (let r = 0; r <= gridRows; r++) {
+      const y = padTop + (r / gridRows) * plotH;
+      const v = maxV - (r / gridRows) * (maxV - minV);
+      ctx.beginPath();
+      ctx.moveTo(padLeft, y);
+      ctx.lineTo(padLeft + plotW, y);
+      ctx.stroke();
+      ctx.fillText(`${v.toFixed(1)}x`, padLeft + plotW + 6, y + 4);
+    }
+
+    // X-axis date ticks
+    const tickCount = Math.min(6, n);
+    ctx.textAlign = 'center';
+    for (let t = 0; t < tickCount; t++) {
+      const idx = tickCount > 1 ? Math.round((t / (tickCount - 1)) * (n - 1)) : 0;
+      const x = toX(idx);
+      const dt = (pts[idx].date || '').slice(0, 7);
+      ctx.fillText(dt, x, height - 10);
+    }
+
+    // Area fill under line
+    const grad = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0.01)');
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = toX(i);
+      const y = toY(Number(p.value));
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.lineTo(toX(n - 1), padTop + plotH);
+    ctx.lineTo(toX(0), padTop + plotH);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Ratio line
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = toX(i);
+      const y = toY(Number(p.value));
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Median dashed line
+    if (med != null) {
+      const my = toY(med);
+      ctx.save();
+      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, my);
+      ctx.lineTo(padLeft + plotW, my);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`Median ${med.toFixed(1)}x`, padLeft + 8, Math.max(padTop + 12, my - 6));
+    }
+
+    // Hover crosshair & dot
+    const hIdx = this.hoveredSlotIdx();
+    if (hIdx != null && hIdx >= 0 && hIdx < n) {
+      const hx = toX(hIdx);
+      const hy = toY(Number(pts[hIdx].value));
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(hx, padTop);
+      ctx.lineTo(hx, padTop + plotH);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#38bdf8';
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  private drawSalesMarginChart(ctx: CanvasRenderingContext2D, width: number, height: number): void {
+    const data = this.valuationChartData();
+    const pts = (data?.points || []).filter(p => p.sales_cr != null);
+    if (!pts.length) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '13px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(data?.note || 'Sales & Margin history unavailable for this symbol', width / 2, height / 2);
+      return;
+    }
+
+    const padTop = 24;
+    const padBottom = 34;
+    const padLeft = 64;
+    const padRight = 56;
+    const plotW = Math.max(100, width - padLeft - padRight);
+    const plotH = Math.max(100, height - padTop - padBottom);
+    const n = pts.length;
+    this.lastValLayout = { padLeft, padRight, plotW, n };
+
+    const salesVals = pts.map(p => Number(p.sales_cr || 0));
+    const maxSales = Math.max(...salesVals, 1) * 1.18;
+
+    const margins: number[] = [];
+    pts.forEach(p => {
+      if (p.opm_pct != null) margins.push(p.opm_pct);
+      if (p.npm_pct != null) margins.push(p.npm_pct);
+    });
+    let minM = margins.length ? Math.min(...margins, 0) : 0;
+    let maxM = margins.length ? Math.max(...margins, 10) : 30;
+    const padM = Math.max(2, (maxM - minM) * 0.15);
+    minM -= padM;
+    maxM += padM;
+
+    const slotW = plotW / n;
+    const barW = Math.max(12, Math.min(54, slotW * 0.56));
+    const toBarCenter = (i: number) => padLeft + slotW * i + slotW / 2;
+    const toSalesY = (v: number) => padTop + (1 - v / maxSales) * plotH;
+    const toMarginY = (m: number) => padTop + ((maxM - m) / (maxM - minM)) * plotH;
+
+    // Grid + Left Y-axis (Sales Cr) + Right Y-axis (Margin %)
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.font = '11px monospace';
+    const gridRows = 4;
+    for (let r = 0; r <= gridRows; r++) {
+      const y = padTop + (r / gridRows) * plotH;
+      const sv = maxSales * (1 - r / gridRows);
+      const mv = maxM - (r / gridRows) * (maxM - minM);
+      ctx.beginPath();
+      ctx.moveTo(padLeft, y);
+      ctx.lineTo(padLeft + plotW, y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'right';
+      ctx.fillText(sv >= 1000 ? `${(sv / 1000).toFixed(1)}k` : sv.toFixed(0), padLeft - 8, y + 4);
+      ctx.textAlign = 'left';
+      ctx.fillText(`${mv.toFixed(0)}%`, padLeft + plotW + 8, y + 4);
+    }
+
+    const hIdx = this.hoveredSlotIdx();
+
+    // Sales bars
+    pts.forEach((p, i) => {
+      const cx = toBarCenter(i);
+      const y = toSalesY(Number(p.sales_cr || 0));
+      const h = Math.max(2, padTop + plotH - y);
+      ctx.fillStyle = hIdx === i ? 'rgba(99, 102, 241, 0.9)' : 'rgba(99, 102, 241, 0.55)';
+      ctx.fillRect(cx - barW / 2, y, barW, h);
+
+      // Period label
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(p.label || (p.date || '').slice(0, 7), cx, height - 12);
+    });
+
+    // OPM % line (emerald)
+    const opmPts = pts.map((p, i) => ({ i, v: p.opm_pct })).filter(x => x.v != null);
+    if (opmPts.length > 0) {
+      ctx.beginPath();
+      opmPts.forEach((pt, k) => {
+        const x = toBarCenter(pt.i);
+        const y = toMarginY(Number(pt.v));
+        if (k === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      opmPts.forEach(pt => {
+        ctx.beginPath();
+        ctx.arc(toBarCenter(pt.i), toMarginY(Number(pt.v)), 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#10b981';
+        ctx.fill();
+      });
+    }
+
+    // NPM % dashed line (amber)
+    const npmPts = pts.map((p, i) => ({ i, v: p.npm_pct })).filter(x => x.v != null);
+    if (npmPts.length > 0) {
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      npmPts.forEach((pt, k) => {
+        const x = toBarCenter(pt.i);
+        const y = toMarginY(Number(pt.v));
+        if (k === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   onChartMouseMove(e: MouseEvent): void {
-    const candles = this.candles();
-    if (!candles || candles.length === 0 || !this.canvasRef) return;
+    if (!this.canvasRef) return;
     const canvas = this.canvasRef.nativeElement;
     const rect = canvas.getBoundingClientRect();
     const mouseX = e.clientX - rect.left;
+
+    // Valuation & Sales/Margin hover inspection
+    if (this.chartMode() !== 'price') {
+      const data = this.valuationChartData();
+      const pts = data?.points || [];
+      const { padLeft, plotW, n } = this.lastValLayout;
+      if (!pts.length || n <= 0 || plotW <= 0) return;
+
+      const idx = this.chartMode() === 'sales_margin'
+        ? Math.min(n - 1, Math.max(0, Math.floor(((mouseX - padLeft) / plotW) * n)))
+        : Math.min(n - 1, Math.max(0, Math.round(((mouseX - padLeft) / plotW) * Math.max(1, n - 1))));
+
+      if (this.hoveredSlotIdx() !== idx) {
+        this.hoveredSlotIdx.set(idx);
+        this.drawChart();
+      }
+      const p = pts[idx];
+      if (!p) return;
+
+      if (this.chartMode() === 'sales_margin') {
+        const salesStr = p.sales_cr != null ? `₹${p.sales_cr.toLocaleString('en-IN')} Cr` : 'N/A';
+        const patStr = p.pat_cr != null ? `  |  PAT: ₹${p.pat_cr.toLocaleString('en-IN')} Cr` : '';
+        const opmStr = p.opm_pct != null ? `  |  OPM: ${p.opm_pct.toFixed(1)}%` : '';
+        const npmStr = p.npm_pct != null ? `  |  NPM: ${p.npm_pct.toFixed(1)}%` : '';
+        this.chartTooltip.set(`[${p.label || p.date}]  Sales: ${salesStr}${patStr}${opmStr}${npmStr}`);
+      } else {
+        const valStr = p.value != null ? `${p.value.toFixed(2)}x` : 'N/A';
+        const priceStr = p.price != null ? `  |  Price: ₹${p.price.toFixed(2)}` : '';
+        let detail = '';
+        if (p.eps != null) detail = `  |  TTM EPS: ₹${p.eps.toFixed(2)}`;
+        else if (p.bvps != null) detail = `  |  BVPS: ₹${p.bvps.toFixed(2)}`;
+        else if (p.ev_cr != null && p.ebitda_cr != null) detail = `  |  EV: ₹${p.ev_cr.toLocaleString('en-IN')} Cr  EBITDA: ₹${p.ebitda_cr.toLocaleString('en-IN')} Cr`;
+        else if (p.mcap_cr != null && p.sales_cr != null) detail = `  |  MCap: ₹${p.mcap_cr.toLocaleString('en-IN')} Cr  Sales: ₹${p.sales_cr.toLocaleString('en-IN')} Cr`;
+        const medStr = data?.median != null ? `  |  Median: ${data.median.toFixed(2)}x` : '';
+        this.chartTooltip.set(`[${p.date}]  ${this.activeChartTitle()}: ${valStr}${priceStr}${detail}${medStr}`);
+      }
+      return;
+    }
+
+    const candles = this.candles();
+    if (!candles || candles.length === 0) return;
 
     const { padLeft, plotW, n, totalSlots, projBars, lastClose } = this.lastChartLayout;
     if (n <= 0 || plotW <= 0) return;

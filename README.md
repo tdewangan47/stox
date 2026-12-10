@@ -254,3 +254,30 @@ All parsed metrics, news, macro sentiment, and agent reports are stored incremen
 5. **No Warranties / Limitation of Liability**: The repository is provided "as is", without warranty of any kind. Authors and contributors are not liable for any financial losses, capital erosion, or damages resulting from the use of this project.
 
 For complete regulatory disclosures, please refer to [**`DISCLAIMER.md`**](DISCLAIMER.md).
+
+
+
+Created start_wsl.sh
+
+Created [start_wsl.sh](file:///c:/Users/tdewa/Documents/LearnPython/stox-main/start_wsl.sh).
+
+### Run it in WSL
+```bash
+chmod +x start_wsl.sh
+./start_wsl.sh
+```
+
+### What it does
+1. Stops any existing `dashboard_server.py`.
+2. Starts `valkey-server` (or `redis-server`) on `6379` if installed and not already running.
+3. Uses `.venv-wsl` (creates it once from `requirements.txt` if missing, so it won't conflict with your Windows `.venv`).
+4. Launches `dashboard_server.py` with `MAX_SYMBOL_WORKERS=8`, `POSTCLOSE_TWO_TIER=1`, `AUTO_SCHEDULE=1`, `CATALYST_AUTO_SCAN=1`, waits for port `8765`, and opens `http://127.0.0.1:8765` in your Windows browser (pass `--no-browser` to skip).
+
+### Useful overrides
+```bash
+MAX_SYMBOL_WORKERS=12 ./start_wsl.sh   # more workers
+./start_wsl.sh --no-browser            # headless start
+tail -f storage/stox_production.log    # watch logs
+```
+
+> **Tip:** If you want maximum SQLite + Python speed in WSL, copy the repo into your Linux home directory (e.g. `~/stox-main`) instead of running it from `/mnt/c/...`.

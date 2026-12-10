@@ -9,9 +9,11 @@ These functions:
   - Publish events to tools/events_bus when data changes
 """
 
+import gc
 import json
 import math
 import os
+import queue
 import sys
 import time
 from collections import OrderedDict
@@ -42,35 +44,59 @@ RISK_AGENT = "Risk & Volatility Agent"
 FUND_AGENT = "Fundamental Analyst Agent"
 
 STALE_SYNTH_HOURS = 72          # older synthesizer output is still shown, flagged as "previous run"
-STOCKS_CACHE_SECONDS = 60       # /api/stocks response is rebuilt at least this often (prices, sparklines)
-BACKGROUND_CACHE_REFRESH_SECONDS = 60
+STOCKS_CACHE_SECONDS = int(os.getenv("STOCKS_CACHE_SECONDS", "180"))
+BACKGROUND_CACHE_REFRESH_SECONDS = int(os.getenv("DASHBOARD_CACHE_REFRESH_SECONDS", "300"))
+MAX_PATTERN_MEMO = 3000
 _stocks_lock = threading.Lock()
 _stocks_cache = {}
-_pattern_memo = {}              # (symbol, newest candle date) -> detected patterns
+_stocks_build_locks: Dict[str, threading.Lock] = {}
+_pattern_memo: OrderedDict = OrderedDict()  # (symbol, newest candle date) -> detected patterns (bounded LRU)
 _pattern_memo_lock = threading.Lock()
 _symbols_cache: Dict[str, Dict[str, Any]] = {}
 _symbols_cache_lock = threading.Lock()
 _bg_refresh_lock = threading.Lock()
 _bg_refreshing: set = set()
+_bg_queue: "queue.Queue[tuple]" = queue.Queue()
+_bg_worker_started = False
 
 
-def _trigger_bg_refresh(task_key: str, fn) -> None:
-    """Spawn a deduplicated daemon thread to refresh a stale cache entry in the background."""
-    with _bg_refresh_lock:
-        if task_key in _bg_refreshing:
-            return
-        _bg_refreshing.add(task_key)
+def _evict_pattern_memo_locked() -> None:
+    """Evict oldest entries while _pattern_memo exceeds MAX_PATTERN_MEMO (caller holds _pattern_memo_lock)."""
+    while len(_pattern_memo) > MAX_PATTERN_MEMO:
+        _pattern_memo.popitem(last=False)
 
-    def _runner():
+
+def _bg_queue_worker() -> None:
+    """Single serialized background worker: runs one cache-refresh job at a time and runs gc.collect()."""
+    while True:
+        task_key, fn = _bg_queue.get()
         try:
             fn()
         except Exception as e:
             print(f"⚠️ [CacheWarmer] Background refresh failed for {task_key}: {e}", flush=True)
         finally:
+            gc.collect()
             with _bg_refresh_lock:
                 _bg_refreshing.discard(task_key)
+            _bg_queue.task_done()
 
-    threading.Thread(target=_runner, daemon=True, name=f"cache-refresh-{task_key}").start()
+
+def _ensure_bg_worker() -> None:
+    """Start the single background queue worker thread once (caller holds _bg_refresh_lock)."""
+    global _bg_worker_started
+    if not _bg_worker_started:
+        _bg_worker_started = True
+        threading.Thread(target=_bg_queue_worker, daemon=True, name="dashboard-bg-queue-worker").start()
+
+
+def _trigger_bg_refresh(task_key: str, fn) -> None:
+    """Enqueue a deduplicated cache-refresh job on the single serialized background worker."""
+    with _bg_refresh_lock:
+        if task_key in _bg_refreshing:
+            return
+        _bg_refreshing.add(task_key)
+        _ensure_bg_worker()
+        _bg_queue.put((task_key, fn))
 
 
 # ===================================================================================== Utilities
@@ -227,6 +253,8 @@ def _patterns_from_cached_candles(sym, cache_mgr, tech_engine):
         for stale_key in [k for k in _pattern_memo if k[0] == sym]:
             del _pattern_memo[stale_key]
         _pattern_memo[key] = patterns
+        _pattern_memo.move_to_end(key)
+        _evict_pattern_memo_locked()
     return patterns
 
 
@@ -721,9 +749,15 @@ def get_stocks_response_body(
             if cached_entry.get("key") != key:
                 _trigger_bg_refresh(f"stocks:{cache_slot}", _rebuild)
             return cached_entry["body"]
+        slot_lock = _stocks_build_locks.setdefault(cache_slot, threading.Lock())
 
-    # Cold cache: compute synchronously once
-    return _rebuild()
+    # Cold cache: single-flight per cache_slot so concurrent startup warmer & UI request don't double-build
+    with slot_lock:
+        with _stocks_lock:
+            cached_entry = _stocks_cache.get(cache_slot)
+            if cached_entry:
+                return cached_entry["body"]
+        return _rebuild()
 
 
 # /api/history: computed indicators + patterns memoized per (symbol, days, newest candle date)
@@ -908,6 +942,7 @@ def _compute_pre_breakout_projections(
                     for stale_k in [k for k in _pattern_memo if k[0] in target_syms_set]:
                         del _pattern_memo[stale_k]
                     _pattern_memo.update(new_memo_entries)
+                    _evict_pattern_memo_locked()
         else:
             for sym_clean in missing_syms:
                 patterns_by_sym[sym_clean] = _patterns_from_cached_candles(sym_clean, cache_mgr, tech_engine)
@@ -1723,45 +1758,43 @@ def start_background_cache_warmer(
             return
         _warmer_started = True
 
-    def _warm_once():
-        t0 = time.time()
-        try:
-            get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe="curated")
-        except Exception as e:
-            print(f"⚠️ [CacheWarmer] stocks warm error: {e}", flush=True)
-        try:
-            get_top_pattern_picks(cache_mgr, tech_engine, min_upside=0.0)
-        except Exception as e:
-            print(f"⚠️ [CacheWarmer] pattern picks warm error: {e}", flush=True)
-        try:
-            get_pre_breakout_projections(cache_mgr, tech_engine, universe="monitored", include_fresh=True, limit=60, high_conviction_only=True)
-        except Exception as e:
-            print(f"⚠️ [CacheWarmer] pre-breakout warm error: {e}", flush=True)
-        try:
-            get_fundamental_picks_data(cache_mgr, universe="curated")
-        except Exception as e:
-            print(f"⚠️ [CacheWarmer] fundamental picks warm error: {e}", flush=True)
-        try:
-            get_triggered_breakouts_response(cache_mgr, tech_engine=tech_engine, universe="monitored")
-        except Exception as e:
-            print(f"⚠️ [CacheWarmer] trigger alerts warm error: {e}", flush=True)
+    def _enqueue_warm_cycle(include_startup_bt: bool = False):
+        _trigger_bg_refresh(
+            "warm:stocks:curated",
+            lambda: get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe="curated"),
+        )
+        _trigger_bg_refresh(
+            "warm:patterns:top",
+            lambda: get_top_pattern_picks(cache_mgr, tech_engine, min_upside=0.0),
+        )
+        _trigger_bg_refresh(
+            "warm:prebreakout:monitored",
+            lambda: get_pre_breakout_projections(cache_mgr, tech_engine, universe="monitored", include_fresh=True, limit=60, high_conviction_only=True),
+        )
+        _trigger_bg_refresh(
+            "warm:fundamental:curated",
+            lambda: get_fundamental_picks_data(cache_mgr, universe="curated"),
+        )
+        _trigger_bg_refresh(
+            "warm:triggered:monitored",
+            lambda: get_triggered_breakouts_response(cache_mgr, tech_engine=tech_engine, universe="monitored"),
+        )
         for u_5d in ("midcap250", "curated"):
-            try:
-                get_swing_5d_response(cache_mgr, universe=u_5d, max_picks=5, include_backtest=False)
-            except Exception as e:
-                print(f"⚠️ [CacheWarmer] swing-5d ({u_5d}) warm error: {e}", flush=True)
-        elapsed = time.time() - t0
-        return elapsed
+            _trigger_bg_refresh(
+                f"warm:swing5d:{u_5d}",
+                lambda u=u_5d: get_swing_5d_response(cache_mgr, universe=u, max_picks=5, include_backtest=False),
+            )
+        if include_startup_bt:
+            _trigger_bg_refresh(
+                "swing5d:bt-startup",
+                lambda: get_swing_5d_response(cache_mgr, universe="midcap250", max_picks=5, include_backtest=True),
+            )
 
     def _loop():
-        elapsed = _warm_once()
-        _trigger_bg_refresh(
-            "swing5d:bt-startup",
-            lambda: get_swing_5d_response(cache_mgr, universe="midcap250", max_picks=5, include_backtest=True),
-        )
-        print(f"⚡ [CacheWarmer] Initial dashboard caches warmed in {elapsed:.2f}s (refresh every {interval_seconds}s).", flush=True)
+        _enqueue_warm_cycle(include_startup_bt=True)
+        print(f"⚡ [CacheWarmer] Queued initial dashboard warmups (serialized, refresh every {interval_seconds}s).", flush=True)
         while True:
-            time.sleep(max(15, int(interval_seconds)))
-            _warm_once()
+            time.sleep(max(60, int(interval_seconds)))
+            _enqueue_warm_cycle(include_startup_bt=False)
 
     threading.Thread(target=_loop, daemon=True, name="dashboard-cache-warmer").start()

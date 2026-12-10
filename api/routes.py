@@ -188,6 +188,37 @@ async def history(request: Request) -> Response:
         return _json_response({"error": str(e), "candles": []}, status_code=500)
 
 
+async def valuation_chart(request: Request) -> Response:
+    """GET /api/valuation-chart?symbol=XXX&type=pe&days=1825: Screener-style valuation & sales/margin charts."""
+    try:
+        cache_mgr = _managers.get("cache_mgr")
+        hist_engine = _managers.get("hist_engine")
+        query_params = request.query_params
+        sym = query_params.get("symbol", "").upper().strip()
+        if not sym:
+            return _json_response({"error": "Missing symbol", "points": []}, status_code=400)
+        if not valid_symbol(sym):
+            return _json_response({"error": "Invalid symbol", "points": []}, status_code=400)
+        chart_type = query_params.get("type", "pe").lower().strip() or "pe"
+        raw_days = query_params.get("days", "365")
+        try:
+            days = int(''.join(c for c in str(raw_days) if c.isdigit())) or 365
+        except Exception:
+            days = 365
+        from tools.valuation_chart_engine import get_valuation_chart_data
+        data = get_valuation_chart_data(
+            sym,
+            chart_type=chart_type,
+            limit_days=days,
+            hist_engine=hist_engine,
+            cache_mgr=cache_mgr,
+        )
+        return _json_response(data)
+    except Exception as e:
+        print(f"Error fetching valuation chart: {e}", flush=True)
+        return _json_response({"error": str(e), "points": []}, status_code=500)
+
+
 async def events(request: Request) -> Response:
     """GET /api/events?symbol=XXX: Stock events and macro catalysts."""
     try:
@@ -852,6 +883,7 @@ routes = [
     Route("/api/quotes", endpoint=quotes, methods=["GET"]),
     Route("/api/accuracy", endpoint=accuracy, methods=["GET"]),
     Route("/api/history", endpoint=history, methods=["GET"]),
+    Route("/api/valuation-chart", endpoint=valuation_chart, methods=["GET"]),
     Route("/api/patterns/top", endpoint=top_patterns, methods=["GET"]),
     Route("/api/patterns/pre-breakout", endpoint=pre_breakout_patterns, methods=["GET"]),
     Route("/api/pattern-screener", endpoint=top_patterns, methods=["GET"]),
