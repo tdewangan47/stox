@@ -38,11 +38,11 @@ CATALYST_POLL_SECONDS = int(os.getenv("CATALYST_POLL_SECONDS", "900"))  # 15 min
 
 # Target Symbols Config Files
 # `symbols.json` (curated universe) is the default active analysis universe for fast runs.
-SYMBOLS_FILE_PATH = os.path.join(os.path.dirname(__file__), "symbols_nse_catalog.json")
+SYMBOLS_FILE_PATH = os.path.join(os.path.dirname(__file__), "symbols.json")
 ALL_NSE_SYMBOLS_FILE_PATH = os.path.join(os.path.dirname(__file__), "symbols_nse_all.json")
 MIDCAP_250_SYMBOLS_FILE_PATH = os.path.join(os.path.dirname(__file__), "symbols_midcap_250.json")
 # `symbols_nse_all.json` = Nifty 100 (large cap), `symbols_midcap_250.json` = Nifty Midcap 100 (see tools/refresh_index_universe.py)
-NSE_CATALOG_FILE_PATH = os.path.join(os.path.dirname(__file__), "symbols.json")
+NSE_CATALOG_FILE_PATH = os.path.join(os.path.dirname(__file__), "symbols_nse_catalog.json")
 CACHE_DB_PATH = os.path.join(os.path.dirname(__file__), "storage", "cache.db")
 REPORTS_DIR = os.path.join(os.path.dirname(__file__), "reports")
 HISTORICAL_EXCEL_PATH = os.path.join(REPORTS_DIR, "NSE_Historical_Data.xlsx")
