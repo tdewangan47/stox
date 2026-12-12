@@ -56,7 +56,7 @@ class TestTriggerMonitor(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tmp.name, "trig_test.db")
-        self.cm = CacheManager(db_path=self.db_path, prefer_valkey=False)
+        self.cm = CacheManager(db_path=self.db_path)
 
     def tearDown(self):
         self.tmp.cleanup()

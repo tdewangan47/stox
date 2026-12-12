@@ -43,7 +43,7 @@ const initialState: StocksStoreState = {
   selectedSymbol: null,
   adHocStock: null,
   horizonStrategy: 'ALL',
-  activeUniverse: 'curated',
+  activeUniverse: 'catalog',
   filter: {
     tags: [],
     sector: null,

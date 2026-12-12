@@ -12,7 +12,7 @@ class TestParquetCandleStore(unittest.TestCase):
             db_path = os.path.join(tmpdir, "test_cache.db")
             pq_path = os.path.join(tmpdir, "candles.parquet")
 
-            cm = CacheManager(db_path=db_path, prefer_valkey=False)
+            cm = CacheManager(db_path=db_path)
             records = [
                 {"symbol": "TCS", "date": "2026-01-01", "open": 4000, "high": 4050, "low": 3990, "close": 4040, "volume": 100000, "delivery_pct": 55.5},
                 {"symbol": "TCS", "date": "2026-01-02", "open": 4040, "high": 4100, "low": 4030, "close": 4090, "volume": 120000, "delivery_pct": 60.0},
@@ -20,7 +20,8 @@ class TestParquetCandleStore(unittest.TestCase):
             ]
             cm.save_historical_candles(records)
 
-            self.assertTrue(os.path.exists(pq_path))
+            self.assertTrue(os.path.exists(os.path.join(tmpdir, "candles", "TCS.parquet")))
+            self.assertTrue(os.path.exists(os.path.join(tmpdir, "candles", "INFY.parquet")))
             bulk = cm.get_candles_bulk_ohlcv(["TCS", "INFY"], limit_days=10)
             self.assertEqual(len(bulk["TCS"]), 2)
             self.assertEqual(bulk["TCS"][0]["DATE"], "2026-01-01")
@@ -29,12 +30,14 @@ class TestParquetCandleStore(unittest.TestCase):
             self.assertEqual(len(bulk["INFY"]), 1)
             self.assertIsNone(bulk["INFY"][0]["DELIVERY_PCT"])
 
-            # Verify export_from_sqlite works cleanly
-            pq2 = ParquetCandleStore(os.path.join(tmpdir, "exported.parquet"))
-            count = pq2.export_from_sqlite(db_path)
-            self.assertEqual(count, 3)
-            self.assertEqual(len(pq2.get_symbol_candles("TCS", limit_days=1)), 1)
-            self.assertEqual(pq2.get_symbol_candles("TCS", limit_days=1)[0]["DATE"], "2026-01-02")
+            # Verify Parquet is the sole store (cache.db historical_candles stays empty)
+            self.assertEqual(len(cm.parquet_store.get_symbol_candles("TCS", limit_days=1)), 1)
+            self.assertEqual(cm.parquet_store.get_symbol_candles("TCS", limit_days=1)[0]["DATE"], "2026-01-02")
+            self.assertEqual(len(cm.get_cached_candles("TCS", limit_days=1)), 1)
+            self.assertEqual(cm.get_cached_candles("TCS", limit_days=1)[0]["DATE"], "2026-01-02")
+            with cm._get_connection() as conn:
+                sqlite_count = conn.execute("SELECT COUNT(*) FROM historical_candles").fetchone()[0]
+            self.assertEqual(sqlite_count, 0)
 
 
 if __name__ == "__main__":

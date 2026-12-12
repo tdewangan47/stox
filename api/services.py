@@ -25,7 +25,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from config import ENGINE_LABEL, SYMBOLS_FILE_PATH, ALL_NSE_SYMBOLS_FILE_PATH, MIDCAP_250_SYMBOLS_FILE_PATH
+from config import ENGINE_LABEL, SYMBOLS_PARQUET_PATH
+from storage.symbol_store import get_symbol_store
 from tools.quote_tools import build_price_info
 from tools.long_term_strategy import long_term_engine
 from tools.forensic_financial_engine import ForensicFinancialEngine, _is_bfsi_sector
@@ -141,46 +142,12 @@ def safe_json_dumps(obj) -> bytes:
 
 
 def _load_symbols_list(universe: str = "curated"):
-    """Load and mtime-cache symbols list from unified symbols.json (or temporary NSE catalog)."""
-    if universe == "catalog":
-        target_path = os.path.join(os.path.dirname(SYMBOLS_FILE_PATH), "symbols_nse_catalog.json")
-    else:
-        target_path = SYMBOLS_FILE_PATH
-    if not os.path.exists(target_path):
-        return []
-
+    """Load symbols list from Parquet symbol store (`storage/symbols.parquet`)."""
     try:
-        mtime = os.path.getmtime(target_path)
-    except OSError:
+        return get_symbol_store().list_symbols(universe=universe or "curated")
+    except Exception as e:
+        print(f"⚠️ [Services] Could not load symbols from Parquet ({universe}): {e}", flush=True)
         return []
-
-    with _symbols_cache_lock:
-        hit = _symbols_cache.get(target_path)
-        if hit and hit.get("mtime") == mtime:
-            data = list(hit["data"])
-        else:
-            data = None
-
-    if data is None:
-        try:
-            with open(target_path, "r", encoding="utf-8") as f:
-                data = json.load(f).get("symbols", [])
-            with _symbols_cache_lock:
-                _symbols_cache[target_path] = {"mtime": mtime, "data": data}
-            data = list(data)
-        except Exception as e:
-            print(f"⚠️ [Services] Could not parse {target_path}: {e}", flush=True)
-            return []
-
-    if universe == "midcap250":
-        filtered = [s for s in data if "Midcap 100" in (s.get("tags") or [])]
-        if filtered:
-            return filtered
-    elif universe == "all_nse":
-        filtered = [s for s in data if "Nifty 100" in (s.get("tags") or [])]
-        if filtered:
-            return filtered
-    return data
 
 
 def load_active_monitored_symbols(
@@ -189,7 +156,7 @@ def load_active_monitored_symbols(
 ) -> List[Dict[str, Any]]:
     """
     Deduplicated active universe for QuotePoller & Scheduler:
-    curated symbols.json + Midcap 250 + local Kite holdings snapshot (if present).
+    curated + all_nse + midcap250 from `storage/symbols.parquet` + local Kite holdings snapshot (if present).
     """
     seen: Dict[str, Dict[str, Any]] = {}
     for item in _load_symbols_list("curated"):
@@ -197,13 +164,12 @@ def load_active_monitored_symbols(
         if sym and sym not in seen:
             seen[sym] = dict(item, symbol=sym)
 
-    if os.path.exists(ALL_NSE_SYMBOLS_FILE_PATH):   # Nifty 100 large caps
-        for item in _load_symbols_list("all_nse"):
-            sym = str(item.get("symbol") or "").upper().strip()
-            if sym and sym not in seen:
-                seen[sym] = dict(item, symbol=sym)
+    for item in _load_symbols_list("all_nse"):
+        sym = str(item.get("symbol") or "").upper().strip()
+        if sym and sym not in seen:
+            seen[sym] = dict(item, symbol=sym)
 
-    if include_midcap and os.path.exists(MIDCAP_250_SYMBOLS_FILE_PATH):
+    if include_midcap:
         for item in _load_symbols_list("midcap250"):
             sym = str(item.get("symbol") or "").upper().strip()
             if sym and sym not in seen:
@@ -413,7 +379,7 @@ def get_all_stock_data(
 ):
     """
     Assemble the complete stock data for all symbols: latest analysis, queue status, patterns, events, sparklines.
-    Uses single-pass bulk Valkey queries (or SQLite fallback when Valkey is offline) instead of N+1 queries.
+    Uses single-pass bulk queries instead of N+1 queries.
     """
     symbols_list = list(symbols_override) if symbols_override is not None else _load_symbols_list(universe=universe)
     sym_names = [s.get("symbol", "").upper() for s in symbols_list if s.get("symbol")]
@@ -710,7 +676,7 @@ def get_stocks_response_body(
     - If a stale cached body exists (e.g. TTL expired), return it immediately and refresh in background.
     - Only on a cold cache does it compute synchronously.
     """
-    target_path = SYMBOLS_FILE_PATH
+    target_path = SYMBOLS_PARQUET_PATH
 
     try:
         symbols_mtime = os.path.getmtime(target_path)
@@ -728,6 +694,20 @@ def get_stocks_response_body(
     )
 
     def _rebuild():
+        if summary_only:
+            try:
+                from storage.summary_store import get_summary_store
+                s_store = get_summary_store()
+                if s_store.ready:
+                    rows = s_store.query_summaries(universe=universe)
+                    q_statuses = queue_mgr.get_symbol_statuses() if queue_mgr else {}
+                    fast_items = [summary_row_to_stock_payload(r, q_statuses) for r in rows]
+                    body = safe_json_dumps(fast_items)
+                    with _stocks_lock:
+                        _stocks_cache[cache_slot] = {"key": key, "body": body}
+                    return body
+            except Exception:
+                pass
         body = safe_json_dumps(
             get_all_stock_data(
                 cache_mgr,
@@ -826,6 +806,8 @@ def get_pre_breakout_projections(
     cache_key = (universe, bool(include_fresh), bool(high_conviction_only), eff_limit, marker, int(time.time() // PICKS_CACHE_SECONDS))
     bucket_key = (universe, bool(include_fresh), bool(high_conviction_only), eff_limit)
 
+    kv_key = f"cache:pre_breakout:{universe}:{int(bool(include_fresh))}:{int(bool(high_conviction_only))}:{eff_limit}"
+
     def _rebuild():
         res = _compute_pre_breakout_projections(
             cache_mgr,
@@ -837,6 +819,10 @@ def get_pre_breakout_projections(
         )
         with _pre_breakout_lock:
             _pre_breakout_cache[bucket_key] = {"key": cache_key, "data": res}
+        try:
+            cache_mgr.set_kv(kv_key, safe_json_dumps(res).decode("utf-8"))
+        except Exception:
+            pass
         return res
 
     with _pre_breakout_lock:
@@ -845,6 +831,18 @@ def get_pre_breakout_projections(
             if hit.get("key") != cache_key:
                 _trigger_bg_refresh(f"pre_breakout:{bucket_key}", _rebuild)
             return hit["data"]
+
+    # Disk-backed SWR: if we have a persisted snapshot in cache.db, serve it immediately (<10ms) and refresh in background
+    try:
+        raw_disk = cache_mgr.get_kv(kv_key)
+        if raw_disk:
+            disk_data = json.loads(raw_disk)
+            with _pre_breakout_lock:
+                _pre_breakout_cache[bucket_key] = {"key": None, "data": disk_data}
+            _trigger_bg_refresh(f"pre_breakout:{bucket_key}", _rebuild)
+            return disk_data
+    except Exception:
+        pass
 
     return _rebuild()
 
@@ -897,7 +895,7 @@ def _compute_pre_breakout_projections(
         "FRESH_BREAKOUT": 1,
     }
 
-    # Bulk-resolve patterns using _pattern_memo + single batched SQLite/Valkey OHLCV fetch
+    # Bulk-resolve patterns using _pattern_memo + single batched Parquet/SQLite OHLCV fetch
     patterns_by_sym: Dict[str, List[Dict[str, Any]]] = {}
     missing_syms: List[str] = []
     latest_dates: Dict[str, str] = {}
@@ -1709,7 +1707,7 @@ def get_swing_5d_response(
 
 _trigger_cross_lock = threading.Lock()
 _trigger_cross_cache: Dict[str, Dict[str, Any]] = {}
-TRIGGER_CROSS_CACHE_SECONDS = 30
+TRIGGER_CROSS_CACHE_SECONDS = 300
 
 
 def get_triggered_breakouts_response(
@@ -1717,23 +1715,46 @@ def get_triggered_breakouts_response(
     tech_engine=None,
     universe: str = "monitored",
 ) -> Dict[str, Any]:
-    """Cached wrapper around tools.trigger_monitor.scan_triggered_breakouts."""
+    """Disk-backed SWR cached wrapper around tools.trigger_monitor.scan_triggered_breakouts."""
     u = str(universe or "monitored").lower().strip()
+    kv_key = f"cache:triggered_breakouts:{u}"
     now = time.time()
     try:
         marker = cache_mgr.get_agent_runs_marker()
     except Exception:
         marker = None
+
+    def _rebuild():
+        from tools.trigger_monitor import scan_triggered_breakouts
+        res = scan_triggered_breakouts(cache_mgr, tech_engine=tech_engine, universe=u, publish_alerts=True)
+        with _trigger_cross_lock:
+            _trigger_cross_cache[u] = {"ts": time.time(), "marker": marker, "data": res}
+        try:
+            cache_mgr.set_kv(kv_key, safe_json_dumps(res).decode("utf-8"))
+        except Exception:
+            pass
+        return res
+
     with _trigger_cross_lock:
         hit = _trigger_cross_cache.get(u)
-        if hit and hit.get("marker") == marker and (now - hit["ts"]) < TRIGGER_CROSS_CACHE_SECONDS:
+        if hit:
+            if hit.get("marker") != marker or (now - hit["ts"]) >= TRIGGER_CROSS_CACHE_SECONDS:
+                _trigger_bg_refresh(f"triggered:{u}", _rebuild)
             return hit["data"]
 
-    from tools.trigger_monitor import scan_triggered_breakouts
-    res = scan_triggered_breakouts(cache_mgr, tech_engine=tech_engine, universe=u, publish_alerts=True)
-    with _trigger_cross_lock:
-        _trigger_cross_cache[u] = {"ts": time.time(), "marker": marker, "data": res}
-    return res
+    # Disk-backed SWR: serve persisted snapshot immediately (<10ms) and refresh in background
+    try:
+        raw_disk = cache_mgr.get_kv(kv_key)
+        if raw_disk:
+            disk_data = json.loads(raw_disk)
+            with _trigger_cross_lock:
+                _trigger_cross_cache[u] = {"ts": 0.0, "marker": None, "data": disk_data}
+            _trigger_bg_refresh(f"triggered:{u}", _rebuild)
+            return disk_data
+    except Exception:
+        pass
+
+    return _rebuild()
 
 
 _warmer_started = False
@@ -1798,3 +1819,250 @@ def start_background_cache_warmer(
             _enqueue_warm_cycle(include_startup_bt=False)
 
     threading.Thread(target=_loop, daemon=True, name="dashboard-cache-warmer").start()
+
+
+def get_system_statistics(cache_mgr, queue_mgr) -> Dict[str, Any]:
+    """
+    Returns live database, analysis coverage, queue, and daily log statistics
+    for the Statistics & Logs UI page.
+    """
+    store = get_symbol_store()
+    curated_syms = {s["symbol"] for s in store.list_symbols(universe="curated")}
+    midcap_syms = {s["symbol"] for s in store.list_symbols(universe="midcap250")}
+    all_nse_syms = {s["symbol"] for s in store.list_symbols(universe="all_nse")}
+    catalog_syms = {s["symbol"] for s in store.list_symbols(universe="catalog")}
+
+    analyzed_syms = set()
+    latest_run_ts = None
+    try:
+        with cache_mgr._get_connection() as conn:
+            rows = conn.execute(
+                "SELECT DISTINCT UPPER(symbol) FROM agent_runs_cache "
+                "WHERE agent_name = 'Master Prediction Synthesizer Agent'"
+            ).fetchall()
+            analyzed_syms = {str(r[0]).strip() for r in rows if r and r[0]}
+            ts_row = conn.execute(
+                "SELECT MAX(timestamp) FROM agent_runs_cache "
+                "WHERE agent_name = 'Master Prediction Synthesizer Agent'"
+            ).fetchone()
+            latest_run_ts = ts_row[0] if ts_row else None
+    except Exception:
+        pass
+
+    analyzed_curated = len(curated_syms & analyzed_syms)
+    analyzed_midcap = len(midcap_syms & analyzed_syms)
+    analyzed_all_nse = len(all_nse_syms & analyzed_syms)
+    analyzed_catalog = len(catalog_syms & analyzed_syms)
+
+    q_status = queue_mgr.get_queue_status() if queue_mgr else {}
+
+    candles_dir = os.path.join(os.path.dirname(SYMBOLS_PARQUET_PATH), "candles")
+    candles_count = 0
+    if os.path.isdir(candles_dir):
+        try:
+            with os.scandir(candles_dir) as it:
+                candles_count = sum(1 for e in it if e.name.endswith(".parquet"))
+        except OSError:
+            pass
+
+    from tools.daily_analysis_logger import DAILY_LOGS_DIR
+    logs_list = []
+    if os.path.isdir(DAILY_LOGS_DIR):
+        try:
+            entries = sorted(
+                (e for e in os.scandir(DAILY_LOGS_DIR) if e.name.endswith(".log") and e.is_file()),
+                key=lambda e: e.name,
+                reverse=True,
+            )
+            for e in entries[:30]:
+                st = e.stat()
+                logs_list.append({
+                    "filename": e.name,
+                    "size_kb": round(st.st_size / 1024.0, 1),
+                    "modified_at": datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds"),
+                    "url": f"/api/logs?file={e.name}",
+                })
+        except OSError:
+            pass
+
+    return {
+        "timestamp": datetime.now().isoformat(timespec="seconds"),
+        "latest_analysis_at": latest_run_ts,
+        "symbols": {
+            "catalog": len(catalog_syms),
+            "curated": len(curated_syms),
+            "midcap250": len(midcap_syms),
+            "all_nse": len(all_nse_syms),
+        },
+        "analysis": {
+            "total_analyzed": len(analyzed_syms),
+            "catalog_analyzed": analyzed_catalog,
+            "catalog_pending": max(0, len(catalog_syms) - analyzed_catalog),
+            "curated_analyzed": analyzed_curated,
+            "curated_pending": max(0, len(curated_syms) - analyzed_curated),
+            "midcap250_analyzed": analyzed_midcap,
+            "midcap250_pending": max(0, len(midcap_syms) - analyzed_midcap),
+            "all_nse_analyzed": analyzed_all_nse,
+            "all_nse_pending": max(0, len(all_nse_syms) - analyzed_all_nse),
+        },
+        "queue": q_status,
+        "storage": {
+            "symbols_parquet": SYMBOLS_PARQUET_PATH,
+            "candles_dir": candles_dir,
+            "candles_partitioned_count": candles_count,
+            "cache_db": cache_mgr.db_path,
+            "logs_dir": DAILY_LOGS_DIR,
+        },
+        "logs": logs_list,
+    }
+
+
+def get_daily_log_content(filename: Optional[str] = None, tail_lines: int = 300) -> Dict[str, Any]:
+    """Safely reads a daily analysis log file from `logs/`."""
+    from tools.daily_analysis_logger import DAILY_LOGS_DIR
+    if not os.path.isdir(DAILY_LOGS_DIR):
+        return {"filename": None, "total_lines": 0, "content": "No daily analysis logs generated yet."}
+
+    if filename:
+        safe_name = os.path.basename(filename)
+        if not safe_name.endswith(".log"):
+            return {"filename": safe_name, "total_lines": 0, "content": "Invalid log filename."}
+        target = os.path.join(DAILY_LOGS_DIR, safe_name)
+    else:
+        files = sorted(
+            (f for f in os.listdir(DAILY_LOGS_DIR) if f.endswith(".log")),
+            reverse=True,
+        )
+        if not files:
+            return {"filename": None, "total_lines": 0, "content": "No daily analysis logs generated yet."}
+        safe_name = files[0]
+        target = os.path.join(DAILY_LOGS_DIR, safe_name)
+
+    if not os.path.exists(target):
+        return {"filename": safe_name, "total_lines": 0, "content": f"Log file not found: {safe_name}"}
+
+    with open(target, "r", encoding="utf-8", errors="replace") as f:
+        all_lines = f.readlines()
+    lim = max(10, min(2000, int(tail_lines or 300)))
+    tail = all_lines[-lim:]
+    return {
+        "filename": safe_name,
+        "path": target,
+        "total_lines": len(all_lines),
+        "showing_lines": len(tail),
+        "content": "".join(tail),
+    }
+
+
+_MACRO_SHIELD_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
+_MACRO_SHIELD_LOCK = threading.Lock()
+
+
+def get_macro_risk_shield_cached(cache_mgr, ttl_seconds: int = 300) -> Dict[str, Any]:
+    """
+    Non-blocking Stale-While-Revalidate wrapper for `/api/macro-risk-shield`.
+    Never blocks the HTTP thread on live Yahoo Finance calls: uses cached macro indicators
+    immediately and refreshes in a background thread when stale.
+    """
+    now = time.time()
+    with _MACRO_SHIELD_LOCK:
+        cached = _MACRO_SHIELD_CACHE.get("data")
+        age = now - float(_MACRO_SHIELD_CACHE.get("ts") or 0.0)
+        if cached is not None:
+            if age > ttl_seconds:
+                _trigger_bg_refresh("macro:shield", lambda: _compute_macro_shield(cache_mgr, allow_network=True))
+            return cached
+
+    # Cold cache: compute immediately from local cache ONLY (no Yahoo network wait)
+    data = _compute_macro_shield(cache_mgr, allow_network=False)
+    _trigger_bg_refresh("macro:shield", lambda: _compute_macro_shield(cache_mgr, allow_network=True))
+    return data
+
+
+def _compute_macro_shield(cache_mgr, allow_network: bool = False) -> Dict[str, Any]:
+    from tools.macro_tools import GlobalMacroEngine, compute_macro_sentiment
+    from tools.macro_risk_shield import build_macro_risk_shield
+    from tools.kite_portfolio import KitePortfolioEngine
+
+    if allow_network:
+        macro_engine = GlobalMacroEngine(cache_mgr)
+        macro_res = macro_engine.fetch_macro_indicators(max_age_hours=12)
+        indicators = macro_res.get("indicators", [])
+    else:
+        indicators = cache_mgr.get_cached_macro(max_age_hours=168) or []
+
+    sentiment = compute_macro_sentiment(indicators)
+    holdings = []
+    if allow_network:
+        try:
+            port_engine = KitePortfolioEngine(cache_manager=cache_mgr)
+            port_data = port_engine.evaluate_portfolio()
+            holdings = port_data.get("holdings", [])
+        except Exception:
+            pass
+    else:
+        holdings_path = os.path.join(PROJECT_ROOT, "storage", "my_holdings.json")
+        if os.path.exists(holdings_path):
+            try:
+                with open(holdings_path, "r", encoding="utf-8") as f:
+                    h_data = json.load(f)
+                holdings = h_data.get("holdings", []) if isinstance(h_data, dict) else []
+            except Exception:
+                pass
+
+    shield_data = build_macro_risk_shield(sentiment, holdings)
+    with _MACRO_SHIELD_LOCK:
+        _MACRO_SHIELD_CACHE["data"] = shield_data
+        _MACRO_SHIELD_CACHE["ts"] = time.time()
+    return shield_data
+
+
+def summary_row_to_stock_payload(r: Dict[str, Any], q_statuses: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """Maps a `stock_summaries.parquet` row to the exact Angular `Stock` interface contract."""
+    sym = r["symbol"]
+    analyzed_at = str(r.get("analyzed_at") or "")
+    verdict = str(r.get("verdict") or "HOLD").upper()
+    has_analysis = bool(analyzed_at) and verdict != "PENDING"
+    lp = r.get("last_price")
+    q_stat = (q_statuses or {}).get(sym, "completed" if has_analysis else "pending")
+
+    synth_output = None
+    if has_analysis:
+        synth_output = {
+            "as_of_date": analyzed_at[:10],
+            "timestamp": analyzed_at,
+            "structured_signal": {
+                "action_verdict": verdict,
+                "confidence_score": 0,
+                "confidence_rating": r.get("confidence_rating") or "",
+                "when_to_buy_entry": r.get("entry_zone") or "N/A",
+                "when_to_sell_target": r.get("target") or "N/A",
+                "stop_loss": r.get("stop_loss") or "N/A",
+                "holding_horizon": r.get("holding_horizon") or "",
+                "chart_patterns": r.get("chart_pattern") or "",
+                "upcoming_events_note": r.get("upcoming_event") or "",
+            },
+        }
+
+    return {
+        "symbol": sym,
+        "name": r.get("name") or sym,
+        "sector": r.get("sector") or "Indian Equities",
+        "sub_sector": r.get("sub_sector") or "",
+        "tags": r.get("tags") or [],
+        "queue_status": q_stat,
+        "is_stale": False,
+        "has_analysis": has_analysis,
+        "synth_output": synth_output,
+        "tech_output": None,
+        "patterns": ([{"name": r["chart_pattern"]}] if r.get("chart_pattern") else []),
+        "events": ({"summary": r["upcoming_event"]} if r.get("upcoming_event") else {}),
+        "sparkline": [],
+        "price_info": {
+            "last_price": lp,
+            "close": lp,
+            "ltp": lp,
+            "change_pct": None,
+        },
+        "long_term_signal": {},
+    }

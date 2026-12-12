@@ -23,8 +23,8 @@ export class AppComponent implements OnInit, OnDestroy {
     // Set up WebSocket event handlers
     ws.on('snapshot', (data) => {
       console.log('[App] Received snapshot:', data);
-      // Only overwrite if active universe is curated and no load is currently in flight
-      if (!stocksStore.loading() && stocksStore.activeUniverse() === 'curated' && Array.isArray(data)) {
+      // Only overwrite if active universe is catalog and no load is currently in flight
+      if (!stocksStore.loading() && stocksStore.activeUniverse() === 'catalog' && Array.isArray(data)) {
         stocksStore.setStocks(data);
       }
     });
@@ -36,7 +36,7 @@ export class AppComponent implements OnInit, OnDestroy {
         if (data.universe === stocksStore.activeUniverse()) {
           stocksStore.setStocks(data.stocks);
         }
-      } else if (Array.isArray(data) && stocksStore.activeUniverse() === 'curated') {
+      } else if (Array.isArray(data) && stocksStore.activeUniverse() === 'catalog') {
         stocksStore.setStocks(data);
       }
     });

@@ -14,7 +14,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from config import SYMBOLS_FILE_PATH
+from config import SYMBOLS_PARQUET_PATH as SYMBOLS_FILE_PATH
 from tools import symbol_search_tools as sst
 
 
@@ -170,22 +170,20 @@ class TestSymbolSearchAndAdd(unittest.TestCase):
         self.assertEqual(saved["count"], 1)
 
     def test_repo_symbols_json_integrity_and_ordering(self):
-        # Verify default active universe file (symbols_nse_catalog.json) is valid, sorted, and count-consistent
-        with open(SYMBOLS_FILE_PATH, "r", encoding="utf-8") as f:
-            active_data = json.load(f)
-        active_syms = active_data["symbols"]
-        active_names = [str(s["symbol"]).upper().strip() for s in active_syms]
-        self.assertEqual(active_names, sorted(active_names), "SYMBOLS_FILE_PATH must stay strictly sorted by symbol")
-        self.assertEqual(active_data.get("count"), len(active_syms), "SYMBOLS_FILE_PATH count must match len(symbols)")
+        # Verify Parquet symbol store (`storage/symbols.parquet`) is valid, sorted, and metadata-complete
+        from storage.symbol_store import ParquetSymbolStore
+        store = ParquetSymbolStore(SYMBOLS_FILE_PATH)
+        self.assertTrue(store.ready, "storage/symbols.parquet must exist and be readable")
 
-        # Verify curated symbols.json metadata integrity
-        curated_path = os.path.join(os.path.dirname(SYMBOLS_FILE_PATH), "symbols.json")
-        with open(curated_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        syms = data["symbols"]
+        active_syms = store.list_symbols(universe="catalog")
+        active_names = [str(s["symbol"]).upper().strip() for s in active_syms]
+        self.assertEqual(active_names, sorted(active_names), "symbols.parquet must stay strictly sorted by symbol")
+        self.assertGreater(len(active_syms), 1000)
+
+        syms = store.list_symbols(universe="curated")
         sym_names = [str(s["symbol"]).upper().strip() for s in syms]
-        self.assertEqual(sym_names, sorted(sym_names), "symbols.json must stay strictly sorted by symbol")
-        self.assertEqual(data.get("count"), len(syms), "symbols.json count must match len(symbols)")
+        self.assertEqual(sym_names, sorted(sym_names), "curated universe must stay strictly sorted by symbol")
+        self.assertGreater(len(syms), 50)
 
         for entry in syms:
             sym = entry["symbol"]
@@ -199,7 +197,7 @@ class TestSymbolSearchAndAdd(unittest.TestCase):
         jwl = next(s for s in syms if s["symbol"] == "JWL")
         self.assertEqual(jwl["sector"], "Capital Goods")
         self.assertEqual(jwl["sub_sector"], "Railway Wagons & Rolling Stock")
-        self.assertEqual(jwl["tags"], ["Capital Goods", "Railway Wagons", "Infra Buildout"])
+        self.assertCountEqual(jwl["tags"], ["Capital Goods", "Railway Wagons", "Infra Buildout"])
 
 
 if __name__ == "__main__":

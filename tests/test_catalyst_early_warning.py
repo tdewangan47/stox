@@ -19,7 +19,7 @@ class TestCatalystEarlyWarningSystem(unittest.TestCase):
     def setUp(self):
         self.tmpdir = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tmpdir.name, "cat_test.db")
-        self.cache = CacheManager(db_path=self.db_path, prefer_valkey=False)
+        self.cache = CacheManager(db_path=self.db_path)
 
     def tearDown(self):
         self.tmpdir.cleanup()

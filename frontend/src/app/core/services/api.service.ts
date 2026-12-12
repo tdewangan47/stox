@@ -86,8 +86,9 @@ export class ApiService {
   /**
    * GET /api/stocks: All stocks with analysis and quotes. Supports ?universe=curated|midcap250|all_nse|catalog
    */
-  static getStocks(universe: string = 'curated'): Promise<Stock[]> {
-    const params = universe && universe !== 'curated' ? `?universe=${encodeURIComponent(universe)}` : '';
+  static getStocks(universe: string = 'catalog'): Promise<Stock[]> {
+    const u = universe || 'catalog';
+    const params = `?universe=${encodeURIComponent(u)}&summary=1`;
     const resp = fetchJson<any>(`/stocks${params}`);
     return resp.then((r: any) => r || []);
   }

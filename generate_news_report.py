@@ -33,17 +33,12 @@ if hasattr(sys.stderr, "reconfigure"):
     except Exception:
         pass
 
-from config import SYMBOLS_FILE_PATH
+from storage.symbol_store import get_symbol_store
 from tools.news_tools import NewsSentimentEngine
 
 
 def load_symbols():
-    if not os.path.exists(SYMBOLS_FILE_PATH):
-        print(f"Error: {SYMBOLS_FILE_PATH} not found.")
-        return []
-    with open(SYMBOLS_FILE_PATH, "r", encoding="utf-8") as f:
-        data = json.load(f)
-        return data.get("symbols", [])
+    return get_symbol_store().list_symbols(universe="curated")
 
 
 def main():

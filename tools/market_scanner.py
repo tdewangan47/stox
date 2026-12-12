@@ -28,7 +28,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from config import SYMBOLS_FILE_PATH, CACHE_DB_PATH
+from config import CACHE_DB_PATH
+from storage.symbol_store import get_symbol_store
 from tools.symbol_search_tools import add_symbol_to_json
 
 # Curated institutional universe of ~120 high-liquidity NSE candidates across sectors
@@ -135,14 +136,10 @@ DEFAULT_SCANNER_UNIVERSE: List[Dict[str, str]] = [
 
 
 def load_existing_symbols() -> set:
-    """Reads symbols.json to find what is already tracked."""
-    if not os.path.exists(SYMBOLS_FILE_PATH):
-        return set()
+    """Reads curated symbols from `storage/symbols.parquet` to find what is already tracked."""
     try:
-        with open(SYMBOLS_FILE_PATH, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            syms = data.get("symbols", []) if isinstance(data, dict) else data
-            return {s["symbol"].upper() for s in syms if isinstance(s, dict) and "symbol" in s}
+        syms = get_symbol_store().list_symbols(universe="curated")
+        return {s["symbol"].upper() for s in syms if isinstance(s, dict) and "symbol" in s}
     except Exception:
         return set()
 

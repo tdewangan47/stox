@@ -8,7 +8,7 @@ import { CommonModule } from '@angular/common';
 import { AppStore } from '../../core/stores/app.store';
 import { stocksStore, StockUniverse } from '../../core/stores/stocks.store';
 
-export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalysts' | 'tags' | 'history';
+export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalysts' | 'tags' | 'history' | 'stats';
 
 @Component({
   selector: 'app-header',
@@ -36,7 +36,7 @@ export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalys
           </button>
           <div class="dropdown-panel dropdown-panel-left" *ngIf="openMenu() === 'views'">
             <div class="dropdown-group-label">Views</div>
-            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'watchlist'" (click)="selectUniverse('curated'); closeMenu()">
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'watchlist'" (click)="selectUniverse('catalog'); closeMenu()">
               <span>📋</span> All Stocks
               <span class="nav-badge" *ngIf="totalStocksCount() > 0">{{ totalStocksCount() }}</span>
             </button>
@@ -58,6 +58,10 @@ export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalys
             </button>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'tags'" (click)="switchView('tags'); closeMenu()">
               <span>🏷️</span> Manage Tags
+            </button>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'stats'" (click)="switchView('stats'); closeMenu()">
+              <span>📊</span> Statistics &amp; Logs
+              <span class="nav-badge">DB + LOGS</span>
             </button>
           </div>
         </div>
@@ -130,7 +134,7 @@ export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalys
           <span>{{ marketState() }}<ng-container *ngIf="isMarketOpen()"> &bull; live</ng-container></span>
         </div>
 
-        <!-- Valkey / Queue / Live Analysis status -->
+        <!-- Queue / Live Analysis status -->
         <div
           class="status-badge queue-badge"
           [class.queue-active]="isAnalyzing()"

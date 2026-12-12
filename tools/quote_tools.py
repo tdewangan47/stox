@@ -73,50 +73,49 @@ class YahooQuoteProvider:
         out: Dict[str, Dict[str, Any]] = {}
         chunk_errors: List[str] = []
 
-        for start in range(0, len(pairs), YAHOO_CHUNK):
-            chunk = pairs[start:start + YAHOO_CHUNK]
-            mapping = {y: s for y, s in chunk}
+        # Fetch each stock separately (one ticker per request, never batch all stocks at once)
+        for ysym, sym in pairs:
             try:
                 # auto_adjust=True matches HistoricalDataEngine candles; convert index to IST BEFORE date slicing
                 df = yf.download(
-                    tickers=list(mapping), period="5d", interval="5m", group_by="ticker",
-                    threads=True, progress=False, auto_adjust=True, timeout=YF_TIMEOUT_SECONDS,
+                    tickers=ysym, period="5d", interval="5m",
+                    threads=False, progress=False, auto_adjust=True, timeout=YF_TIMEOUT_SECONDS,
                 )
             except Exception as e:
-                chunk_errors.append(f"{type(e).__name__}: {e}")
+                chunk_errors.append(f"{sym}: {type(e).__name__}: {e}")
                 continue
             if df is None or df.empty:
                 continue
 
-            multi = getattr(df.columns, "nlevels", 1) > 1
-            for ysym, sym in mapping.items():
-                try:
-                    sub = df[ysym] if multi else df
-                    sub = sub.dropna(subset=["Close"])
-                    if sub.empty:
-                        continue
-                    idx_ist = (
-                        sub.index.tz_convert(market_calendar.IST)
-                        if sub.index.tzinfo is not None
-                        else sub.index.tz_localize(market_calendar.IST)
-                    )
-                    last_ts = idx_ist[-1]
-                    session = sub[idx_ist.date == last_ts.date()]
-                    out[sym] = {
-                        "symbol": sym,
-                        "ltp": _to_float(session["Close"].iloc[-1]),
-                        "prev_close": None,                       # filled from stored daily candles
-                        "day_high": _to_float(session["High"].max()),
-                        "day_low": _to_float(session["Low"].min()),
-                        "volume": int(session["Volume"].fillna(0).sum()),
-                        "vwap": None,
-                        "upper_circuit": None,
-                        "lower_circuit": None,
-                        "quote_ts": last_ts.isoformat(),
-                        "source": self.name,
-                    }
-                except Exception:
+            try:
+                sub = df[ysym] if getattr(df.columns, "nlevels", 1) > 1 and ysym in df.columns.get_level_values(0) else df
+                if getattr(sub.columns, "nlevels", 1) > 1:
+                    sub = sub.droplevel(1, axis=1)
+                sub = sub.dropna(subset=["Close"])
+                if sub.empty:
                     continue
+                idx_ist = (
+                    sub.index.tz_convert(market_calendar.IST)
+                    if sub.index.tzinfo is not None
+                    else sub.index.tz_localize(market_calendar.IST)
+                )
+                last_ts = idx_ist[-1]
+                session = sub[idx_ist.date == last_ts.date()]
+                out[sym] = {
+                    "symbol": sym,
+                    "ltp": _to_float(session["Close"].iloc[-1]),
+                    "prev_close": None,                       # filled from stored daily candles
+                    "day_high": _to_float(session["High"].max()),
+                    "day_low": _to_float(session["Low"].min()),
+                    "volume": int(session["Volume"].fillna(0).sum()),
+                    "vwap": None,
+                    "upper_circuit": None,
+                    "lower_circuit": None,
+                    "quote_ts": last_ts.isoformat(),
+                    "source": self.name,
+                }
+            except Exception:
+                continue
 
         if not out:
             err_msg = chunk_errors[0] if chunk_errors else "yahoo returned no usable rows (rate limited or offline)"

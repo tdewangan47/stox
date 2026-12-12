@@ -1,14 +1,15 @@
 """
 Columnar OHLCV Candlestick Store backed by DuckDB + ZSTD Parquet.
 
-Keeps SQLite (`storage/cache.db`) free for metadata, agent runs, and scheduler state
-while serving bulk and single-symbol OHLCV candle reads directly from a sorted,
-compressed Parquet file with zero SQLite lock contention.
+Uses per-symbol partitioned Parquet files (`storage/candles/<SYMBOL>.parquet`)
+so updating 1 stock writes only ~15 KB instead of rewriting the entire dataset,
+while still supporting legacy monolithic `storage/candles.parquet` as a fallback.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 import threading
 from typing import Any, Dict, List, Optional
@@ -25,6 +26,13 @@ except ImportError:
 
 
 _COLUMNS = ("symbol", "date", "open", "high", "low", "close", "volume", "delivery_pct")
+_SAFE_NAME_RE = re.compile(r"[^A-Z0-9._-]+")
+
+
+def _safe_symbol_filename(symbol: str) -> str:
+    sym_u = str(symbol or "").upper().strip()
+    safe = _SAFE_NAME_RE.sub("_", sym_u)
+    return f"{safe}.parquet"
 
 
 def _normalize_record(rec: Dict[str, Any]) -> Optional[tuple]:
@@ -42,11 +50,16 @@ def _normalize_record(rec: Dict[str, Any]) -> Optional[tuple]:
     return (sym, dt, o, h, l, c, v, deliv)
 
 
+def _sql_escape(path: str) -> str:
+    return path.replace("\\", "/").replace("'", "''")
+
+
 class ParquetCandleStore:
-    """Thread-safe DuckDB + Parquet OHLCV store with atomic file replacement."""
+    """Thread-safe DuckDB + per-symbol ZSTD Parquet OHLCV store with atomic file replacement."""
 
     def __init__(self, parquet_path: str):
         self.parquet_path = os.path.abspath(parquet_path)
+        self.candles_dir = os.path.join(os.path.dirname(self.parquet_path), "candles")
         self._write_lock = threading.Lock()
 
     @property
@@ -54,55 +67,100 @@ class ParquetCandleStore:
         return duckdb is not None and pd is not None
 
     @property
-    def ready(self) -> bool:
-        return self.available and os.path.exists(self.parquet_path) and os.path.getsize(self.parquet_path) > 0
+    def _legacy_ready(self) -> bool:
+        return os.path.exists(self.parquet_path) and os.path.getsize(self.parquet_path) > 0
 
-    def _parquet_sql_path(self) -> str:
-        return self.parquet_path.replace("\\", "/").replace("'", "''")
+    @property
+    def ready(self) -> bool:
+        if not self.available:
+            return False
+        if os.path.isdir(self.candles_dir):
+            try:
+                for entry in os.scandir(self.candles_dir):
+                    if entry.name.endswith(".parquet") and entry.stat().st_size > 0:
+                        return True
+            except OSError:
+                pass
+        return self._legacy_ready
+
+    def _symbol_path(self, symbol: str) -> str:
+        return os.path.join(self.candles_dir, _safe_symbol_filename(symbol))
+
+    def _write_symbol_df(self, sym_u: str, new_df: "pd.DataFrame", replace: bool = False) -> None:
+        os.makedirs(self.candles_dir, exist_ok=True)
+        sym_path = self._symbol_path(sym_u)
+        tmp_path = f"{sym_path}.{os.getpid()}.tmp"
+        tmp_sql = _sql_escape(tmp_path)
+
+        con = duckdb.connect(":memory:")
+        try:
+            con.register("new_df", new_df)
+            if not replace and os.path.exists(sym_path) and os.path.getsize(sym_path) > 0:
+                pq_sql = _sql_escape(sym_path)
+                con.execute(
+                    f"""
+                    COPY (
+                        WITH merged AS (
+                            SELECT symbol, date, open, high, low, close, volume, delivery_pct, 0 AS _prio
+                            FROM read_parquet('{pq_sql}')
+                            UNION ALL
+                            SELECT symbol, date, open, high, low, close, volume, delivery_pct, 1 AS _prio
+                            FROM new_df
+                        )
+                        SELECT symbol, date, open, high, low, close, volume, delivery_pct
+                        FROM merged
+                        QUALIFY row_number() OVER (PARTITION BY symbol, date ORDER BY _prio DESC) = 1
+                        ORDER BY date ASC
+                    ) TO '{tmp_sql}' (FORMAT PARQUET, COMPRESSION ZSTD)
+                    """
+                )
+            else:
+                if new_df.empty:
+                    if os.path.exists(sym_path):
+                        os.remove(sym_path)
+                    return
+                con.execute(
+                    f"""
+                    COPY (
+                        SELECT symbol, date, open, high, low, close, volume, delivery_pct
+                        FROM new_df
+                        QUALIFY row_number() OVER (PARTITION BY symbol, date ORDER BY date DESC) = 1
+                        ORDER BY date ASC
+                    ) TO '{tmp_sql}' (FORMAT PARQUET, COMPRESSION ZSTD)
+                    """
+                )
+        finally:
+            con.close()
+        os.replace(tmp_path, sym_path)
 
     def export_from_sqlite(self, sqlite_path: str) -> int:
         """
-        Exports all rows from SQLite `historical_candles` into a sorted, ZSTD-compressed
-        Parquet file atomically. Returns the number of exported rows.
+        Exports all rows from SQLite `historical_candles` into per-symbol ZSTD Parquet files.
+        Returns the number of exported rows.
         """
         if not self.available or not os.path.exists(sqlite_path):
             return 0
 
-        os.makedirs(os.path.dirname(self.parquet_path), exist_ok=True)
-        with self._write_lock:
-            sconn = sqlite3.connect(sqlite_path, timeout=30.0)
-            try:
-                rows = sconn.execute(
-                    "SELECT symbol, date, open, high, low, close, volume, delivery_pct "
-                    "FROM historical_candles ORDER BY symbol, date"
-                ).fetchall()
-            finally:
-                sconn.close()
+        sconn = sqlite3.connect(sqlite_path, timeout=30.0)
+        try:
+            rows = sconn.execute(
+                "SELECT symbol, date, open, high, low, close, volume, delivery_pct "
+                "FROM historical_candles ORDER BY symbol, date"
+            ).fetchall()
+        finally:
+            sconn.close()
 
-            if not rows:
-                return 0
+        if not rows:
+            return 0
 
-            df = pd.DataFrame(rows, columns=list(_COLUMNS))
-            df["symbol"] = df["symbol"].astype(str).str.upper().str.strip()
-            df["date"] = df["date"].astype(str).str.slice(0, 10)
-            for col in ("open", "high", "low", "close"):
-                df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0.0).astype("float64")
-            df["volume"] = pd.to_numeric(df["volume"], errors="coerce").fillna(0).astype("int64")
-            df["delivery_pct"] = pd.to_numeric(df["delivery_pct"], errors="coerce").astype("float64")
-
-            tmp_path = f"{self.parquet_path}.{os.getpid()}.tmp"
-            tmp_sql = tmp_path.replace("\\", "/").replace("'", "''")
-            con = duckdb.connect(":memory:")
-            try:
-                con.register("src_df", df)
-                con.execute(
-                    f"COPY (SELECT * FROM src_df ORDER BY symbol, date) "
-                    f"TO '{tmp_sql}' (FORMAT PARQUET, COMPRESSION ZSTD)"
-                )
-            finally:
-                con.close()
-            os.replace(tmp_path, self.parquet_path)
-            return len(rows)
+        records = [
+            {
+                "symbol": r[0], "date": r[1], "open": r[2], "high": r[3],
+                "low": r[4], "close": r[5], "volume": r[6], "delivery_pct": r[7],
+            }
+            for r in rows
+        ]
+        return self.upsert_records(records)
 
     def upsert_records(
         self,
@@ -110,69 +168,36 @@ class ParquetCandleStore:
         replace_symbol: Optional[str] = None,
     ) -> int:
         """
-        Merges new/updated OHLCV candle records into `candles.parquet` atomically.
+        Merges new/updated OHLCV candle records into per-symbol Parquet files atomically.
+        Updating 1 stock touches only `storage/candles/<SYMBOL>.parquet` (~15 KB).
         """
         if not self.available:
             return 0
 
-        norm_rows = [r for r in (_normalize_record(rec) for rec in (records or [])) if r is not None]
-        if not norm_rows and not replace_symbol:
+        grouped: Dict[str, List[tuple]] = {}
+        for rec in (records or []):
+            norm = _normalize_record(rec)
+            if norm is not None:
+                grouped.setdefault(norm[0], []).append(norm)
+
+        rep_u = str(replace_symbol).upper().strip() if replace_symbol else None
+        if rep_u and rep_u not in grouped:
+            grouped[rep_u] = []
+
+        if not grouped:
             return 0
 
-        os.makedirs(os.path.dirname(self.parquet_path), exist_ok=True)
+        total_written = 0
         with self._write_lock:
-            new_df = pd.DataFrame(norm_rows, columns=list(_COLUMNS))
-            if not new_df.empty:
-                new_df["volume"] = new_df["volume"].astype("int64")
-                for col in ("open", "high", "low", "close", "delivery_pct"):
-                    new_df[col] = pd.to_numeric(new_df[col], errors="coerce").astype("float64")
-
-            tmp_path = f"{self.parquet_path}.{os.getpid()}.tmp"
-            tmp_sql = tmp_path.replace("\\", "/").replace("'", "''")
-            con = duckdb.connect(":memory:")
-            try:
-                con.register("new_df", new_df)
-                if self.ready:
-                    pq_sql = self._parquet_sql_path()
-                    where_old = ""
-                    if replace_symbol:
-                        rep = str(replace_symbol).upper().strip().replace("'", "''")
-                        where_old = f"WHERE symbol <> '{rep}'"
-                    con.execute(
-                        f"""
-                        COPY (
-                            WITH merged AS (
-                                SELECT symbol, date, open, high, low, close, volume, delivery_pct, 0 AS _prio
-                                FROM read_parquet('{pq_sql}')
-                                {where_old}
-                                UNION ALL
-                                SELECT symbol, date, open, high, low, close, volume, delivery_pct, 1 AS _prio
-                                FROM new_df
-                            )
-                            SELECT symbol, date, open, high, low, close, volume, delivery_pct
-                            FROM merged
-                            QUALIFY row_number() OVER (PARTITION BY symbol, date ORDER BY _prio DESC) = 1
-                            ORDER BY symbol, date
-                        ) TO '{tmp_sql}' (FORMAT PARQUET, COMPRESSION ZSTD)
-                        """
-                    )
-                else:
-                    if new_df.empty:
-                        return 0
-                    con.execute(
-                        f"""
-                        COPY (
-                            SELECT symbol, date, open, high, low, close, volume, delivery_pct
-                            FROM new_df
-                            QUALIFY row_number() OVER (PARTITION BY symbol, date ORDER BY date DESC) = 1
-                            ORDER BY symbol, date
-                        ) TO '{tmp_sql}' (FORMAT PARQUET, COMPRESSION ZSTD)
-                        """
-                    )
-            finally:
-                con.close()
-            os.replace(tmp_path, self.parquet_path)
-            return len(norm_rows)
+            for sym_u, sym_rows in grouped.items():
+                new_df = pd.DataFrame(sym_rows, columns=list(_COLUMNS))
+                if not new_df.empty:
+                    new_df["volume"] = new_df["volume"].astype("int64")
+                    for col in ("open", "high", "low", "close", "delivery_pct"):
+                        new_df[col] = pd.to_numeric(new_df[col], errors="coerce").astype("float64")
+                self._write_symbol_df(sym_u, new_df, replace=(rep_u == sym_u))
+                total_written += len(sym_rows)
+        return total_written
 
     def get_bulk_ohlcv(
         self,
@@ -181,6 +206,7 @@ class ParquetCandleStore:
     ) -> Dict[str, List[Dict[str, Any]]]:
         """
         Vectorized DuckDB Parquet read returning {SYMBOL: [candle_dict, ...]} (oldest first).
+        Reads only the requested symbols' partitioned Parquet files (with legacy fallback).
         """
         if not self.ready or not symbols:
             return {}
@@ -189,22 +215,48 @@ class ParquetCandleStore:
         if not clean_syms:
             return {}
         lim = max(1, int(limit_days))
-        pq_sql = self._parquet_sql_path()
 
+        part_files = []
+        missing_syms = []
+        for sym_u in clean_syms:
+            p = self._symbol_path(sym_u)
+            if os.path.exists(p) and os.path.getsize(p) > 0:
+                part_files.append(_sql_escape(p))
+            else:
+                missing_syms.append(sym_u)
+
+        rows = []
         con = duckdb.connect(":memory:")
         try:
-            sym_df = pd.DataFrame({"symbol": clean_syms})
-            con.register("target_syms", sym_df)
-            rows = con.execute(
-                f"""
-                SELECT p.symbol, p.date, p.open, p.high, p.low, p.close, p.volume, p.delivery_pct
-                FROM read_parquet('{pq_sql}') p
-                INNER JOIN target_syms t ON p.symbol = t.symbol
-                QUALIFY row_number() OVER (PARTITION BY p.symbol ORDER BY p.date DESC) <= ?
-                ORDER BY p.symbol, p.date ASC
-                """,
-                [lim],
-            ).fetchall()
+            if part_files:
+                file_list_sql = "[" + ", ".join(f"'{f}'" for f in part_files) + "]"
+                rows.extend(
+                    con.execute(
+                        f"""
+                        SELECT symbol, date, open, high, low, close, volume, delivery_pct
+                        FROM read_parquet({file_list_sql})
+                        QUALIFY row_number() OVER (PARTITION BY symbol ORDER BY date DESC) <= ?
+                        ORDER BY symbol, date ASC
+                        """,
+                        [lim],
+                    ).fetchall()
+                )
+            if missing_syms and self._legacy_ready:
+                pq_sql = _sql_escape(self.parquet_path)
+                sym_df = pd.DataFrame({"symbol": missing_syms})
+                con.register("target_syms", sym_df)
+                rows.extend(
+                    con.execute(
+                        f"""
+                        SELECT p.symbol, p.date, p.open, p.high, p.low, p.close, p.volume, p.delivery_pct
+                        FROM read_parquet('{pq_sql}') p
+                        INNER JOIN target_syms t ON p.symbol = t.symbol
+                        QUALIFY row_number() OVER (PARTITION BY p.symbol ORDER BY p.date DESC) <= ?
+                        ORDER BY p.symbol, p.date ASC
+                        """,
+                        [lim],
+                    ).fetchall()
+                )
         finally:
             con.close()
 

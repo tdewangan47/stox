@@ -59,22 +59,16 @@ def _get_cached_multi_year_perf(symbol: str, current_price: float = 0.0, sector:
     with _PRICE_PERF_LOCK:
         if _PRICE_PERF_CACHE["ts"] != now_bucket:
             try:
-                from config import CACHE_DB_PATH, SYMBOLS_FILE_PATH, MIDCAP_250_SYMBOLS_FILE_PATH
+                from config import CACHE_DB_PATH
                 from storage.cache_manager import open_db
+                from storage.symbol_store import get_symbol_store
                 perf_map: Dict[str, Dict[str, Optional[float]]] = {}
                 sym_sec_map: Dict[str, str] = {}
-                for spath in (MIDCAP_250_SYMBOLS_FILE_PATH, SYMBOLS_FILE_PATH):
-                    if spath and os.path.exists(spath):
-                        try:
-                            with open(spath, "r", encoding="utf-8") as f:
-                                sdata = json.load(f)
-                            for s_it in (sdata.get("symbols", []) if isinstance(data := sdata, dict) else []):
-                                k = str(s_it.get("symbol") or "").upper().strip()
-                                sc = _resolve_sector(str(s_it.get("sector") or ""))
-                                if k and sc:
-                                    sym_sec_map[k] = sc
-                        except Exception:
-                            pass
+                for s_it in get_symbol_store().list_symbols(universe="catalog"):
+                    k = str(s_it.get("symbol") or "").upper().strip()
+                    sc = _resolve_sector(str(s_it.get("sector") or ""))
+                    if k and sc:
+                        sym_sec_map[k] = sc
                 for canon_sec, peer_list in SECTOR_PEER_MAP.items():
                     for p_sym in peer_list:
                         sym_sec_map.setdefault(p_sym.upper(), canon_sec)

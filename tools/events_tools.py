@@ -341,8 +341,6 @@ class EventsEngine:
         self._init_events_table()
 
     def _init_events_table(self):
-        if getattr(self.cache_manager, "use_valkey", False):
-            return
         with self.cache_manager._get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
@@ -420,19 +418,13 @@ class EventsEngine:
         """Read-only: last stored events for a symbol with expired dates stripped ({} if none)."""
         try:
             sym_u = symbol.upper().strip()
-            if getattr(self.cache_manager, "use_valkey", False) and hasattr(self.cache_manager, "get_cached_event_record"):
-                rec = self.cache_manager.get_cached_event_record(sym_u)
-                if not rec:
-                    return {}
-                data = rec.get("events_data") or {}
-            else:
-                with self.cache_manager._get_connection() as conn:
-                    row = conn.execute(
-                        "SELECT events_data FROM events_cache WHERE symbol = ?", (sym_u,)
-                    ).fetchone()
-                if not row:
-                    return {}
-                data = json.loads(row[0])
+            with self.cache_manager._get_connection() as conn:
+                row = conn.execute(
+                    "SELECT events_data FROM events_cache WHERE symbol = ?", (sym_u,)
+                ).fetchone()
+            if not row:
+                return {}
+            data = json.loads(row[0])
             today = datetime.now().strftime("%Y-%m-%d")
             if data.get("earnings_date") and data["earnings_date"] < today:
                 data["earnings_date"] = None
@@ -454,18 +446,20 @@ class EventsEngine:
         """
         symbol_clean = symbol.upper().strip()
 
-        # Check Valkey / SQLite cache first
-        if getattr(self.cache_manager, "use_valkey", False) and hasattr(self.cache_manager, "get_cached_event_record"):
-            rec = self.cache_manager.get_cached_event_record(symbol_clean)
-            if rec:
-                try:
-                    updated_dt = datetime.fromisoformat(rec["updated_at"])
-                    cached_events = rec["events_data"]
-                    ttl = 3600 if cached_events.get("source") == "unavailable" else 48 * 3600
-                    if (datetime.now() - updated_dt).total_seconds() < ttl:
-                        return cached_events
-                except Exception:
-                    pass
+        # Check SQLite cache first
+        try:
+            with self.cache_manager._get_connection() as conn:
+                row = conn.execute(
+                    "SELECT updated_at, events_data FROM events_cache WHERE symbol = ?", (symbol_clean,)
+                ).fetchone()
+            if row:
+                updated_dt = datetime.fromisoformat(row[0])
+                cached_events = json.loads(row[1])
+                ttl = 3600 if cached_events.get("source") == "unavailable" else 48 * 3600
+                if (datetime.now() - updated_dt).total_seconds() < ttl:
+                    return cached_events
+        except Exception:
+            pass
         else:
             with self.cache_manager._get_connection() as conn:
                 cursor = conn.cursor()
@@ -625,18 +619,15 @@ class EventsEngine:
         macro_events = self.get_upcoming_macro_events()
         events_found["upcoming_macro_catalysts"] = macro_events[:3]
 
-        # Save to Valkey or SQLite events_cache
+        # Save to SQLite events_cache
         try:
-            if getattr(self.cache_manager, "use_valkey", False) and hasattr(self.cache_manager, "save_cached_event_record"):
-                self.cache_manager.save_cached_event_record(symbol_clean, events_found)
-            else:
-                with self.cache_manager._get_connection() as conn:
-                    cursor = conn.cursor()
-                    cursor.execute("""
-                        INSERT OR REPLACE INTO events_cache (symbol, updated_at, events_data)
-                        VALUES (?, ?, ?)
-                    """, (symbol_clean, datetime.now().isoformat(), json.dumps(events_found)))
-                    conn.commit()
+            with self.cache_manager._get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute("""
+                    INSERT OR REPLACE INTO events_cache (symbol, updated_at, events_data)
+                    VALUES (?, ?, ?)
+                """, (symbol_clean, datetime.now().isoformat(), json.dumps(events_found)))
+                conn.commit()
         except Exception:
             pass
 

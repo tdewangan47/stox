@@ -19,7 +19,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
-from config import ALL_NSE_SYMBOLS_FILE_PATH, MIDCAP_250_SYMBOLS_FILE_PATH, SYMBOLS_FILE_PATH
+from storage.symbol_store import get_symbol_store
 from storage.cache_manager import CacheManager
 from tools.catalyst_profiles import (
     SWING_5D_PROFILES,
@@ -77,18 +77,31 @@ def _load_universe_symbols(universe: str = "midcap250") -> List[Dict[str, Any]]:
         except Exception:
             pass
 
+    store = get_symbol_store()
+
+    def _ingest_universe(univ_name: str, tag_filter: Optional[str] = None):
+        for item in store.list_symbols(universe=univ_name, tag=tag_filter):
+            sym = str(item.get("symbol", "")).upper().strip()
+            if sym and sym not in seen:
+                seen[sym] = {
+                    "symbol": sym,
+                    "name": item.get("name") or sym,
+                    "sector": item.get("sector") or "",
+                    "tags": list(item.get("tags") or []),
+                }
+
     if u == "curated":
-        _ingest_file(SYMBOLS_FILE_PATH)
+        _ingest_universe("curated")
     elif u in ("largecap", "nifty100"):
-        _ingest_file(SYMBOLS_FILE_PATH, tag_filter="Nifty 100")
+        _ingest_universe("all_nse")
+        _ingest_universe("curated", tag_filter="Nifty 100")
     elif u == "all_nse":
-        _ingest_file(SYMBOLS_FILE_PATH)
-        _ingest_file(MIDCAP_250_SYMBOLS_FILE_PATH)
-        _ingest_file(ALL_NSE_SYMBOLS_FILE_PATH)
+        _ingest_universe("curated")
+        _ingest_universe("midcap250")
+        _ingest_universe("all_nse")
     else:
-        # Default: midcap250 + curated combined for broader high-momentum midcap coverage
-        _ingest_file(MIDCAP_250_SYMBOLS_FILE_PATH)
-        _ingest_file(SYMBOLS_FILE_PATH)
+        _ingest_universe("midcap250")
+        _ingest_universe("curated")
 
     return list(seen.values())
 

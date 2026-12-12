@@ -23,7 +23,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from config import SYMBOLS_FILE_PATH, MIDCAP_250_SYMBOLS_FILE_PATH, ALL_NSE_SYMBOLS_FILE_PATH
+from storage.symbol_store import get_symbol_store
 from storage.cache_manager import CacheManager
 from tools.long_term_strategy import long_term_engine
 from tools.portfolio_analytics import (
@@ -379,34 +379,22 @@ class KitePortfolioEngine:
                 "portfolio_analytics": {},
             }
 
-        # Layered sector & name mapping across all NSE -> Midcap 250 -> Curated symbols
+        # Layered sector & name mapping from Parquet symbol store
         sector_map = {}
         name_map = {}
         midcap_symbols = set()
-        from config import NSE_CATALOG_FILE_PATH
-        for sym_file in (NSE_CATALOG_FILE_PATH, ALL_NSE_SYMBOLS_FILE_PATH, MIDCAP_250_SYMBOLS_FILE_PATH, SYMBOLS_FILE_PATH):
-            if os.path.exists(sym_file):
-                try:
-                    with open(sym_file, "r", encoding="utf-8") as f:
-                        sdata = json.load(f)
-                        items = sdata.get("symbols", []) if isinstance(sdata, dict) else sdata
-                        is_midcap_file = (sym_file == MIDCAP_250_SYMBOLS_FILE_PATH)
-                        for item in items:
-                            if not isinstance(item, dict):
-                                continue
-                            sym_u = str(item.get("symbol", "")).upper().strip()
-                            if not sym_u:
-                                continue
-                            if is_midcap_file:
-                                midcap_symbols.add(sym_u)
-                            sec_val = str(item.get("sector", "")).strip()
-                            if sec_val and (sec_val != "Indian Equities" or sym_u not in sector_map):
-                                sector_map[sym_u] = sec_val
-                            nm_val = str(item.get("name", "")).strip()
-                            if nm_val:
-                                name_map[sym_u] = nm_val
-                except Exception:
-                    pass
+        for item in get_symbol_store().list_symbols(universe="catalog"):
+            sym_u = str(item.get("symbol", "")).upper().strip()
+            if not sym_u:
+                continue
+            if "midcap250" in (item.get("universes") or []):
+                midcap_symbols.add(sym_u)
+            sec_val = str(item.get("sector", "")).strip()
+            if sec_val and (sec_val != "Indian Equities" or sym_u not in sector_map):
+                sector_map[sym_u] = sec_val
+            nm_val = str(item.get("name", "")).strip()
+            if nm_val:
+                name_map[sym_u] = nm_val
 
         bulk_outputs = self.cache_manager.get_latest_agent_outputs_bulk()
         live_quotes = self.cache_manager.get_all_quotes()

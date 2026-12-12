@@ -21,7 +21,8 @@ import threading
 from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
-from config import SYMBOLS_FILE_PATH
+from config import SYMBOLS_PARQUET_PATH
+from storage.symbol_store import get_symbol_store
 
 # --------------------------------------------------------------------------------------------------
 # 1. Cap-Size Profiles (LARGE_CAP vs MID_SMALL_CAP)
@@ -134,8 +135,8 @@ def parse_market_cap_cr(raw_mcap: Any) -> Optional[float]:
 
 
 def get_symbol_metadata_map() -> Dict[str, Dict[str, Any]]:
-    """Mtime-cached reader of symbols.json mapping SYMBOL -> {sector, tags, name}."""
-    path = SYMBOLS_FILE_PATH
+    """Mtime-cached reader of `storage/symbols.parquet` mapping SYMBOL -> {sector, tags, name}."""
+    path = SYMBOLS_PARQUET_PATH
     if not path or not os.path.exists(path):
         return {}
     try:
@@ -146,9 +147,7 @@ def get_symbol_metadata_map() -> Dict[str, Dict[str, Any]]:
         if _META_CACHE["mtime"] == mtime and _META_CACHE["map"]:
             return _META_CACHE["map"]
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            raw = json.load(f)
-        items = raw.get("symbols", []) if isinstance(raw, dict) else (raw if isinstance(raw, list) else [])
+        items = get_symbol_store().list_symbols(universe="catalog")
         out: Dict[str, Dict[str, Any]] = {}
         for item in items:
             if not isinstance(item, dict):

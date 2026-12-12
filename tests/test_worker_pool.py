@@ -5,7 +5,7 @@ import time
 import unittest
 
 from storage.cache_manager import open_db
-from storage.queue_manager import ValkeyQueueManager
+from storage.queue_manager import QueueManager
 from tools.worker_pool import RecycledProcessPool
 
 
@@ -72,7 +72,7 @@ class WorkerPoolAndSQLiteTests(unittest.TestCase):
     def test_queue_manager_mark_failed_sqlite(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = os.path.join(tmpdir, "test_queue.db")
-            qm = ValkeyQueueManager(db_path=db_path, prefer_valkey=False)
+            qm = QueueManager(db_path=db_path)
             qm.reset_queue([{"symbol": "TCS", "name": "TCS Ltd", "sector": "IT"}])
             task = qm.dequeue_symbol()
             self.assertIsNotNone(task)

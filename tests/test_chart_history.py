@@ -106,7 +106,7 @@ class TestChartHistoryIntervals(unittest.TestCase):
         from tools.historical_data_tools import HistoricalDataEngine
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            cm = CacheManager(db_path=os.path.join(tmpdir, "t.db"), prefer_valkey=False)
+            cm = CacheManager(db_path=os.path.join(tmpdir, "t.db"))
             cm.save_intraday_candles("TESTSYM", "1h", [
                 {"dt": "2026-11-24 10:15:00", "open": 100, "high": 102, "low": 99, "close": 101, "volume": 1000},
                 {"dt": "2026-11-25 15:15:00", "open": 101, "high": 103, "low": 100, "close": 102, "volume": 1200},

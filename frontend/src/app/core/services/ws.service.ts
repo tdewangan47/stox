@@ -30,7 +30,7 @@ export class WebSocketService {
   private pollTimer: number | null = null;
   private state: 'connected' | 'connecting' | 'disconnected' = 'disconnected';
   private pollInterval = 30000; // 30s fallback polling (was 20s)
-  private universeProvider: () => string = () => 'curated';
+  private universeProvider: () => string = () => 'catalog';
 
   constructor() {
     // Determine WebSocket URL (http → ws, https → wss)
@@ -246,9 +246,9 @@ export class WebSocketService {
       try {
         // Poll for fresh stock data in the active universe
         const universe = this.universeProvider();
-        const url = universe && universe !== 'curated'
+        const url = universe
           ? `/api/stocks?universe=${encodeURIComponent(universe)}`
-          : '/api/stocks';
+          : '/api/stocks?universe=catalog';
         const resp = await fetch(url);
         if (resp.ok) {
           const stocks = await resp.json();

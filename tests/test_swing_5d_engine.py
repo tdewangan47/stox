@@ -169,7 +169,7 @@ class TestSwing5dEngine(unittest.TestCase):
         from storage.cache_manager import CacheManager
 
         with tempfile.TemporaryDirectory() as tmp:
-            cm = CacheManager(db_path=os.path.join(tmp, "sw_cache.db"), prefer_valkey=False)
+            cm = CacheManager(db_path=os.path.join(tmp, "sw_cache.db"))
             svc._swing_5d_scan_cache.clear()
             svc._swing_5d_bt_cache.clear()
 

@@ -1,0 +1,205 @@
+import { Component, OnInit, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+interface LogFileItem {
+  filename: string;
+  size_kb: number;
+  modified_at: string;
+  url: string;
+}
+
+interface SystemStats {
+  timestamp: string;
+  latest_analysis_at: string | null;
+  symbols: { catalog: number; curated: number; midcap250: number; all_nse: number };
+  analysis: {
+    total_analyzed: number;
+    catalog_analyzed: number;
+    catalog_pending: number;
+    curated_analyzed: number;
+    curated_pending: number;
+    midcap250_analyzed: number;
+    midcap250_pending: number;
+    all_nse_analyzed: number;
+    all_nse_pending: number;
+  };
+  queue: { engine?: string; pending?: number; in_progress?: number; completed?: number; failed?: number };
+  storage: {
+    symbols_parquet: string;
+    candles_dir: string;
+    candles_partitioned_count: number;
+    cache_db: string;
+    logs_dir: string;
+  };
+  logs: LogFileItem[];
+}
+
+@Component({
+  selector: 'app-stats-page',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    <div class="stats-page">
+      <div class="stats-header">
+        <div>
+          <h2 class="stats-title">📊 System Statistics &amp; Daily Analysis Logs</h2>
+          <p class="stats-sub">
+            Live coverage across Parquet symbol universes, SQLite run queue, and per-day stock analysis logs.
+          </p>
+        </div>
+        <button type="button" class="refresh-btn" (click)="refreshAll()" [disabled]="loading()">
+          {{ loading() ? '⏳ Refreshing…' : '🔄 Refresh' }}
+        </button>
+      </div>
+
+      @if (error()) {
+        <div class="stats-error">⚠️ {{ error() }}</div>
+      }
+
+      @if (stats(); as s) {
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Symbols (Parquet)</div>
+            <div class="kpi-value">{{ s.symbols.catalog }}</div>
+            <div class="kpi-meta">Curated: {{ s.symbols.curated }} · Midcap: {{ s.symbols.midcap250 }} · Nifty 100: {{ s.symbols.all_nse }}</div>
+          </div>
+          <div class="kpi-card kpi-green">
+            <div class="kpi-label">Analyzed Symbols</div>
+            <div class="kpi-value">{{ s.analysis.catalog_analyzed }}</div>
+            <div class="kpi-meta">Curated: {{ s.analysis.curated_analyzed }}/{{ s.symbols.curated }} · Last: {{ s.latest_analysis_at ? (s.latest_analysis_at | slice:0:19) : 'N/A' }}</div>
+          </div>
+          <div class="kpi-card kpi-amber">
+            <div class="kpi-label">Run Queue Pending</div>
+            <div class="kpi-value">{{ s.queue.pending ?? 0 }}</div>
+            <div class="kpi-meta">In Progress: {{ s.queue.in_progress ?? 0 }} · Completed: {{ s.queue.completed ?? 0 }} · Failed: {{ s.queue.failed ?? 0 }}</div>
+          </div>
+          <div class="kpi-card kpi-sky">
+            <div class="kpi-label">Unanalyzed (Catalog)</div>
+            <div class="kpi-value">{{ s.analysis.catalog_pending }}</div>
+            <div class="kpi-meta">Partitioned Candle Files: {{ s.storage.candles_partitioned_count }}</div>
+          </div>
+        </div>
+
+        <div class="stats-two-col">
+          <div class="panel">
+            <h3 class="panel-title">💾 Storage Paths</h3>
+            <div class="path-list">
+              <div class="path-row"><span>Symbols Table (Parquet)</span><code>{{ s.storage.symbols_parquet }}</code></div>
+              <div class="path-row"><span>Candles (Parquet Dir)</span><code>{{ s.storage.candles_dir }}</code></div>
+              <div class="path-row"><span>Cache DB (SQLite)</span><code>{{ s.storage.cache_db }}</code></div>
+              <div class="path-row"><span>Daily Logs Dir</span><code>{{ s.storage.logs_dir }}</code></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 class="panel-title">⌨️ Quick Commands</h3>
+            <div class="path-list">
+              <div class="path-row"><span>One-Click WSL Analysis</span><code>.\\start_wsl_analysis.ps1</code></div>
+              <div class="path-row"><span>Linux / WSL Analysis</span><code>./start_wsl_analysis.sh</code></div>
+              <div class="path-row"><span>Restart Backend (:8765)</span><code>.\\cleanup_server.ps1 -Restart</code></div>
+              <div class="path-row"><span>Start Angular UI (:4200)</span><code>cd frontend; npm start</code></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel log-panel">
+          <div class="log-header">
+            <h3 class="panel-title">📄 Daily Analysis Log Viewer</h3>
+            <div class="log-controls">
+              @for (lf of s.logs; track lf.filename) {
+                <button
+                  type="button"
+                  class="log-pill"
+                  [class.active]="selectedLog() === lf.filename"
+                  (click)="loadLog(lf.filename)">
+                  {{ lf.filename }} ({{ lf.size_kb }} KB)
+                </button>
+              }
+            </div>
+          </div>
+          @if (logMeta()) {
+            <div class="log-meta">{{ logMeta() }}</div>
+          }
+          <pre class="log-viewer">{{ logContent() }}</pre>
+        </div>
+      }
+    </div>
+  `,
+  styles: [`
+    .stats-page { padding: 16px 20px 32px; max-width: 1440px; margin: 0 auto; color: var(--text-primary, #e2e8f0); }
+    .stats-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+    .stats-title { margin: 0; font-size: 1.25rem; font-weight: 700; }
+    .stats-sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--text-muted, #94a3b8); }
+    .refresh-btn { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 7px 14px; font-weight: 600; cursor: pointer; }
+    .refresh-btn:hover:not(:disabled) { background: rgba(56, 189, 248, 0.24); }
+    .stats-error { padding: 10px 14px; border-radius: 8px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; margin-bottom: 14px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .kpi-card { background: var(--card-bg, rgba(15, 23, 42, 0.72)); border: 1px solid var(--border-color, rgba(148, 163, 184, 0.18)); border-radius: 12px; padding: 14px 16px; }
+    .kpi-green { border-left: 3px solid #22c55e; }
+    .kpi-amber { border-left: 3px solid #f59e0b; }
+    .kpi-sky { border-left: 3px solid #38bdf8; }
+    .kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted, #94a3b8); }
+    .kpi-value { font-size: 1.85rem; font-weight: 800; margin: 4px 0; }
+    .kpi-meta { font-size: 0.78rem; color: var(--text-muted, #94a3b8); }
+    .stats-two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .panel { background: var(--card-bg, rgba(15, 23, 42, 0.72)); border: 1px solid var(--border-color, rgba(148, 163, 184, 0.18)); border-radius: 12px; padding: 14px 16px; }
+    .panel-title { margin: 0 0 10px; font-size: 0.95rem; font-weight: 700; }
+    .path-list { display: flex; flex-direction: column; gap: 8px; }
+    .path-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 0.82rem; flex-wrap: wrap; }
+    .path-row span { color: var(--text-muted, #94a3b8); }
+    .path-row code { background: rgba(15, 23, 42, 0.6); padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; color: #7dd3fc; word-break: break-all; }
+    .log-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+    .log-controls { display: flex; gap: 6px; flex-wrap: wrap; }
+    .log-pill { background: rgba(148, 163, 184, 0.12); color: var(--text-primary, #e2e8f0); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 999px; padding: 4px 10px; font-size: 0.76rem; cursor: pointer; }
+    .log-pill.active { background: rgba(56, 189, 248, 0.2); border-color: #38bdf8; color: #38bdf8; font-weight: 600; }
+    .log-meta { font-size: 0.76rem; color: var(--text-muted, #94a3b8); margin-bottom: 6px; }
+    .log-viewer { background: #0b1120; color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 8px; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; line-height: 1.45; max-height: 460px; overflow: auto; white-space: pre-wrap; margin: 0; }
+  `],
+})
+export class StatsComponent implements OnInit {
+  stats = signal<SystemStats | null>(null);
+  loading = signal(false);
+  error = signal<string | null>(null);
+  selectedLog = signal<string | null>(null);
+  logContent = signal<string>('Loading daily analysis log…');
+  logMeta = signal<string>('');
+
+  ngOnInit(): void {
+    this.refreshAll();
+  }
+
+  async refreshAll(): Promise<void> {
+    this.loading.set(true);
+    this.error.set(null);
+    try {
+      const res = await fetch('/api/stats');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data: SystemStats = await res.json();
+      this.stats.set(data);
+      const target = this.selectedLog() || (data.logs.length > 0 ? data.logs[0].filename : null);
+      if (target) {
+        await this.loadLog(target);
+      } else {
+        this.logContent.set('No daily analysis logs generated yet. Run .\\start_wsl_analysis.ps1 to create today’s log.');
+        this.logMeta.set('');
+      }
+    } catch (e: unknown) {
+      this.error.set(e instanceof Error ? e.message : 'Failed to load statistics');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  async loadLog(filename: string): Promise<void> {
+    this.selectedLog.set(filename);
+    try {
+      const res = await fetch(`/api/logs?file=${encodeURIComponent(filename)}&tail=400`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      this.logContent.set(data.content || '(empty log)');
+      this.logMeta.set(`${data.filename} — showing last ${data.showing_lines ?? 0} of ${data.total_lines ?? 0} lines`);
+    } catch (e: unknown) {
+      this.logContent.set(`Failed to load ${filename}: ${e instanceof Error ? e.message : 'error'}`);
+    }
+  }
+}

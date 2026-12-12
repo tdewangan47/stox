@@ -1,6 +1,6 @@
 """
 Main Entrypoint for NSE Multi-Agent RAG & Stock Prediction System.
-Features real-time progress bar, live ETA telemetry, Valkey/SQLite task queueing,
+Features real-time progress bar, live ETA telemetry, persistent SQLite task queueing,
 and high-speed single-LLM synthesis per stock.
 """
 
@@ -70,8 +70,7 @@ sys.stdout = _SafeStream(sys.stdout)
 sys.stderr = _SafeStream(sys.stderr)
 
 from config import (
-    SYMBOLS_FILE_PATH,
-    ALL_NSE_SYMBOLS_FILE_PATH,
+    SYMBOLS_PARQUET_PATH,
     ENGINE_LABEL,
     VERBOSE_LOGGING,
     MAX_PARALLEL_WORKERS,
@@ -79,7 +78,8 @@ from config import (
     WORKER_RECYCLE_AFTER,
     SYMBOL_TIMEOUT_SECONDS,
 )
-from storage.queue_manager import ValkeyQueueManager
+from storage.symbol_store import get_symbol_store
+from storage.queue_manager import QueueManager
 from storage.cache_manager import CacheManager
 from agents.macro_sentinel import BackgroundMacroSentinel
 from graph import MultiAgentWorkflow
@@ -119,18 +119,8 @@ def safe_print(*args, **kwargs):
     except Exception:
         pass
 
-def load_symbols(file_path=None):
-    target_path = file_path or SYMBOLS_FILE_PATH
-    if not os.path.exists(target_path):
-        print(f"Error: {target_path} not found.")
-        return []
-    try:
-        with open(target_path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            return data.get("symbols", []) if isinstance(data, dict) else data
-    except Exception as e:
-        print(f"[Error] Failed to parse {target_path}: {e}")
-        return []
+def load_symbols(universe: str = "curated"):
+    return get_symbol_store().list_symbols(universe=universe)
 
 def render_progress_bar(current: int, total: int, items_this_run: int, elapsed_this_run: float):
     """Renders an intuitive visual progress bar with percentage and accurate ETA."""
@@ -380,8 +370,9 @@ def parse_args():
     parser.add_argument("--force", "-f", action="store_true", help="Force fresh re-analysis of symbols (resets queue and cache)")
     parser.add_argument("--reset", action="store_true", help="Reset persistent queue status to pending and exit")
     parser.add_argument("--symbol", "-s", type=str, default="", help="Comma-separated stock symbol(s) to analyze (e.g. RELIANCE,TCS)")
-    parser.add_argument("--all-nse", action="store_true", help="Analyze all NSE stocks using symbols_nse_all.json (creates/updates if missing)")
-    parser.add_argument("--midcap-250", action="store_true", help="Analyze Top 250 Mid Cap stocks using symbols_midcap_250.json")
+    parser.add_argument("--all-nse", action="store_true", help="Analyze Nifty 100 / All NSE universe from Parquet")
+    parser.add_argument("--catalog", action="store_true", help="Analyze all 2,400+ NSE catalog stocks from Parquet")
+    parser.add_argument("--midcap-250", action="store_true", help="Analyze Midcap universe from Parquet")
     parser.add_argument("--symbols-file", type=str, default="", help="Path to custom symbols JSON file")
     parser.add_argument("--limit", type=int, default=0, help="Limit number of symbols to analyze from the list")
     parser.add_argument("--fast", action="store_true", help=argparse.SUPPRESS)  # legacy no-op: the engine is always rule-based
@@ -400,30 +391,27 @@ def main():
     print(f"  Timestamp: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print("=" * 80)
 
-    # Determine which symbols file to use
-    if args.midcap_250:
-        print("🏛️ Mode: Top 250 Mid Cap Stocks Analysis")
-        symbols_file = os.path.join(PROJECT_ROOT, "symbols_midcap_250.json")
+    # Determine which symbol universe to load from Parquet (`storage/symbols.parquet`)
+    if args.catalog:
+        print("🌐 Mode: Full NSE Catalog Analysis (storage/symbols.parquet)")
+        universe = "catalog"
+        is_all_nse_run = True
+    elif args.midcap_250:
+        print("🏛️ Mode: Midcap Universe Analysis (Parquet)")
+        universe = "midcap250"
         is_all_nse_run = False
     elif args.all_nse:
-        print("🌐 Mode: All NSE Stock Universe Analysis")
-        symbols_file = ALL_NSE_SYMBOLS_FILE_PATH
-        if not os.path.exists(symbols_file):
-            print("⏳ symbols_nse_all.json not found. Fetching full NSE listed equity list...")
-            ensure_nse_universe()
+        print("🌐 Mode: All NSE / Nifty 100 Universe Analysis (Parquet)")
+        universe = "all_nse"
         is_all_nse_run = True
-    elif args.symbols_file:
-        symbols_file = args.symbols_file
-        is_all_nse_run = "all" in os.path.basename(symbols_file).lower()
-        print(f"📁 Mode: Custom Symbols File ({symbols_file})")
     else:
-        symbols_file = SYMBOLS_FILE_PATH
+        universe = "curated"
         is_all_nse_run = False
-        print("📋 Mode: Curated Watchlist (symbols.json)")
+        print("📋 Mode: Curated Watchlist (storage/symbols.parquet)")
 
-    symbols_list = load_symbols(symbols_file)
+    symbols_list = load_symbols(universe=universe)
     if not symbols_list:
-        print(f"No stock symbols found in {symbols_file}.")
+        print(f"No stock symbols found in Parquet table for universe '{universe}'.")
         return
 
     # Filter target symbols if specified
@@ -431,7 +419,11 @@ def main():
         target_syms = {s.strip().upper() for s in args.symbol.split(",") if s.strip()}
         symbols_list = [s for s in symbols_list if s.get("symbol", "").upper() in target_syms]
         if not symbols_list:
-            print(f"Error: Specified symbol(s) '{args.symbol}' not found in {symbols_file}.")
+            # Also check full catalog in Parquet if not in current universe
+            all_cat = load_symbols(universe="catalog")
+            symbols_list = [s for s in all_cat if s.get("symbol", "").upper() in target_syms]
+        if not symbols_list:
+            print(f"Error: Specified symbol(s) '{args.symbol}' not found in storage/symbols.parquet.")
             return
         print(f"🎯 Filtered Targets ({len(symbols_list)}): {[s.get('symbol') for s in symbols_list]}")
 
@@ -441,7 +433,7 @@ def main():
         print(f"⏱️ Limit Applied: Analyzing first {len(symbols_list)} symbol(s)")
 
     if args.reset:
-        queue_mgr = ValkeyQueueManager()
+        queue_mgr = QueueManager()
         queue_mgr.reset_queue(symbols_list)
         print(f"✅ Reset queue to 'pending' for {len(symbols_list)} symbol(s). Exiting.")
         return
@@ -474,8 +466,8 @@ def main():
         pass
 
     try:
-        # Initialize Valkey / Persistent SQLite Queue Manager
-        queue_mgr = ValkeyQueueManager()
+        # Initialize Persistent SQLite Queue Manager
+        queue_mgr = QueueManager()
         cache_mgr = CacheManager()
 
         # Check existing queue status to determine whether to reset or resume
@@ -574,6 +566,18 @@ def main():
             symbol = task.get("symbol", "")
             task_id = task.get("_task_id")
             queue_mgr.mark_failed(symbol, task_id)
+            try:
+                from tools.daily_analysis_logger import log_stock_analysis
+                log_stock_analysis(
+                    symbol=symbol,
+                    company_name=task.get("name", ""),
+                    sector=task.get("sector", ""),
+                    elapsed_seconds=elapsed,
+                    status="TIMEOUT",
+                    error=f"Exceeded {SYMBOL_TIMEOUT_SECONDS}s wall-clock timeout",
+                )
+            except Exception:
+                pass
             completed_counter += 1
             items_this_run += 1
             prog_str = render_progress_bar(completed_counter, total_symbols, items_this_run, time.time() - pipeline_start_time)
@@ -591,39 +595,57 @@ def main():
             safe_print(f"⚠️ Error processing {symbol} ({elapsed:.1f}s): {err}")
             safe_print(f"   {prog_str}\n")
 
-        # Dequeue pending tasks from Valkey / SQLite queue
+        # Process each stock separately (dequeue -> fetch & analyze -> mark completed one by one)
         target_filter = [s["symbol"] for s in symbols_list] if args.symbol else None
-        pending_tasks = []
-        while True:
-            t = queue_mgr.dequeue_symbol(symbols_filter=target_filter)
-            if not t:
-                break
-            t["force_refresh"] = bool(args.force)
-            pending_tasks.append(t)
-
-        if pending_tasks:
-            print(
-                f"⚡ Processing {len(pending_tasks)} pending stock symbol(s) using {MAX_SYMBOL_WORKERS} "
-                f"recycled worker processes (recycle every {WORKER_RECYCLE_AFTER}, {SYMBOL_TIMEOUT_SECONDS}s timeout)...\n"
-            )
-            pool_ref = RecycledProcessPool(
-                max_workers=MAX_SYMBOL_WORKERS,
-                recycle_after=WORKER_RECYCLE_AFTER,
-                task_timeout=SYMBOL_TIMEOUT_SECONDS,
-                worker_fn=_analyze_symbol_in_worker,
-            )
-            pool_ref.run(
-                pending_tasks,
-                on_start=on_task_start,
-                on_complete=on_task_complete,
-                on_timeout=on_task_timeout,
-                on_error=on_task_error,
-            )
-            pool_ref = None
+        processed_any = False
+        if MAX_SYMBOL_WORKERS <= 1:
+            print(f"⚡ Processing stock symbols separately (1 stock at a time, {SYMBOL_TIMEOUT_SECONDS}s timeout)...\n")
+            while True:
+                task = queue_mgr.dequeue_symbol(symbols_filter=target_filter)
+                if not task:
+                    break
+                processed_any = True
+                task["force_refresh"] = bool(args.force)
+                on_task_start(task)
+                t0 = time.time()
+                try:
+                    summary = _analyze_symbol_in_worker(task)
+                    on_task_complete(task, summary, time.time() - t0)
+                except Exception as exc:
+                    on_task_error(task, exc, time.time() - t0)
         else:
+            pending_tasks = []
+            while True:
+                t = queue_mgr.dequeue_symbol(symbols_filter=target_filter)
+                if not t:
+                    break
+                t["force_refresh"] = bool(args.force)
+                pending_tasks.append(t)
+
+            if pending_tasks:
+                processed_any = True
+                print(
+                    f"⚡ Processing {len(pending_tasks)} pending stock symbol(s) using {MAX_SYMBOL_WORKERS} "
+                    f"recycled worker processes (recycle every {WORKER_RECYCLE_AFTER}, {SYMBOL_TIMEOUT_SECONDS}s timeout)...\n"
+                )
+                pool_ref = RecycledProcessPool(
+                    max_workers=MAX_SYMBOL_WORKERS,
+                    recycle_after=WORKER_RECYCLE_AFTER,
+                    task_timeout=SYMBOL_TIMEOUT_SECONDS,
+                    worker_fn=_analyze_symbol_in_worker,
+                )
+                pool_ref.run(
+                    pending_tasks,
+                    on_start=on_task_start,
+                    on_complete=on_task_complete,
+                    on_timeout=on_task_timeout,
+                    on_error=on_task_error,
+                )
+                pool_ref = None
+        if not processed_any:
             print(f"\n✨ All {total_symbols} queued stock tasks are already completed!")
 
-        # Always format and save full report from SQLite/Valkey cache
+        # Always format and save full report from cache/Parquet
         # --- Build Quick Picks section first (top of report, after header) ---
         quick_picks_md = build_quick_picks_section(symbols_list, results_dict, cache_mgr)
         report_markdown.append(quick_picks_md)

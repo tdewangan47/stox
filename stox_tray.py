@@ -2,8 +2,7 @@
 Stox Production Workstation — Windows System Tray Supervisor.
 
 Runs dashboard_server.py in production mode (AUTO_SCHEDULE=1, CATALYST_AUTO_SCAN=1),
-monitors Valkey availability with native Windows system-level balloon alerts when
-Valkey is offline, and provides a Taskbar / System Tray icon with quick actions.
+runs the Stox backend server in the background, and provides a Taskbar / System Tray icon with quick actions.
 """
 
 from __future__ import annotations
@@ -25,8 +24,6 @@ ICON_PATH = os.path.join(PROJECT_ROOT, "storage", "stox.ico")
 LOG_PATH = os.path.join(PROJECT_ROOT, "storage", "stox_production.log")
 DASHBOARD_URL = "http://127.0.0.1:8765"
 
-VALKEY_HOST = os.getenv("VALKEY_HOST", "localhost")
-VALKEY_PORT = int(os.getenv("VALKEY_PORT", "6379"))
 
 
 def ensure_stox_icon(path: str = ICON_PATH) -> str:
@@ -72,17 +69,6 @@ def ensure_stox_icon(path: str = ICON_PATH) -> str:
     return path
 
 
-def is_valkey_available(host: str = VALKEY_HOST, port: int = VALKEY_PORT, timeout: float = 1.5) -> bool:
-    """Probes Valkey TCP + PING cleanly."""
-    try:
-        with socket.create_connection((host, port), timeout=timeout) as sock:
-            sock.sendall(b"*1\r\n$4\r\nPING\r\n")
-            data = sock.recv(64)
-            return b"PONG" in data
-    except Exception:
-        return False
-
-
 # ---- Win32 System Tray Constants & Structs ----
 WM_USER = 0x0400
 WM_TRAYICON = WM_USER + 20
@@ -123,7 +109,6 @@ TPM_RIGHTBUTTON = 0x0002
 
 ID_OPEN = 1001
 ID_SCAN = 1002
-ID_VALKEY = 1003
 ID_RESTART = 1004
 ID_EXIT = 1005
 
@@ -192,7 +177,6 @@ class StoxTraySupervisor:
     MENU_ITEMS = [
         (ID_OPEN, "Open Stox Dashboard"),
         (ID_SCAN, "Run Catalyst Scan Now"),
-        (ID_VALKEY, "Check Valkey Status"),
         (ID_RESTART, "Restart Backend Server"),
         (0, None),
         (ID_EXIT, "Exit Stox"),
@@ -204,7 +188,6 @@ class StoxTraySupervisor:
         self.stop_event = threading.Event()
         self.hwnd = None
         self.hicon = None
-        self._last_valkey_state: bool | None = None
         self._menu_labels: dict[int, str] = {mid: lbl for mid, lbl in self.MENU_ITEMS if lbl}
 
         self.user32 = ctypes.windll.user32
@@ -353,29 +336,6 @@ class StoxTraySupervisor:
             if self.proc is None or self.proc.poll() is not None:
                 self._start_backend()
 
-            # 2. Check Valkey health and fire system-level alert if unavailable
-            valkey_ok = is_valkey_available()
-            if self._last_valkey_state is None:
-                if not valkey_ok:
-                    self.show_balloon(
-                        "Stox Alert: Valkey Offline",
-                        f"Valkey is not reachable on {VALKEY_HOST}:{VALKEY_PORT}. Running in SQLite fallback mode.",
-                        warning=True,
-                    )
-            elif self._last_valkey_state and not valkey_ok:
-                self.show_balloon(
-                    "Stox Alert: Valkey Disconnected",
-                    f"Lost connection to Valkey ({VALKEY_HOST}:{VALKEY_PORT}). Switched to SQLite fallback.",
-                    warning=True,
-                )
-            elif not self._last_valkey_state and valkey_ok:
-                self.show_balloon(
-                    "Stox: Valkey Connected",
-                    f"Valkey is online at {VALKEY_HOST}:{VALKEY_PORT}.",
-                    warning=False,
-                )
-            self._last_valkey_state = valkey_ok
-
             self.stop_event.wait(60)
 
     def _trigger_catalyst_scan(self) -> None:
@@ -460,13 +420,6 @@ class StoxTraySupervisor:
                 webbrowser.open(DASHBOARD_URL)
             elif cmd == ID_SCAN:
                 self._trigger_catalyst_scan()
-            elif cmd == ID_VALKEY:
-                ok = is_valkey_available()
-                self.show_balloon(
-                    "Stox Valkey Status",
-                    f"Valkey is ONLINE at {VALKEY_HOST}:{VALKEY_PORT}." if ok else f"Valkey is OFFLINE at {VALKEY_HOST}:{VALKEY_PORT} (using SQLite fallback).",
-                    warning=not ok,
-                )
             elif cmd == ID_RESTART:
                 self._stop_backend()
                 self._start_backend()

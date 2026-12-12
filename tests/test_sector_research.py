@@ -60,7 +60,7 @@ class TestSectorResearchEngine(unittest.TestCase):
     def setUp(self):
         self.tmpdir = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tmpdir.name, "test_cache.db")
-        self.cache = CacheManager(db_path=self.db_path, prefer_valkey=False)
+        self.cache = CacheManager(db_path=self.db_path)
 
     def tearDown(self):
         self.tmpdir.cleanup()

@@ -31,7 +31,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from config import SYMBOLS_FILE_PATH, VERBOSE_LOGGING
+from config import VERBOSE_LOGGING
+from storage.symbol_store import get_symbol_store
 from storage.cache_manager import CacheManager
 from tools.macro_tools import GlobalMacroEngine
 
@@ -713,11 +714,7 @@ class NewsSentimentEngine:
         os.makedirs(date_folder, exist_ok=True)
 
         if symbols is None:
-            if os.path.exists(SYMBOLS_FILE_PATH):
-                with open(SYMBOLS_FILE_PATH, "r", encoding="utf-8") as f:
-                    symbols = json.load(f).get("symbols", [])
-            else:
-                symbols = []
+            symbols = get_symbol_store().list_symbols(universe="curated")
 
         print(f"\n================================================================================")
         print(f"  📰 GENERATING DAILY NEWS REPORTS (2 FILES)")

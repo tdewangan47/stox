@@ -1,7 +1,7 @@
 """
 Real-Time Web Dashboard Server for NSE Multi-Agent Stock Predictor.
 Serves a rich glassmorphism UI at http://localhost:8765 and exposes real-time JSON API endpoints.
-Reads directly from SQLite (storage/cache.db) and Valkey queue.
+Reads directly from SQLite cache (storage/cache.db) and Parquet store.
 """
 
 import http.server
@@ -21,11 +21,11 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from config import (ENGINE_LABEL, SYMBOLS_FILE_PATH, CACHE_DB_PATH, MAX_CONCURRENT_TRIGGERS, DASHBOARD_HOST,
+from config import (ENGINE_LABEL, SYMBOLS_PARQUET_PATH, CACHE_DB_PATH, MAX_CONCURRENT_TRIGGERS, DASHBOARD_HOST,
                     QUOTE_SOURCES, QUOTE_POLL_SECONDS, AUTO_SCHEDULE, MAX_SYMBOL_WORKERS,
                     CATALYST_AUTO_SCAN, CATALYST_POLL_SECONDS)
 from storage.cache_manager import CacheManager
-from storage.queue_manager import ValkeyQueueManager
+from storage.queue_manager import QueueManager
 from tools.historical_data_tools import HistoricalDataEngine
 from tools.tech_tools import TechnicalAnalysisEngine
 from tools.events_tools import EventsEngine
@@ -49,7 +49,7 @@ from tools import events_bus
 
 PORT = int(os.getenv("DASHBOARD_PORT", "8765"))
 cache_mgr = CacheManager()
-queue_mgr = ValkeyQueueManager()
+queue_mgr = QueueManager()
 hist_engine = HistoricalDataEngine(cache_manager=cache_mgr)
 tech_engine = TechnicalAnalysisEngine(rag_engine=hist_engine, cache_manager=cache_mgr)
 events_engine = EventsEngine(cache_manager=cache_mgr)
@@ -302,6 +302,38 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
         parsed_path = urllib.parse.urlparse(self.path)
         path = parsed_path.path
 
+        if path == "/api/stats":
+            try:
+                from api.services import get_system_statistics
+                body = safe_json_dumps(get_system_statistics(cache_mgr, queue_mgr))
+                self.send_response(200)
+                self.send_header("Content-type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception as e:
+                self.send_error(500, str(e))
+            return
+
+        if path == "/api/logs":
+            try:
+                from api.services import get_daily_log_content
+                q_params = urllib.parse.parse_qs(parsed_path.query)
+                fname = (q_params.get("file", [""])[0] or "").strip() or None
+                try:
+                    tail = int(q_params.get("tail", ["300"])[0] or "300")
+                except ValueError:
+                    tail = 300
+                body = safe_json_dumps(get_daily_log_content(filename=fname, tail_lines=tail))
+                self.send_response(200)
+                self.send_header("Content-type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception as e:
+                self.send_error(500, str(e))
+            return
+
         if path == "/api/status":
             try:
                 q_status = queue_mgr.get_queue_status()
@@ -309,14 +341,7 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 raw_macro = cache_mgr.get_cached_macro(max_age_hours=24) or cache_mgr.get_cached_macro(max_age_hours=72)
                 macro_items = sort_macro_indicators(raw_macro)
 
-                valkey_ok = bool(getattr(cache_mgr, "use_valkey", False))
                 system_alerts = []
-                if not valkey_ok:
-                    system_alerts.append({
-                        "level": "warning",
-                        "code": "VALKEY_UNAVAILABLE",
-                        "message": "Valkey server is not reachable on localhost:6379. Running in SQLite fallback mode.",
-                    })
                 with _running_lock:
                     running_syms = sorted(_running_symbols)
                 sched_status = _scheduler.get_status() if _scheduler is not None else None
@@ -328,7 +353,6 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                     "running_symbols": running_syms,
                     "bulletin": shared_bulletin,
                     "macro_items": macro_items,
-                    "valkey_available": valkey_ok,
                     "catalyst_auto_scan": CATALYST_AUTO_SCAN,
                     "system_alerts": system_alerts,
                 }
@@ -352,10 +376,36 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
         elif path == "/api/stocks":
             try:
                 query = urllib.parse.parse_qs(parsed_path.query)
-                universe = query.get("universe", ["curated"])[0].lower().strip()
+                universe = query.get("universe", ["catalog"])[0].lower().strip()
                 if universe not in ("curated", "midcap250", "all_nse", "catalog"):
-                    universe = "curated"
+                    universe = "catalog"
                 full = query.get("full", [""])[0].lower() in ("1", "true", "yes")
+                limit_raw = query.get("limit", [""])[0].strip()
+                offset_raw = query.get("offset", ["0"])[0].strip()
+                search_q = query.get("search", [""])[0].strip() or None
+                verdict_q = query.get("verdict", [""])[0].strip() or None
+                tag_q = query.get("tag", [""])[0].strip() or None
+                sector_q = query.get("sector", [""])[0].strip() or None
+                if (not full) and (limit_raw or search_q or verdict_q or tag_q or sector_q):
+                    from storage.summary_store import get_summary_store
+                    s_store = get_summary_store()
+                    if s_store.ready:
+                        lim = max(1, min(500, int(limit_raw))) if limit_raw.isdigit() else 100
+                        off = max(0, int(offset_raw)) if offset_raw.isdigit() else 0
+                        rows = s_store.query_summaries(
+                            universe=universe,
+                            search=search_q,
+                            verdict=verdict_q,
+                            tag=tag_q,
+                            sector=sector_q,
+                            limit=lim,
+                            offset=off,
+                        )
+                        from api.services import summary_row_to_stock_payload
+                        q_statuses = queue_mgr.get_symbol_statuses() if queue_mgr else {}
+                        paged_items = [summary_row_to_stock_payload(r, q_statuses) for r in rows]
+                        self._send_json(200, safe_json_dumps(paged_items))
+                        return
                 self._send_json(200, get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe=universe, summary_only=not full))
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
                 raise
@@ -550,24 +600,8 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
 
         elif path.startswith("/api/macro-risk-shield"):
             try:
-                from tools.macro_tools import GlobalMacroEngine, compute_macro_sentiment
-                from tools.macro_risk_shield import build_macro_risk_shield
-                from tools.kite_portfolio import KitePortfolioEngine
-
-                macro_engine = GlobalMacroEngine(cache_mgr)
-                macro_res = macro_engine.fetch_macro_indicators(max_age_hours=12)
-                indicators = macro_res.get("indicators", [])
-                sentiment = compute_macro_sentiment(indicators)
-
-                holdings = []
-                try:
-                    port_engine = KitePortfolioEngine(cache_manager=cache_mgr)
-                    port_data = port_engine.evaluate_portfolio()
-                    holdings = port_data.get("holdings", [])
-                except Exception:
-                    pass
-
-                shield_data = build_macro_risk_shield(sentiment, holdings)
+                from api.services import get_macro_risk_shield_cached
+                shield_data = get_macro_risk_shield_cached(cache_mgr)
                 self._send_json(200, safe_json_dumps(shield_data))
             except Exception as e:
                 self._send_json(500, {"error": str(e), "risk_key": "UNAVAILABLE", "risk_label": "⚪ UNAVAILABLE"})
@@ -1221,11 +1255,6 @@ def start_dashboard_server(port=None, open_browser=True):
     if port is None:
         port = PORT
     os.makedirs(os.path.join(PROJECT_ROOT, "static"), exist_ok=True)
-    if not getattr(cache_mgr, "use_valkey", False):
-        events_bus.publish("system_alert", {
-            "level": "warning",
-            "message": "Valkey is not available on localhost:6379. Running in SQLite fallback mode.",
-        })
     for p in [port, port + 1, port + 2]:
         try:
             with ThreadedTCPServer((DASHBOARD_HOST, p), DashboardHandler) as httpd:

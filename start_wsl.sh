@@ -18,26 +18,11 @@ PORT="${DASHBOARD_PORT:-8765}"
 LOG_FILE="$REPO_ROOT/storage/stox_production.log"
 mkdir -p "$REPO_ROOT/storage"
 
-echo "[1/4] Stopping any existing dashboard_server.py..."
+echo "[1/3] Stopping any existing dashboard_server.py..."
 pkill -f "dashboard_server.py" 2>/dev/null || true
 sleep 0.5
 
-echo "[2/4] Checking Valkey/Redis on localhost:6379..."
-if ! (echo > /dev/tcp/127.0.0.1/6379) 2>/dev/null; then
-  if command -v valkey-server >/dev/null 2>&1; then
-    valkey-server --daemonize yes
-    echo "  Started valkey-server."
-  elif command -v redis-server >/dev/null 2>&1; then
-    redis-server --daemonize yes
-    echo "  Started redis-server."
-  else
-    echo "  Valkey/Redis not installed; running in SQLite fallback mode."
-  fi
-else
-  echo "  Valkey/Redis already running on 6379."
-fi
-
-echo "[3/4] Selecting Python environment..."
+echo "[2/3] Selecting Python environment..."
 if [[ -x "$REPO_ROOT/.venv-wsl/bin/python" ]]; then
   PYTHON="$REPO_ROOT/.venv-wsl/bin/python"
 elif [[ -x "$REPO_ROOT/.venv/bin/python" ]]; then
@@ -50,10 +35,17 @@ else
   "$PYTHON" -m pip install -r "$REPO_ROOT/requirements.txt"
 fi
 
-echo "[4/4] Starting Stox Dashboard Server (workers=${MAX_SYMBOL_WORKERS:-8})..."
+if ! "$PYTHON" -c "import duckdb" 2>/dev/null; then
+  echo "  Installing missing duckdb..."
+  "$PYTHON" -m pip install duckdb
+fi
+
+echo "[3/3] Starting Stox Dashboard Server (workers=${MAX_SYMBOL_WORKERS:-2}, parallel=${MAX_PARALLEL_WORKERS:-6}, timeout=${AGENT_TIMEOUT_SECONDS:-90}s)..."
 export AUTO_SCHEDULE="${AUTO_SCHEDULE:-1}"
 export CATALYST_AUTO_SCAN="${CATALYST_AUTO_SCAN:-1}"
-export MAX_SYMBOL_WORKERS="${MAX_SYMBOL_WORKERS:-8}"
+export MAX_SYMBOL_WORKERS="${MAX_SYMBOL_WORKERS:-2}"
+export MAX_PARALLEL_WORKERS="${MAX_PARALLEL_WORKERS:-6}"
+export AGENT_TIMEOUT_SECONDS="${AGENT_TIMEOUT_SECONDS:-90}"
 export POSTCLOSE_TWO_TIER="${POSTCLOSE_TWO_TIER:-1}"
 export PYTHONUNBUFFERED=1
 

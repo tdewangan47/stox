@@ -75,7 +75,7 @@ class TestCatalystAndCapProfiles(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tmp.name, "test_cat.db")
-        self.cache = CacheManager(db_path=self.db_path, prefer_valkey=False)
+        self.cache = CacheManager(db_path=self.db_path)
 
     def tearDown(self):
         self.tmp.cleanup()

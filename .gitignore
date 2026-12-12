@@ -5,6 +5,7 @@ __pycache__/
 
 # Virtual Environments
 .venv/
+.venv-wsl/
 venv/
 env/
 ENV/
@@ -22,6 +23,9 @@ storage/*.db-wal
 storage/*.db-shm
 storage/*.sqlite
 storage/*.sqlite3
+storage/*.parquet
+*.parquet
+storage/*.bak*
 
 # Generated Excel Data & Markdown Reports
 reports/

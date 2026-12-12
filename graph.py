@@ -112,8 +112,43 @@ class MultiAgentWorkflow:
         Executes all 6 analyst agents in parallel for maximum speed!
         """
         symbol = symbol.upper()
+        t0 = time.time()
         try:
-            return self._run_analysis_impl(symbol, company_name=company_name, sector=sector, force_refresh=force_refresh)
+            res = self._run_analysis_impl(symbol, company_name=company_name, sector=sector, force_refresh=force_refresh)
+            try:
+                from tools.daily_analysis_logger import log_stock_analysis
+                log_stock_analysis(
+                    symbol=symbol,
+                    company_name=company_name,
+                    sector=sector,
+                    result=res,
+                    elapsed_seconds=time.time() - t0,
+                    status="COMPLETED",
+                )
+            except Exception:
+                pass
+            try:
+                from storage.symbol_store import get_symbol_store
+                from storage.summary_store import get_summary_store, extract_summary_row
+                meta = get_symbol_store().get_symbol(symbol) or {"symbol": symbol, "name": company_name, "sector": sector}
+                get_summary_store().upsert_summary(extract_summary_row(symbol, sym_meta=meta, synth_res=res))
+            except Exception:
+                pass
+            return res
+        except Exception as exc:
+            try:
+                from tools.daily_analysis_logger import log_stock_analysis
+                log_stock_analysis(
+                    symbol=symbol,
+                    company_name=company_name,
+                    sector=sector,
+                    elapsed_seconds=time.time() - t0,
+                    status="FAILED",
+                    error=str(exc),
+                )
+            except Exception:
+                pass
+            raise
         finally:
             self._evict_symbol_candles(symbol)
 

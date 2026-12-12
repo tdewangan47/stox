@@ -18,7 +18,8 @@ from datetime import datetime
 from typing import Dict, Any, List, Optional, Tuple
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-from config import SYMBOLS_FILE_PATH, CACHE_DB_PATH, MIDCAP_250_SYMBOLS_FILE_PATH, ALL_NSE_SYMBOLS_FILE_PATH, NSE_CATALOG_FILE_PATH
+from config import SYMBOLS_PARQUET_PATH, CACHE_DB_PATH
+from storage.symbol_store import ParquetSymbolStore, get_symbol_store
 
 _CATALOG_LOCK = threading.Lock()
 _CATALOG_CACHE: Dict[str, Any] = {"loaded": False, "items": []}
@@ -303,50 +304,34 @@ def _load_local_nse_catalog() -> List[Dict[str, Any]]:
             return _CATALOG_CACHE["items"]
 
         catalog_map: Dict[str, Dict[str, Any]] = {}
-        sources = [
-            (NSE_CATALOG_FILE_PATH, "NSE Master Catalog", 2),
-            (ALL_NSE_SYMBOLS_FILE_PATH, "Nifty 100", 1),
-            (MIDCAP_250_SYMBOLS_FILE_PATH, "Nifty Midcap 100", 1),
-            (SYMBOLS_FILE_PATH, "Curated Watchlist", 0),
-        ]
-        for path, src_label, priority in sources:
-            if not path or not os.path.exists(path):
-                continue
-            try:
-                with open(path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                sym_list = data.get("symbols", []) if isinstance(data, dict) else []
-                for item in sym_list:
-                    sym = str(item.get("symbol") or "").upper().strip()
-                    if not sym:
-                        continue
-                    name = str(item.get("name") or sym).strip()
-                    sector = str(item.get("sector") or "Indian Equities").strip()
-                    sub_sector = str(item.get("sub_sector") or "").strip()
-                    exchange = str(item.get("exchange") or "NSE").upper().strip()
-                    prev = catalog_map.get(sym)
-                    if not prev:
-                        catalog_map[sym] = {
-                            "symbol": sym,
-                            "name": name,
-                            "sector": sector,
-                            "sub_sector": sub_sector,
-                            "exchange": exchange,
-                            "source": src_label,
-                            "priority": priority,
-                        }
-                    else:
-                        if name and (prev["name"] == sym or len(name) > len(prev["name"])):
-                            prev["name"] = name
-                        if sector and sector != "Indian Equities":
-                            prev["sector"] = sector
-                        if sub_sector and not prev.get("sub_sector"):
-                            prev["sub_sector"] = sub_sector
-                        prev["priority"] = min(prev["priority"], priority)
-                        if priority <= 1:
-                            prev["source"] = src_label
-            except Exception:
-                continue
+        try:
+            for item in get_symbol_store().list_symbols(universe="catalog"):
+                sym = str(item.get("symbol") or "").upper().strip()
+                if not sym:
+                    continue
+                name = str(item.get("name") or sym).strip()
+                sector = str(item.get("sector") or "Indian Equities").strip()
+                sub_sector = str(item.get("sub_sector") or "").strip()
+                exchange = str(item.get("exchange") or "NSE").upper().strip()
+                univs = item.get("universes") or []
+                src_label = (
+                    "Curated Watchlist" if "curated" in univs else
+                    "Nifty 100" if "all_nse" in univs else
+                    "Nifty Midcap 100" if "midcap250" in univs else
+                    "NSE Master Catalog"
+                )
+                priority = 0 if "curated" in univs else (1 if ("all_nse" in univs or "midcap250" in univs) else 2)
+                catalog_map[sym] = {
+                    "symbol": sym,
+                    "name": name,
+                    "sector": sector,
+                    "sub_sector": sub_sector,
+                    "exchange": exchange,
+                    "source": src_label,
+                    "priority": priority,
+                }
+        except Exception:
+            pass
 
         items = sorted(catalog_map.values(), key=lambda x: (x["priority"], x["symbol"]))
         _CATALOG_CACHE["items"] = items
@@ -356,20 +341,26 @@ def _load_local_nse_catalog() -> List[Dict[str, Any]]:
 
 def search_internet_symbols(
     query: str,
-    symbols_file: str = SYMBOLS_FILE_PATH,
+    symbols_file: str = SYMBOLS_PARQUET_PATH,
     limit: int = 30,
     allow_remote: bool = True,
 ) -> List[Dict[str, Any]]:
     """
-    Performs instant partial search across the local NSE equity catalog (~2,200+ stocks)
+    Performs instant partial search across the local NSE equity catalog (~2,400+ stocks)
     by symbol, company name, or sector, supplemented by Yahoo Finance live search when needed.
-    When query is empty, returns popular NSE stocks (prioritizing those not yet in symbols.json).
+    When query is empty, returns popular NSE stocks (prioritizing those not yet in the curated watchlist).
     """
     clean_query = (query or "").strip()
 
-    # Get set of already tracked symbols in symbols.json
+    # Get set of already tracked symbols in curated watchlist
     existing_symbols = set()
-    if os.path.exists(symbols_file):
+    if str(symbols_file).lower().endswith(".parquet"):
+        try:
+            store = ParquetSymbolStore(symbols_file) if os.path.abspath(symbols_file) != os.path.abspath(SYMBOLS_PARQUET_PATH) else get_symbol_store()
+            existing_symbols = {str(s.get("symbol") or "").upper().strip() for s in store.list_symbols(universe="curated")}
+        except Exception:
+            pass
+    elif os.path.exists(symbols_file):
         try:
             with open(symbols_file, "r", encoding="utf-8") as f:
                 s_data = json.load(f)
@@ -572,45 +563,22 @@ def _lookup_index_membership(symbol: str) -> Tuple[List[str], Dict[str, str]]:
     index_tags: List[str] = []
     local_meta: Dict[str, str] = {"name": "", "sector": ""}
 
-    index_sources = [
-        (ALL_NSE_SYMBOLS_FILE_PATH, "Nifty 100"),
-        (MIDCAP_250_SYMBOLS_FILE_PATH, "Midcap 100"),
-    ]
-    for path, idx_tag in index_sources:
-        if not path or not os.path.exists(path):
-            continue
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            for item in data.get("symbols", []) if isinstance(data, dict) else []:
-                if str(item.get("symbol") or "").upper().strip() == clean_sym:
-                    if idx_tag not in index_tags:
-                        index_tags.append(idx_tag)
-                    item_name = str(item.get("name") or "").strip()
-                    item_sec = str(item.get("sector") or "").strip()
-                    if item_name and (not local_meta["name"] or len(item_name) > len(local_meta["name"])):
-                        local_meta["name"] = item_name
-                    if not _is_generic_sector(item_sec) and not local_meta["sector"]:
-                        local_meta["sector"] = item_sec
-                    break
-        except Exception:
-            continue
-
-    if NSE_CATALOG_FILE_PATH and os.path.exists(NSE_CATALOG_FILE_PATH):
-        try:
-            with open(NSE_CATALOG_FILE_PATH, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            for item in data.get("symbols", []) if isinstance(data, dict) else []:
-                if str(item.get("symbol") or "").upper().strip() == clean_sym:
-                    item_name = str(item.get("name") or "").strip()
-                    item_sec = str(item.get("sector") or "").strip()
-                    if item_name and not local_meta["name"]:
-                        local_meta["name"] = item_name
-                    if not _is_generic_sector(item_sec) and not local_meta["sector"]:
-                        local_meta["sector"] = item_sec
-                    break
-        except Exception:
-            pass
+    try:
+        rec = get_symbol_store().get_symbol(clean_sym)
+        if rec:
+            univs = rec.get("universes") or []
+            if "all_nse" in univs:
+                index_tags.append("Nifty 100")
+            if "midcap250" in univs:
+                index_tags.append("Midcap 100")
+            item_name = str(rec.get("name") or "").strip()
+            item_sec = str(rec.get("sector") or "").strip()
+            if item_name:
+                local_meta["name"] = item_name
+            if not _is_generic_sector(item_sec):
+                local_meta["sector"] = item_sec
+    except Exception:
+        pass
 
     if not local_meta["name"] or not local_meta["sector"]:
         try:
@@ -885,7 +853,7 @@ def add_symbol_to_json(
     name: str = "",
     sector: str = "",
     exchange: str = "NSE",
-    symbols_file: str = SYMBOLS_FILE_PATH,
+    symbols_file: str = SYMBOLS_PARQUET_PATH,
     db_path: str = CACHE_DB_PATH,
     queue_manager=None,
     sub_sector: str = "",
@@ -893,12 +861,67 @@ def add_symbol_to_json(
     allow_remote: bool = True,
 ) -> Dict[str, Any]:
     """
-    Inserts a new verified stock symbol into symbols.json in alphabetical order with
-    enriched sector, sub_sector, and tags, and registers it in the SQLite/Valkey queue.
+    Inserts a new verified stock symbol into `storage/symbols.parquet` (or a JSON file if given)
+    with enriched sector, sub_sector, and tags, and registers it in the SQLite queue.
     """
     clean_sym = symbol.upper().replace(".NS", "").replace(".BO", "").strip()
     if not clean_sym:
         return {"status": "error", "message": "Symbol cannot be empty."}
+
+    is_parquet = str(symbols_file).lower().endswith(".parquet")
+    if is_parquet:
+        store = ParquetSymbolStore(symbols_file) if os.path.abspath(symbols_file) != os.path.abspath(SYMBOLS_PARQUET_PATH) else get_symbol_store()
+        existing_curated = store.list_symbols(universe="curated")
+        for item in existing_curated:
+            if str(item.get("symbol") or "").upper().strip() == clean_sym:
+                return {
+                    "status": "exists",
+                    "symbol": clean_sym,
+                    "name": item.get("name", clean_sym),
+                    "sector": item.get("sector", "Other / diversified"),
+                    "sub_sector": item.get("sub_sector", ""),
+                    "tags": item.get("tags", []),
+                    "message": f"Symbol {clean_sym} is already in symbols.parquet.",
+                }
+        clean_exchange = exchange.strip().upper() if exchange and exchange.strip() else "NSE"
+        resolved = resolve_symbol_metadata(
+            symbol=clean_sym,
+            name=name,
+            sector=sector,
+            sub_sector=sub_sector,
+            tags=tags,
+            exchange=clean_exchange,
+            db_path=db_path,
+            allow_remote=allow_remote,
+        )
+        new_stock = {
+            "symbol": clean_sym,
+            "name": resolved["name"],
+            "sector": resolved["sector"],
+            "sub_sector": resolved["sub_sector"],
+            "exchange": clean_exchange,
+            "tags": resolved["tags"],
+        }
+        store.upsert_symbol(new_stock, universe="curated")
+        _invalidate_catalog_cache()
+        try:
+            if queue_manager is not None:
+                queue_manager.enqueue_symbols([new_stock], force=False)
+            else:
+                from storage.queue_manager import QueueManager
+                QueueManager(db_path=db_path).enqueue_symbols([new_stock], force=False)
+        except Exception:
+            pass
+        return {
+            "status": "added",
+            "symbol": clean_sym,
+            "name": new_stock["name"],
+            "sector": new_stock["sector"],
+            "sub_sector": new_stock["sub_sector"],
+            "tags": new_stock["tags"],
+            "total_symbols": store.count("curated"),
+            "message": f"Successfully added {clean_sym} to symbols.parquet.",
+        }
 
     symbols_data: Dict[str, Any] = {"symbols": []}
     if os.path.exists(symbols_file):
@@ -951,13 +974,13 @@ def add_symbol_to_json(
     _atomic_write_json(symbols_file, symbols_data)
     _invalidate_catalog_cache()
 
-    # Register in Valkey queue if available, otherwise fallback to SQLite queue
+    # Register in SQLite queue
     try:
         if queue_manager is not None:
             queue_manager.enqueue_symbols([new_stock], force=False)
         else:
-            from storage.queue_manager import ValkeyQueueManager
-            qm = ValkeyQueueManager(db_path=db_path)
+            from storage.queue_manager import QueueManager
+            qm = QueueManager(db_path=db_path)
             qm.enqueue_symbols([new_stock], force=False)
     except Exception as e:
         print(f"Notice: Could not insert {clean_sym} into queue: {e}")
@@ -990,13 +1013,35 @@ def add_symbol_to_json(
 
 def remove_symbol_from_json(
     symbol: str,
-    symbols_file: str = SYMBOLS_FILE_PATH,
+    symbols_file: str = SYMBOLS_PARQUET_PATH,
     db_path: str = CACHE_DB_PATH
 ) -> Dict[str, Any]:
     """
-    Removes a symbol from symbols.json and persistent queue.
+    Removes a symbol from `storage/symbols.parquet` (or a JSON file if given) and persistent queue.
     """
     clean_sym = symbol.upper().replace(".NS", "").replace(".BO", "").strip()
+    if str(symbols_file).lower().endswith(".parquet"):
+        store = ParquetSymbolStore(symbols_file) if os.path.abspath(symbols_file) != os.path.abspath(SYMBOLS_PARQUET_PATH) else get_symbol_store()
+        removed = store.remove_symbol(clean_sym, universe="curated")
+        if not removed:
+            return {"status": "not_found", "message": f"Symbol {clean_sym} not found in symbols.parquet."}
+        _invalidate_catalog_cache()
+        try:
+            from storage.queue_manager import QueueManager
+            QueueManager(db_path=db_path).remove_symbol(clean_sym)
+        except Exception:
+            pass
+        try:
+            from tools import events_bus
+            events_bus.publish("symbol_removed", {"symbol": clean_sym, "message": f"Removed {clean_sym} from Watchlist."})
+        except Exception:
+            pass
+        return {
+            "status": "removed",
+            "symbol": clean_sym,
+            "total_symbols": store.count("curated"),
+            "message": f"Successfully removed {clean_sym} from symbols.parquet.",
+        }
     if not os.path.exists(symbols_file):
         return {"status": "error", "message": "symbols.json not found."}
 
@@ -1017,10 +1062,10 @@ def remove_symbol_from_json(
     _atomic_write_json(symbols_file, symbols_data)
     _invalidate_catalog_cache()
 
-    # Clean from queue (Valkey if available, else SQLite)
+    # Clean from queue
     try:
-        from storage.queue_manager import ValkeyQueueManager
-        qm = ValkeyQueueManager(db_path=db_path)
+        from storage.queue_manager import QueueManager
+        qm = QueueManager(db_path=db_path)
         qm.remove_symbol(clean_sym)
     except Exception:
         pass
@@ -1060,12 +1105,21 @@ def update_symbol_tags(
     add_tags: Optional[List[str]] = None,
     remove_tags: Optional[List[str]] = None,
     set_tags: Optional[List[str]] = None,
-    symbols_file: str = SYMBOLS_FILE_PATH,
+    symbols_file: str = SYMBOLS_PARQUET_PATH,
 ) -> Dict[str, Any]:
-    """Add, remove, or replace logical tags for one or more symbols in symbols.json."""
+    """Add, remove, or replace logical tags for one or more symbols in `storage/symbols.parquet`."""
     target_syms = {str(s or "").upper().strip() for s in (symbols or []) if str(s or "").strip()}
     if not target_syms:
         return {"status": "error", "message": "No symbols provided."}
+    if str(symbols_file).lower().endswith(".parquet"):
+        store = ParquetSymbolStore(symbols_file) if os.path.abspath(symbols_file) != os.path.abspath(SYMBOLS_PARQUET_PATH) else get_symbol_store()
+        updated = store.update_tags(
+            list(target_syms),
+            add_tags=_normalize_tags(add_tags),
+            remove_tags=_normalize_tags(remove_tags),
+            set_tags=_normalize_tags(set_tags) if set_tags is not None else None,
+        )
+        return {"status": "ok", "updated": updated, "message": f"Updated tags for {updated} symbol(s)."}
     if not os.path.exists(symbols_file):
         return {"status": "error", "message": "symbols.json not found."}
 
@@ -1107,12 +1161,21 @@ def update_symbol_tags(
 
 def delete_tag_globally(
     tag: str,
-    symbols_file: str = SYMBOLS_FILE_PATH,
+    symbols_file: str = SYMBOLS_PARQUET_PATH,
 ) -> Dict[str, Any]:
-    """Remove a tag from all symbols in symbols.json."""
+    """Remove a tag from all symbols in `storage/symbols.parquet`."""
     clean_tag = str(tag or "").strip()
     if not clean_tag:
         return {"status": "error", "message": "Tag name is required."}
+    if str(symbols_file).lower().endswith(".parquet"):
+        store = ParquetSymbolStore(symbols_file) if os.path.abspath(symbols_file) != os.path.abspath(SYMBOLS_PARQUET_PATH) else get_symbol_store()
+        removed_from = store.delete_tag(clean_tag)
+        return {
+            "status": "ok",
+            "tag": clean_tag,
+            "removed_from": removed_from,
+            "message": f"Removed tag '{clean_tag}' from {removed_from} symbol(s).",
+        }
     if not os.path.exists(symbols_file):
         return {"status": "error", "message": "symbols.json not found."}
 

@@ -2,8 +2,8 @@
 .SYNOPSIS
     Interactive Multi-Agent Analysis, Update & Report Generation Runner for NSE Stock Predictor.
 .DESCRIPTION
-    1. Checks dependencies and background services (Valkey, Zerodha Kite Connect, Dashboard).
-    2. Interactive Wizard: Prompt for Valkey wait, Zerodha login, and Analysis parameters (Complete Fresh vs Incremental).
+    1. Checks dependencies and background services (Zerodha Kite Connect, Dashboard).
+    2. Interactive Wizard: Prompt for Zerodha login and Analysis parameters (Complete Fresh vs Incremental).
     3. Syncs split-adjusted historical data and updates Excel dataset.
     4. Runs the multi-agent analysis workflow (deterministic, no LLM) and outputs prediction reports.
     5. Evaluates portfolio holdings and generates long-term / swing diagnostics.
@@ -86,71 +86,7 @@ else {
 }
 
 # -----------------------------------------------------------------------------
-# STEP 2: Valkey / Redis Service Check (with Interactive Wait Option)
-# -----------------------------------------------------------------------------
-Write-Host ""
-Write-Host "[2/5] Checking Queue and Caching Services (Valkey on port 6379)..." -ForegroundColor Yellow
-
-function Test-ValkeySocket {
-    try {
-        $socket = New-Object System.Net.Sockets.TcpClient
-        $iar = $socket.BeginConnect("127.0.0.1", 6379, $null, $null)
-        $waitOk = $iar.AsyncWaitHandle.WaitOne(800, $false)
-        if ($waitOk -and $socket.Connected) {
-            $socket.EndConnect($iar)
-            $socket.Close()
-            return $true
-        }
-        $socket.Close()
-        return $false
-    }
-    catch {
-        return $false
-    }
-}
-
-$valkeyUp = Test-ValkeySocket
-
-if ($valkeyUp) {
-    Write-Host "   [OK] Valkey/Redis server active on localhost:6379" -ForegroundColor Green
-}
-else {
-    Write-Host "   [WARN] Valkey server is NOT running on localhost:6379." -ForegroundColor Yellow
-    if ($isInteractive) {
-        Write-Host ""
-        Write-Host "   Queue Server Options:" -ForegroundColor Cyan
-        Write-Host "   [W] Wait for Valkey (starts polling; launch valkey-server in another terminal)" -ForegroundColor White
-        Write-Host "   [C] Continue with resilient SQLite task queue (Default)" -ForegroundColor White
-        $vChoice = Read-Host "   Select [W/C] (Default: C)"
-
-        if ($vChoice -match "^[wW]") {
-            Write-Host "   Waiting for Valkey server on localhost:6379... (Press Ctrl+C to cancel)" -ForegroundColor Yellow
-            $elapsedWait = 0
-            while (-not (Test-ValkeySocket)) {
-                Start-Sleep -Seconds 2
-                $elapsedWait += 2
-                Write-Host "      Waiting for Valkey connection ($elapsedWait seconds elapsed)..." -ForegroundColor DarkGray
-                if ($elapsedWait -ge 90) {
-                    Write-Host "   [WARN] Wait timeout reached (90s). Falling back to SQLite queue." -ForegroundColor DarkYellow
-                    break
-                }
-            }
-            if (Test-ValkeySocket) {
-                Write-Host "   [OK] Valkey server connected successfully on localhost:6379!" -ForegroundColor Green
-                $valkeyUp = $true
-            }
-        }
-        else {
-            Write-Host "   Continuing with persistent SQLite task queue." -ForegroundColor DarkGray
-        }
-    }
-    else {
-        Write-Host "   Falling back to persistent SQLite task queue (storage/cache.db)." -ForegroundColor DarkGray
-    }
-}
-
-# -----------------------------------------------------------------------------
-# STEP 3: Zerodha Kite Connect Check (with Interactive Login Option)
+# STEP 2: Zerodha Kite Connect Check (with Interactive Login Option)
 # -----------------------------------------------------------------------------
 Write-Host ""
 Write-Host "[3/5] Checking Zerodha Kite Connect Integration (Advisory Read-Only)..." -ForegroundColor Yellow

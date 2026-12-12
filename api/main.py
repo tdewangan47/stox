@@ -28,11 +28,11 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 from config import (
-    CACHE_DB_PATH, ENGINE_LABEL, SYMBOLS_FILE_PATH, DASHBOARD_HOST,
+    CACHE_DB_PATH, ENGINE_LABEL, SYMBOLS_PARQUET_PATH, DASHBOARD_HOST,
     QUOTE_SOURCES, QUOTE_POLL_SECONDS, AUTO_SCHEDULE, MAX_SYMBOL_WORKERS
 )
 from storage.cache_manager import CacheManager
-from storage.queue_manager import ValkeyQueueManager
+from storage.queue_manager import QueueManager
 from graph import MultiAgentWorkflow
 from tools.historical_data_tools import HistoricalDataEngine
 from tools.tech_tools import TechnicalAnalysisEngine
@@ -51,7 +51,7 @@ from api.ws import websocket_endpoint, manager as ws_manager
 # ===================================================================================== Singletons
 
 cache_mgr = CacheManager()
-queue_mgr = ValkeyQueueManager()
+queue_mgr = QueueManager()
 hist_engine = HistoricalDataEngine(cache_manager=cache_mgr)
 tech_engine = TechnicalAnalysisEngine(rag_engine=hist_engine, cache_manager=cache_mgr)
 events_engine = EventsEngine(cache_manager=cache_mgr)

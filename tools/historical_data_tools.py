@@ -24,10 +24,10 @@ if PROJECT_ROOT not in sys.path:
 
 # Try to import optional modules, but don't fail if missing
 try:
-    from config import CACHE_DB_PATH, SYMBOLS_FILE_PATH, HISTORICAL_EXCEL_PATH, REPORTS_DIR
+    from config import CACHE_DB_PATH, SYMBOLS_PARQUET_PATH, HISTORICAL_EXCEL_PATH, REPORTS_DIR
 except ImportError:
     CACHE_DB_PATH = "stox.db"
-    SYMBOLS_FILE_PATH = "symbols.json"
+    SYMBOLS_PARQUET_PATH = "storage/symbols.parquet"
     HISTORICAL_EXCEL_PATH = "reports/NSE_Historical_Data.xlsx"
     REPORTS_DIR = "reports"
 
@@ -910,18 +910,13 @@ class HistoricalDataEngine:
 
 def main():
     import argparse
-    from tools.nse_universe import ensure_nse_universe
-    try:
-        from config import ALL_NSE_SYMBOLS_FILE_PATH
-    except ImportError:
-        ALL_NSE_SYMBOLS_FILE_PATH = "symbols_nse_all.json"
+    from storage.symbol_store import get_symbol_store
 
     parser = argparse.ArgumentParser(description="Reliable Historical Data Sync & Excel Export")
     parser.add_argument("--sync", action="store_true", help="Download/update historical candles from reliable source")
     parser.add_argument("--excel", action="store_true", help="Export historical database to Excel (.xlsx)")
     parser.add_argument("--force", action="store_true", help="Force re-download even if cache is fresh")
-    parser.add_argument("--all-nse", action="store_true", help="Sync all NSE stocks from symbols_nse_all.json")
-    parser.add_argument("--symbols-file", type=str, default="", help="Path to custom symbols JSON file")
+    parser.add_argument("--all-nse", action="store_true", help="Sync all NSE stocks from Parquet symbol store")
     parser.add_argument("--report-failures", action="store_true", help="Show ticker failure tracker summary + unavailable symbols")
     parser.add_argument("--max-sheets", type=int, default=50, help="Max individual stock sheets in Excel export (default: 50)")
     args = parser.parse_args()
@@ -946,22 +941,11 @@ def main():
             print(f"Could not load failure tracker: {e}")
         return
 
-    if args.all_nse:
-        sym_file = ALL_NSE_SYMBOLS_FILE_PATH
-        if not os.path.exists(sym_file):
-            ensure_nse_universe()
-    elif args.symbols_file:
-        sym_file = args.symbols_file
-    else:
-        sym_file = SYMBOLS_FILE_PATH
-
-    if not os.path.exists(sym_file):
-        print(f"Error: {sym_file} not found.")
+    universe = "all_nse" if args.all_nse else "curated"
+    symbols = get_symbol_store().list_symbols(universe=universe)
+    if not symbols:
+        print(f"Error: No symbols found in Parquet store for universe '{universe}'.")
         return
-
-    with open(sym_file, "r", encoding="utf-8") as f:
-        symbols_data = json.load(f)
-        symbols = symbols_data.get("symbols", []) if isinstance(symbols_data, dict) else symbols_data
 
     # Default action: sync and export if no flags provided
     do_sync = args.sync or (not args.sync and not args.excel)
