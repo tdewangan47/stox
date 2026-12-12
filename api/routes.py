@@ -875,10 +875,65 @@ async def activity_feed(request: Request) -> Response:
         return _json_response({"error": str(e), "events": []}, status_code=500)
 
 
+async def manage_stocks_list(request: Request) -> Response:
+    """GET /api/manage-stocks: Full linear list of all DB stocks with active/disabled status."""
+    try:
+        from storage.symbol_store import get_symbol_store
+        store = get_symbol_store()
+        all_rows = store.list_symbols(universe="catalog", active_only=False)
+        active_count = sum(1 for r in all_rows if r.get("active", True))
+        total_count = len(all_rows)
+        return _json_response({
+            "stocks": all_rows,
+            "total_count": total_count,
+            "active_count": active_count,
+            "disabled_count": total_count - active_count,
+        })
+    except Exception as e:
+        return _json_response({"error": str(e), "stocks": []}, status_code=500)
+
+
+async def manage_stocks_toggle(request: Request) -> Response:
+    """POST /api/manage-stocks/toggle: Enable/disable one, many, or all stocks in SQLite."""
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            return _json_response({"error": "Invalid JSON body"}, status_code=400)
+
+        from storage.symbol_store import get_symbol_store
+        store = get_symbol_store()
+        active = bool(body.get("active", True))
+
+        if body.get("all") is True:
+            updated = store.set_all_active(active)
+        elif isinstance(body.get("symbols"), list):
+            updated = store.set_active_bulk(body["symbols"], active)
+        elif body.get("symbol"):
+            ok = store.set_active(str(body["symbol"]), active)
+            updated = 1 if ok else 0
+        else:
+            return _json_response({"error": "Provide 'symbol', 'symbols', or 'all': true"}, status_code=400)
+
+        active_count = store.count(universe="catalog", active_only=True)
+        total_count = store.count(universe="catalog", active_only=False)
+        return _json_response({
+            "ok": True,
+            "updated": updated,
+            "active": active,
+            "total_count": total_count,
+            "active_count": active_count,
+            "disabled_count": total_count - active_count,
+        })
+    except Exception as e:
+        return _json_response({"error": str(e)}, status_code=500)
+
+
 # Route definitions
 routes = [
     Route("/api/status", endpoint=status, methods=["GET"]),
     Route("/api/stocks", endpoint=stocks, methods=["GET"]),
+    Route("/api/manage-stocks", endpoint=manage_stocks_list, methods=["GET"]),
+    Route("/api/manage-stocks/toggle", endpoint=manage_stocks_toggle, methods=["POST"]),
     Route("/api/stock/{symbol}", endpoint=stock_detail, methods=["GET"]),
     Route("/api/quotes", endpoint=quotes, methods=["GET"]),
     Route("/api/accuracy", endpoint=accuracy, methods=["GET"]),

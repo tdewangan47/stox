@@ -119,8 +119,8 @@ def safe_print(*args, **kwargs):
     except Exception:
         pass
 
-def load_symbols(universe: str = "curated"):
-    return get_symbol_store().list_symbols(universe=universe)
+def load_symbols(universe: str = "catalog", active_only: bool = True):
+    return get_symbol_store().list_symbols(universe=universe, active_only=active_only)
 
 def render_progress_bar(current: int, total: int, items_this_run: int, elapsed_this_run: float):
     """Renders an intuitive visual progress bar with percentage and accurate ETA."""
@@ -405,13 +405,13 @@ def main():
         universe = "all_nse"
         is_all_nse_run = True
     else:
-        universe = "curated"
-        is_all_nse_run = False
-        print("📋 Mode: Curated Watchlist (storage/symbols.parquet)")
+        universe = "catalog"
+        is_all_nse_run = True
+        print("📋 Mode: Active DB Stocks (SQLite 'stocks' table, active=1)")
 
-    symbols_list = load_symbols(universe=universe)
+    symbols_list = load_symbols(universe=universe, active_only=True)
     if not symbols_list:
-        print(f"No stock symbols found in Parquet table for universe '{universe}'.")
+        print(f"No active stock symbols found in database for universe '{universe}'.")
         return
 
     # Filter target symbols if specified
@@ -419,11 +419,11 @@ def main():
         target_syms = {s.strip().upper() for s in args.symbol.split(",") if s.strip()}
         symbols_list = [s for s in symbols_list if s.get("symbol", "").upper() in target_syms]
         if not symbols_list:
-            # Also check full catalog in Parquet if not in current universe
-            all_cat = load_symbols(universe="catalog")
+            # Also check all DB stocks (including disabled) when explicitly requested via --symbol
+            all_cat = load_symbols(universe="catalog", active_only=False)
             symbols_list = [s for s in all_cat if s.get("symbol", "").upper() in target_syms]
         if not symbols_list:
-            print(f"Error: Specified symbol(s) '{args.symbol}' not found in storage/symbols.parquet.")
+            print(f"Error: Specified symbol(s) '{args.symbol}' not found in database.")
             return
         print(f"🎯 Filtered Targets ({len(symbols_list)}): {[s.get('symbol') for s in symbols_list]}")
 

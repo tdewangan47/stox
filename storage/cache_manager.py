@@ -57,8 +57,12 @@ class CacheManager:
         with self._get_connection() as conn:
             cursor = conn.cursor()
             
-            # WAL lets the dashboard read while analysis workers write (persistent DB setting)
-            cursor.execute("PRAGMA journal_mode=WAL")
+            # WAL is unsafe on WSL /mnt/* (9P) mounts due to missing mmap locking; use DELETE there
+            _jmode = "DELETE" if os.path.abspath(self.db_path).startswith("/mnt/") else "WAL"
+            try:
+                cursor.execute(f"PRAGMA journal_mode={_jmode}")
+            except sqlite3.OperationalError:
+                pass
 
             # Drop legacy/unused tables if present (check first: DROP takes a write lock every start)
             for obsolete_tbl in ("bhavcopy_cache", "tech_cache"):

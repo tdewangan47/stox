@@ -141,12 +141,12 @@ def safe_json_dumps(obj) -> bytes:
     return json.dumps(obj, cls=NaNSafeEncoder).encode("utf-8")
 
 
-def _load_symbols_list(universe: str = "curated"):
-    """Load symbols list from Parquet symbol store (`storage/symbols.parquet`)."""
+def _load_symbols_list(universe: str = "catalog", active_only: bool = True):
+    """Load linear symbols list from SQLite `stocks` table (active=1 by default)."""
     try:
-        return get_symbol_store().list_symbols(universe=universe or "curated")
+        return get_symbol_store().list_symbols(universe=universe or "catalog", active_only=active_only)
     except Exception as e:
-        print(f"⚠️ [Services] Could not load symbols from Parquet ({universe}): {e}", flush=True)
+        print(f"⚠️ [Services] Could not load symbols from SQLite ({universe}): {e}", flush=True)
         return []
 
 
@@ -156,24 +156,13 @@ def load_active_monitored_symbols(
 ) -> List[Dict[str, Any]]:
     """
     Deduplicated active universe for QuotePoller & Scheduler:
-    curated + all_nse + midcap250 from `storage/symbols.parquet` + local Kite holdings snapshot (if present).
+    All active=1 stocks from SQLite `stocks` table + local Kite holdings snapshot (if present).
     """
     seen: Dict[str, Dict[str, Any]] = {}
-    for item in _load_symbols_list("curated"):
+    for item in _load_symbols_list("catalog", active_only=True):
         sym = str(item.get("symbol") or "").upper().strip()
         if sym and sym not in seen:
             seen[sym] = dict(item, symbol=sym)
-
-    for item in _load_symbols_list("all_nse"):
-        sym = str(item.get("symbol") or "").upper().strip()
-        if sym and sym not in seen:
-            seen[sym] = dict(item, symbol=sym)
-
-    if include_midcap:
-        for item in _load_symbols_list("midcap250"):
-            sym = str(item.get("symbol") or "").upper().strip()
-            if sym and sym not in seen:
-                seen[sym] = dict(item, symbol=sym)
 
     if include_holdings:
         holdings_path = os.path.join(PROJECT_ROOT, "storage", "my_holdings.json")

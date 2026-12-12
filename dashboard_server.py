@@ -373,6 +373,23 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 self.wfile.write(err_body)
             return
 
+        elif path == "/api/manage-stocks":
+            try:
+                from storage.symbol_store import get_symbol_store
+                store = get_symbol_store()
+                all_rows = store.list_symbols(universe="catalog", active_only=False)
+                active_count = sum(1 for r in all_rows if r.get("active", True))
+                total_count = len(all_rows)
+                self._send_json(200, {
+                    "stocks": all_rows,
+                    "total_count": total_count,
+                    "active_count": active_count,
+                    "disabled_count": total_count - active_count,
+                })
+            except Exception as e:
+                self._send_json(500, {"error": str(e), "stocks": []})
+            return
+
         elif path == "/api/stocks":
             try:
                 query = urllib.parse.parse_qs(parsed_path.query)
@@ -1070,6 +1087,38 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 return
 
             self._send_json(200, remove_symbol_from_json(symbol=sym))
+            return
+
+        elif parsed_path.path == "/api/manage-stocks/toggle":
+            req_data = self._read_json_body()
+            if req_data is None:
+                return
+            try:
+                from storage.symbol_store import get_symbol_store
+                store = get_symbol_store()
+                active = bool(req_data.get("active", True))
+                if req_data.get("all") is True:
+                    updated = store.set_all_active(active)
+                elif isinstance(req_data.get("symbols"), list):
+                    updated = store.set_active_bulk(req_data["symbols"], active)
+                elif req_data.get("symbol"):
+                    ok = store.set_active(str(req_data["symbol"]), active)
+                    updated = 1 if ok else 0
+                else:
+                    self._send_json(400, {"error": "Provide 'symbol', 'symbols', or 'all': true"})
+                    return
+                active_count = store.count(universe="catalog", active_only=True)
+                total_count = store.count(universe="catalog", active_only=False)
+                self._send_json(200, {
+                    "ok": True,
+                    "updated": updated,
+                    "active": active,
+                    "total_count": total_count,
+                    "active_count": active_count,
+                    "disabled_count": total_count - active_count,
+                })
+            except Exception as e:
+                self._send_json(500, {"error": str(e)})
             return
 
         elif parsed_path.path == "/api/tags/update":

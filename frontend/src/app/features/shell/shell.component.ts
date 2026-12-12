@@ -3,7 +3,7 @@
  * Views: 'watchlist' (existing dashboard) | 'screener' (Pattern Screener).
  */
 
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, HostListener, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TickerBarComponent } from './ticker-bar.component';
 import { HeaderComponent, AppView } from './header.component';
@@ -16,6 +16,7 @@ import { TagManagerComponent } from '../tags/tag-manager.component';
 import { SignalHistoryComponent } from '../history/signal-history.component';
 import { Swing5dComponent } from '../swing-5d/swing-5d.component';
 import { StatsComponent } from '../stats/stats.component';
+import { ManageStocksComponent } from '../manage-stocks/manage-stocks.component';
 import { PortfolioModalComponent } from '../dashboard/portfolio-modal.component';
 import { StockDetailModalComponent } from '../dashboard/stock-detail-modal.component';
 import { ActivityChatComponent } from './activity-chat.component';
@@ -38,6 +39,7 @@ import { AppStore } from '../../core/stores/app.store';
     SignalHistoryComponent,
     Swing5dComponent,
     StatsComponent,
+    ManageStocksComponent,
     PortfolioModalComponent,
     StockDetailModalComponent,
     ActivityChatComponent,
@@ -113,6 +115,9 @@ import { AppStore } from '../../core/stores/app.store';
 
         <!-- System Statistics & Daily Analysis Logs -->
         <app-stats-page *ngIf="activeView() === 'stats'"></app-stats-page>
+
+        <!-- Manage Stocks (Enable / Disable DB Stocks) -->
+        <app-manage-stocks *ngIf="activeView() === 'manage-stocks'"></app-manage-stocks>
       </main>
 
       <!-- Portfolio Diagnostics Modal -->
@@ -364,12 +369,34 @@ import { AppStore } from '../../core/stores/app.store';
   `]
 })
 export class ShellComponent implements OnInit {
+  private static readonly VALID_VIEWS: ReadonlySet<AppView> = new Set<AppView>([
+    'watchlist',
+    'screener',
+    'swing5d',
+    'sector',
+    'catalysts',
+    'tags',
+    'history',
+    'stats',
+    'manage-stocks',
+  ]);
+
   stocksStore = stocksStore;
-  activeView = signal<AppView>('watchlist');
+  activeView = signal<AppView>(ShellComponent.readViewFromUrl());
   showPortfolioModal = signal<boolean>(false);
   detailSymbol = signal<string | null>(ShellComponent.readDetailSymbol());
 
   constructor(public appStore: AppStore) {}
+
+  private static readViewFromUrl(): AppView {
+    try {
+      const v = new URLSearchParams(window.location.search).get('view')?.trim() as AppView | undefined;
+      if (v && ShellComponent.VALID_VIEWS.has(v)) {
+        return v;
+      }
+    } catch {}
+    return 'watchlist';
+  }
 
   private static readDetailSymbol(): string | null {
     try {
@@ -439,7 +466,23 @@ export class ShellComponent implements OnInit {
     return '';
   });
 
+  @HostListener('window:popstate')
+  onPopState(): void {
+    this.detailSymbol.set(ShellComponent.readDetailSymbol());
+    this.activeView.set(ShellComponent.readViewFromUrl());
+  }
+
   onViewChange(view: AppView): void {
     this.activeView.set(view);
+    try {
+      const url = new URL(window.location.href);
+      if (view === 'watchlist') {
+        url.searchParams.delete('view');
+      } else {
+        url.searchParams.set('view', view);
+      }
+      url.searchParams.delete('stock');
+      window.history.pushState({ view }, '', url.toString());
+    } catch {}
   }
 }

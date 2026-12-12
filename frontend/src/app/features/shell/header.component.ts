@@ -8,7 +8,7 @@ import { CommonModule } from '@angular/common';
 import { AppStore } from '../../core/stores/app.store';
 import { stocksStore, StockUniverse } from '../../core/stores/stocks.store';
 
-export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalysts' | 'tags' | 'history' | 'stats';
+export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalysts' | 'tags' | 'history' | 'stats' | 'manage-stocks';
 
 @Component({
   selector: 'app-header',
@@ -58,6 +58,10 @@ export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalys
             </button>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'tags'" (click)="switchView('tags'); closeMenu()">
               <span>🏷️</span> Manage Tags
+            </button>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'manage-stocks'" (click)="switchView('manage-stocks'); closeMenu()">
+              <span>⚙️</span> Manage Stocks
+              <span class="nav-badge">ENABLE / DISABLE</span>
             </button>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'stats'" (click)="switchView('stats'); closeMenu()">
               <span>📊</span> Statistics &amp; Logs
@@ -538,6 +542,10 @@ export class HeaderComponent implements OnInit {
         return '⚡ Catalyst Radar';
       case 'tags':
         return '🏷️ Manage Tags';
+      case 'manage-stocks':
+        return '⚙️ Manage Stocks';
+      case 'stats':
+        return '📊 Statistics & Logs';
       case 'history':
         return '🗓️ Signal History';
       case 'screener':
