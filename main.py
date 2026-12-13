@@ -614,13 +614,11 @@ def main():
                 except Exception as exc:
                     on_task_error(task, exc, time.time() - t0)
         else:
-            pending_tasks = []
-            while True:
-                t = queue_mgr.dequeue_symbol(symbols_filter=target_filter)
-                if not t:
-                    break
+            print("🔎 Claiming pending stock tasks from queue...", flush=True)
+            pending_tasks = queue_mgr.dequeue_all(symbols_filter=target_filter)
+            print(f"   • Claimed {len(pending_tasks)} task(s).", flush=True)
+            for t in pending_tasks:
                 t["force_refresh"] = bool(args.force)
-                pending_tasks.append(t)
 
             if pending_tasks:
                 processed_any = True

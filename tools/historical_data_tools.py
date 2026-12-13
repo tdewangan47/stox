@@ -128,6 +128,7 @@ HISTORY_WINDOW = 1500          # candles kept in memory per symbol (~6 years)
 INCREMENTAL_OVERLAP_DAYS = 7   # re-fetched on every refresh to detect split/dividend re-adjustment
 ADJUSTMENT_TOLERANCE = 0.001   # >0.1% change in an overlapping close => history was re-adjusted
 RECHECK_SECONDS = 1800         # don't re-ask the vendor for a symbol more often than this (unlisted holidays)
+SHORT_HISTORY_ROWS = 250       # fewer stored candles than this (~1y) triggers one full-history backfill attempt
 DF_CACHE_TTL_SECONDS = 900     # in-memory frames are reloaded from SQLite after this (long-running dashboard)
 BENCHMARK_NIFTY50 = "^NSEI"
 BENCHMARK_MIDCAP150 = "^CRSMID"
@@ -210,6 +211,7 @@ class HistoricalDataEngine:
         self.df_cache: Dict[str, pd.DataFrame] = {}
         self._df_loaded_at: Dict[str, float] = {}
         self._last_sync_attempt: Dict[str, float] = {}
+        self._backfill_attempted: set = set()
         self._intraday_cache: Dict[tuple, tuple] = {}
 
     def _resolve_yf_candidates(self, symbol_clean: str):
@@ -583,6 +585,23 @@ class HistoricalDataEngine:
         return results
 
     # ---- public API ----------------------------------------------------------------------------
+    def repair_short_history(self, symbol: str, period: str = "5y") -> bool:
+        """
+        One full-history backfill attempt (per process) for a symbol whose stored candles are suspiciously
+        short (< SHORT_HISTORY_ROWS, ~1y), e.g. seeded from a recent-only feed. Genuine new IPOs just return
+        the same short history. Returns True if more candles were stored.
+        """
+        symbol = symbol.upper().strip()
+        cached_df = self._load_cached_df(symbol)
+        if cached_df.empty or len(cached_df) >= SHORT_HISTORY_ROWS:
+            return False
+        with self._cache_lock:
+            if symbol in self._backfill_attempted:
+                return False
+            self._backfill_attempted.add(symbol)
+        refreshed = self._full_refresh(symbol, period, fallback=cached_df)
+        return refreshed is not None and len(refreshed) > len(cached_df)
+
     def sync_symbol_data(self, symbol: str, period: str = "5y", force: bool = False) -> pd.DataFrame:
         """
         Syncs symbol candles:

@@ -626,28 +626,50 @@ def get_single_stock_data(
     tech_engine,
     events_engine,
 ) -> Optional[Dict[str, Any]]:
-    """Assemble full detail payload (all agents, markdown report, forensic details) for a single symbol."""
+    """Assemble full detail payload (all agents, markdown report, company profile, forensic details) for a single symbol."""
     sym = str(symbol or "").upper().strip()
     if not sym:
         return None
+
+    # Look up full symbol record from SQLite stocks table (covers all 2,400+ NSE stocks)
     entry = None
-    for item in _load_symbols_list("curated"):
-        if str(item.get("symbol") or "").upper().strip() == sym:
-            entry = item
-            break
+    try:
+        entry = get_symbol_store().get_symbol(sym)
+    except Exception:
+        entry = None
     if entry is None:
         entry = {"symbol": sym, "name": sym, "sector": "Indian Equities", "tags": []}
+
+    # Enrich/load monthly-cached company profile from SQLite stocks table
+    company_profile = None
+    try:
+        from tools.company_profile import fetch_and_cache_company_profile
+        company_profile = fetch_and_cache_company_profile(sym)
+        if company_profile:
+            if company_profile.get("name") and (not entry.get("name") or entry.get("name") == sym):
+                entry["name"] = company_profile["name"]
+            if company_profile.get("sector") and entry.get("sector") in ("", "Indian Equities"):
+                entry["sector"] = company_profile["sector"]
+            if company_profile.get("industry") and not entry.get("sub_sector"):
+                entry["sub_sector"] = company_profile["industry"]
+    except Exception:
+        company_profile = None
+
     rows = get_all_stock_data(
         cache_mgr,
         queue_mgr,
         hist_engine,
         tech_engine,
         events_engine,
-        universe="curated",
+        universe="catalog",
         summary_only=False,
         symbols_override=[entry],
     )
-    return rows[0] if rows else None
+    if not rows:
+        return None
+    row = rows[0]
+    row["company_profile"] = company_profile
+    return row
 
 
 def get_stocks_response_body(
@@ -689,12 +711,15 @@ def get_stocks_response_body(
                 s_store = get_summary_store()
                 if s_store.ready:
                     rows = s_store.query_summaries(universe=universe)
-                    q_statuses = queue_mgr.get_symbol_statuses() if queue_mgr else {}
-                    fast_items = [summary_row_to_stock_payload(r, q_statuses) for r in rows]
-                    body = safe_json_dumps(fast_items)
-                    with _stocks_lock:
-                        _stocks_cache[cache_slot] = {"key": key, "body": body}
-                    return body
+                    expected_count = len(_load_symbols_list(universe=universe, active_only=True))
+                    # Only use the parquet summary fast-path when it covers the full active universe
+                    if rows and len(rows) >= expected_count:
+                        q_statuses = queue_mgr.get_symbol_statuses() if queue_mgr else {}
+                        fast_items = [summary_row_to_stock_payload(r, q_statuses) for r in rows]
+                        body = safe_json_dumps(fast_items)
+                        with _stocks_lock:
+                            _stocks_cache[cache_slot] = {"key": key, "body": body}
+                        return body
             except Exception:
                 pass
         body = safe_json_dumps(
@@ -2014,6 +2039,9 @@ def summary_row_to_stock_payload(r: Dict[str, Any], q_statuses: Optional[Dict[st
     has_analysis = bool(analyzed_at) and verdict != "PENDING"
     lp = r.get("last_price")
     q_stat = (q_statuses or {}).get(sym, "completed" if has_analysis else "pending")
+    # A stale queue reset (e.g. an interrupted run) must not hide stocks that already have analysis
+    if has_analysis and q_stat == "pending":
+        q_stat = "completed"
 
     synth_output = None
     if has_analysis:

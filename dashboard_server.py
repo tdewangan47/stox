@@ -378,6 +378,9 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 from storage.symbol_store import get_symbol_store
                 store = get_symbol_store()
                 all_rows = store.list_symbols(universe="catalog", active_only=False)
+                last_map = store.get_last_analyzed_map()
+                for r in all_rows:
+                    r["last_analyzed"] = last_map.get(r["symbol"], "")
                 active_count = sum(1 for r in all_rows if r.get("active", True))
                 total_count = len(all_rows)
                 self._send_json(200, {

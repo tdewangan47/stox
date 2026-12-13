@@ -3,12 +3,36 @@
  * These match the JSON responses from the Python backend.
  */
 
+export interface CompanyCompetitor {
+  symbol: string;
+  name: string;
+}
+
+export interface CompanyProfile {
+  symbol: string;
+  name: string;
+  sector: string;
+  sub_sector?: string;
+  exchange?: string;
+  about: string;
+  industry: string;
+  competitors: CompanyCompetitor[];
+  market_share: string;
+  market_cap_cr: number | null;
+  headquarters: string;
+  website: string;
+  employees: number | null;
+  key_executive: string;
+  profile_updated_at: string;
+}
+
 export interface Stock {
   symbol: string;
   name: string;
   sector: string;
   sub_sector?: string;
   tags?: string[];
+  company_profile?: CompanyProfile | null;
   queue_status: 'pending' | 'queued' | 'in_progress' | 'completed';
   is_stale: boolean;
   has_analysis: boolean;
@@ -493,7 +517,7 @@ export interface FinancialStatementRow {
 
 export type ChartInterval = '15m' | '30m' | '1h' | '1d' | '1wk' | '1mo';
 
-export type ChartMode = 'price' | 'pe' | 'sales_margin' | 'ev_ebitda' | 'pb' | 'mcap_sales';
+export type ChartMode = 'price' | 'pe' | 'sales_margin' | 'ev_ebitda' | 'pb' | 'mcap_sales' | 'mcap' | 'sales';
 
 export interface ValuationChartPoint {
   date: string;

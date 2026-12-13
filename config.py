@@ -43,6 +43,33 @@ STORAGE_DIR = os.path.join(os.path.dirname(__file__), "storage")
 SYMBOLS_PARQUET_PATH = os.path.join(STORAGE_DIR, "symbols.parquet")
 CANDLES_PARQUET_PATH = os.path.join(STORAGE_DIR, "candles.parquet")
 CACHE_DB_PATH = os.path.join(STORAGE_DIR, "cache.db")
+
+
+def _resolve_cache_db_path(default_path: str) -> str:
+    """
+    SQLite cannot lock/write reliably on WSL /mnt/* (9P) mounts ("disk I/O error", malformed DB).
+    On Linux, when the repo lives under /mnt/, transparently keep cache.db on native storage
+    (~/.local/share/stox/cache.db), seeding it once from the repo copy. Override with STOX_DB_PATH.
+    """
+    override = os.getenv("STOX_DB_PATH", "").strip()
+    if override:
+        return override
+    if sys.platform.startswith("linux") and os.path.abspath(default_path).startswith("/mnt/"):
+        native_dir = os.path.join(os.path.expanduser("~"), ".local", "share", "stox")
+        native_path = os.path.join(native_dir, "cache.db")
+        try:
+            os.makedirs(native_dir, exist_ok=True)
+            if not os.path.exists(native_path) and os.path.exists(default_path):
+                import shutil
+                shutil.copy2(default_path, native_path)
+                print(f"[config] WSL /mnt detected: copied cache.db to native storage {native_path}", file=sys.stderr)
+            return native_path
+        except Exception:
+            return default_path
+    return default_path
+
+
+CACHE_DB_PATH = _resolve_cache_db_path(CACHE_DB_PATH)
 REPORTS_DIR = os.path.join(os.path.dirname(__file__), "reports")
 HISTORICAL_EXCEL_PATH = os.path.join(REPORTS_DIR, "NSE_Historical_Data.xlsx")
 

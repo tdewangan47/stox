@@ -114,6 +114,28 @@ class ParquetCandleStore:
                     ) TO '{tmp_sql}' (FORMAT PARQUET, COMPRESSION ZSTD)
                     """
                 )
+            elif not replace and self._legacy_ready:
+                # First partitioned write for this symbol: preserve full history from legacy candles.parquet
+                leg_sql = _sql_escape(self.parquet_path)
+                sym_lit = sym_u.replace("'", "''")
+                con.execute(
+                    f"""
+                    COPY (
+                        WITH merged AS (
+                            SELECT symbol, date, open, high, low, close, volume, delivery_pct, 0 AS _prio
+                            FROM read_parquet('{leg_sql}')
+                            WHERE symbol = '{sym_lit}'
+                            UNION ALL
+                            SELECT symbol, date, open, high, low, close, volume, delivery_pct, 1 AS _prio
+                            FROM new_df
+                        )
+                        SELECT symbol, date, open, high, low, close, volume, delivery_pct
+                        FROM merged
+                        QUALIFY row_number() OVER (PARTITION BY symbol, date ORDER BY _prio DESC) = 1
+                        ORDER BY date ASC
+                    ) TO '{tmp_sql}' (FORMAT PARQUET, COMPRESSION ZSTD)
+                    """
+                )
             else:
                 if new_df.empty:
                     if os.path.exists(sym_path):

@@ -156,6 +156,8 @@ class MultiAgentWorkflow:
         # Make sure stored candles reach the last completed NSE session. Network-free when already up to date,
         # so Re-Analyze and batch runs always analyse current data instead of whatever was stored last week.
         try:
+            if hasattr(self.hist_engine, "repair_short_history"):
+                self.hist_engine.repair_short_history(symbol)
             self.hist_engine.sync_symbol_data(symbol)
         except Exception as e:
             safe_print(f"  ⚠️ Warning: price sync failed for {symbol} ({e}); analysing stored candles")
@@ -163,7 +165,9 @@ class MultiAgentWorkflow:
 
         # Check incremental cache first unless force_refresh is True
         if not force_refresh:
-            cached_synth = self.cache_manager.get_latest_agent_output(symbol, "Master Prediction Synthesizer Agent", max_age_hours=12)
+            # Daily-candle analysis only changes when a new session candle or a new catalyst/news arrives,
+            # so a result on the same latest candle stays valid (up to 7 days) instead of expiring after 12h.
+            cached_synth = self.cache_manager.get_latest_agent_output(symbol, "Master Prediction Synthesizer Agent", max_age_hours=168)
             # Serve the cache only if it was built on the same newest candle (a newer session invalidates it),
             # no agent failed (a "degraded" result is recomputed instead of being served for 12h),
             # and no fresher Tier-A/B catalyst arrived since synthesis.

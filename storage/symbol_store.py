@@ -127,10 +127,37 @@ class SQLiteSymbolStore:
                         tags TEXT NOT NULL DEFAULT '[]',
                         universes TEXT NOT NULL DEFAULT '["catalog"]',
                         active INTEGER NOT NULL DEFAULT 1,
-                        updated_at TEXT NOT NULL
+                        updated_at TEXT NOT NULL,
+                        about TEXT NOT NULL DEFAULT '',
+                        industry TEXT NOT NULL DEFAULT '',
+                        competitors TEXT NOT NULL DEFAULT '[]',
+                        market_share TEXT NOT NULL DEFAULT '',
+                        market_cap_cr REAL,
+                        headquarters TEXT NOT NULL DEFAULT '',
+                        website TEXT NOT NULL DEFAULT '',
+                        employees INTEGER,
+                        key_executive TEXT NOT NULL DEFAULT '',
+                        profile_updated_at TEXT NOT NULL DEFAULT ''
                     )
                     """
                 )
+                # Safe migration for existing databases missing the new profile columns
+                existing_cols = {r[1] for r in conn.execute("PRAGMA table_info(stocks)").fetchall()}
+                profile_migrations = [
+                    ("about", "TEXT NOT NULL DEFAULT ''"),
+                    ("industry", "TEXT NOT NULL DEFAULT ''"),
+                    ("competitors", "TEXT NOT NULL DEFAULT '[]'"),
+                    ("market_share", "TEXT NOT NULL DEFAULT ''"),
+                    ("market_cap_cr", "REAL"),
+                    ("headquarters", "TEXT NOT NULL DEFAULT ''"),
+                    ("website", "TEXT NOT NULL DEFAULT ''"),
+                    ("employees", "INTEGER"),
+                    ("key_executive", "TEXT NOT NULL DEFAULT ''"),
+                    ("profile_updated_at", "TEXT NOT NULL DEFAULT ''"),
+                ]
+                for col_name, col_def in profile_migrations:
+                    if col_name not in existing_cols:
+                        conn.execute(f"ALTER TABLE stocks ADD COLUMN {col_name} {col_def}")
                 conn.execute("CREATE INDEX IF NOT EXISTS idx_stocks_active ON stocks(active)")
                 conn.commit()
 
@@ -300,6 +327,26 @@ class SQLiteSymbolStore:
             out = [r for r in out if any(t.lower() == tag_l for t in r.get("tags", []))]
         return out
 
+    def get_last_analyzed_map(self) -> Dict[str, str]:
+        """Returns {SYMBOL: latest_timestamp_iso} from agent_runs for Master Prediction Synthesizer Agent."""
+        self._ensure_initialized()
+        with self._lock:
+            conn = self._connect()
+            try:
+                has_runs = conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_runs'"
+                ).fetchone()
+                if not has_runs:
+                    return {}
+                rows = conn.execute(
+                    "SELECT UPPER(symbol), MAX(timestamp) FROM agent_runs "
+                    "WHERE agent_name = 'Master Prediction Synthesizer Agent' "
+                    "GROUP BY UPPER(symbol)"
+                ).fetchall()
+                return {str(r[0]): str(r[1] or "") for r in rows if r[0] and r[1]}
+            finally:
+                conn.close()
+
     def get_symbol(self, symbol: str) -> Optional[Dict[str, Any]]:
         sym_u = str(symbol or "").upper().strip()
         if not sym_u:
@@ -316,6 +363,152 @@ class SQLiteSymbolStore:
             finally:
                 conn.close()
         return self._row_to_dict(row) if row else None
+
+    def get_company_profile(self, symbol: str) -> Optional[Dict[str, Any]]:
+        """Returns the stored company profile fields from the stocks table."""
+        sym_u = str(symbol or "").upper().strip()
+        if not sym_u:
+            return None
+        self._ensure_initialized()
+        with self._lock:
+            conn = self._connect()
+            try:
+                row = conn.execute(
+                    "SELECT symbol, name, sector, sub_sector, exchange, about, industry, competitors, "
+                    "market_share, market_cap_cr, headquarters, website, employees, key_executive, profile_updated_at "
+                    "FROM stocks WHERE symbol = ?",
+                    (sym_u,),
+                ).fetchone()
+            finally:
+                conn.close()
+        if not row:
+            return None
+        (
+            sym, name, sector, sub_sector, exchange, about, industry, competitors_raw,
+            market_share, market_cap_cr, headquarters, website, employees, key_executive, profile_updated_at,
+        ) = row
+        try:
+            competitors = json.loads(competitors_raw) if competitors_raw else []
+            if not isinstance(competitors, list):
+                competitors = []
+        except Exception:
+            competitors = []
+        return {
+            "symbol": str(sym or "").upper().strip(),
+            "name": str(name or sym),
+            "sector": str(sector or "Indian Equities"),
+            "sub_sector": str(sub_sector or ""),
+            "exchange": str(exchange or "NSE"),
+            "about": str(about or ""),
+            "industry": str(industry or ""),
+            "competitors": competitors,
+            "market_share": str(market_share or ""),
+            "market_cap_cr": float(market_cap_cr) if market_cap_cr is not None else None,
+            "headquarters": str(headquarters or ""),
+            "website": str(website or ""),
+            "employees": int(employees) if employees is not None else None,
+            "key_executive": str(key_executive or ""),
+            "profile_updated_at": str(profile_updated_at or ""),
+        }
+
+    def update_company_profile(self, symbol: str, profile: Dict[str, Any]) -> bool:
+        """Persists enriched company profile fields into the stocks table."""
+        sym_u = str(symbol or "").upper().strip()
+        if not sym_u:
+            return False
+        self._ensure_initialized()
+        now_iso = profile.get("profile_updated_at") or datetime.now().isoformat()
+        competitors_val = profile.get("competitors", [])
+        if not isinstance(competitors_val, str):
+            competitors_val = json.dumps(competitors_val)
+        with self._lock:
+            conn = self._connect()
+            try:
+                cur = conn.execute(
+                    """
+                    UPDATE stocks
+                    SET
+                        name = CASE WHEN ? != '' THEN ? ELSE name END,
+                        sector = CASE WHEN ? != '' THEN ? ELSE sector END,
+                        sub_sector = CASE WHEN ? != '' THEN ? ELSE sub_sector END,
+                        about = ?,
+                        industry = ?,
+                        competitors = ?,
+                        market_share = ?,
+                        market_cap_cr = ?,
+                        headquarters = ?,
+                        website = ?,
+                        employees = ?,
+                        key_executive = ?,
+                        profile_updated_at = ?
+                    WHERE symbol = ?
+                    """,
+                    (
+                        str(profile.get("name") or "").strip(),
+                        str(profile.get("name") or "").strip(),
+                        str(profile.get("sector") or "").strip(),
+                        str(profile.get("sector") or "").strip(),
+                        str(profile.get("sub_sector") or "").strip(),
+                        str(profile.get("sub_sector") or "").strip(),
+                        str(profile.get("about") or "").strip(),
+                        str(profile.get("industry") or "").strip(),
+                        competitors_val,
+                        str(profile.get("market_share") or "").strip(),
+                        profile.get("market_cap_cr"),
+                        str(profile.get("headquarters") or "").strip(),
+                        str(profile.get("website") or "").strip(),
+                        profile.get("employees"),
+                        str(profile.get("key_executive") or "").strip(),
+                        now_iso,
+                        sym_u,
+                    ),
+                )
+                conn.commit()
+                return cur.rowcount > 0
+            finally:
+                conn.close()
+
+    def get_sector_peers(self, symbol: str, sector: str = "", industry: str = "", limit: int = 8) -> List[Dict[str, Any]]:
+        """Returns top listed NSE peers from the stocks table in the same industry or sector."""
+        sym_u = str(symbol or "").upper().strip()
+        self._ensure_initialized()
+        with self._lock:
+            conn = self._connect()
+            try:
+                rows = []
+                if industry:
+                    rows = conn.execute(
+                        "SELECT symbol, name, sector, industry, market_cap_cr FROM stocks "
+                        "WHERE active = 1 AND symbol != ? AND LOWER(industry) = LOWER(?) "
+                        "ORDER BY COALESCE(market_cap_cr, 0) DESC, symbol ASC LIMIT ?",
+                        (sym_u, industry, limit),
+                    ).fetchall()
+                if len(rows) < limit and sector and sector.lower() not in ("indian equities", "nse", "other", ""):
+                    seen = {r[0] for r in rows}
+                    more = conn.execute(
+                        "SELECT symbol, name, sector, industry, market_cap_cr FROM stocks "
+                        "WHERE active = 1 AND symbol != ? AND LOWER(sector) = LOWER(?) "
+                        "ORDER BY COALESCE(market_cap_cr, 0) DESC, symbol ASC LIMIT ?",
+                        (sym_u, sector, limit * 2),
+                    ).fetchall()
+                    for r in more:
+                        if r[0] not in seen:
+                            rows.append(r)
+                            seen.add(r[0])
+                        if len(rows) >= limit:
+                            break
+                return [
+                    {
+                        "symbol": r[0],
+                        "name": r[1],
+                        "sector": r[2],
+                        "industry": r[3] or "",
+                        "market_cap_cr": float(r[4]) if r[4] is not None else None,
+                    }
+                    for r in rows[:limit]
+                ]
+            finally:
+                conn.close()
 
     def count(self, universe: Optional[str] = None, active_only: bool = True) -> int:
         return len(self.list_symbols(universe=universe or "catalog", active_only=active_only))

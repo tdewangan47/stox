@@ -30,7 +30,7 @@ try:
 except Exception:
     pass
 
-SUPPORTED_CHART_TYPES = ("pe", "sales_margin", "ev_ebitda", "pb", "mcap_sales")
+SUPPORTED_CHART_TYPES = ("pe", "sales_margin", "ev_ebitda", "pb", "mcap_sales", "mcap", "sales")
 
 _FUNDAMENTAL_SERIES_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
 _CACHE_LOCK = threading.Lock()
@@ -578,6 +578,17 @@ def get_valuation_chart_data(
                 val = round(mcap / rev, 2)
                 extra["mcap_cr"] = round(mcap / 1e7, 1)
                 extra["sales_cr"] = round(rev / 1e7, 1)
+        elif ctype == "mcap":
+            shares = snap.get("shares")
+            if shares and shares > 0:
+                mcap_cr = round(close * shares / 1e7, 1)
+                val = mcap_cr
+                extra["mcap_cr"] = mcap_cr
+        elif ctype == "sales":
+            rev = snap.get("ttm_revenue")
+            if rev and rev > 0:
+                val = round(rev / 1e7, 1)
+                extra["sales_cr"] = val
 
         if val is not None:
             ratio_values.append(val)
@@ -588,9 +599,14 @@ def get_valuation_chart_data(
         "pb": ("Price to Book", "x"),
         "ev_ebitda": ("EV / EBITDA", "x"),
         "mcap_sales": ("Market Cap / Sales", "x"),
+        "mcap": ("Market Cap (₹ Cr)", "₹ Cr"),
+        "sales": ("Sales TTM (₹ Cr)", "₹ Cr"),
     }
     title, unit = titles[ctype]
-    median_val = _compute_median(ratio_values)
+    if ctype in ("mcap", "sales"):
+        median_val = round(sorted(ratio_values)[len(ratio_values) // 2], 1) if ratio_values else None
+    else:
+        median_val = _compute_median(ratio_values)
     current_val = points[-1]["value"] if points else None
     min_val = round(min(ratio_values), 2) if ratio_values else None
     max_val = round(max(ratio_values), 2) if ratio_values else None

@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
 interface LogFileItem {
@@ -156,20 +156,29 @@ interface SystemStats {
     .log-viewer { background: #0b1120; color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 8px; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; line-height: 1.45; max-height: 460px; overflow: auto; white-space: pre-wrap; margin: 0; }
   `],
 })
-export class StatsComponent implements OnInit {
+export class StatsComponent implements OnInit, OnDestroy {
   stats = signal<SystemStats | null>(null);
   loading = signal(false);
   error = signal<string | null>(null);
   selectedLog = signal<string | null>(null);
   logContent = signal<string>('Loading daily analysis log…');
   logMeta = signal<string>('');
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
 
   ngOnInit(): void {
     this.refreshAll();
+    // Live progress: silently refresh counters + selected log every 5s while this view is open
+    this.pollTimer = setInterval(() => {
+      if (!document.hidden && !this.loading()) this.refreshAll(true);
+    }, 5000);
   }
 
-  async refreshAll(): Promise<void> {
-    this.loading.set(true);
+  ngOnDestroy(): void {
+    if (this.pollTimer) clearInterval(this.pollTimer);
+  }
+
+  async refreshAll(silent = false): Promise<void> {
+    if (!silent) this.loading.set(true);
     this.error.set(null);
     try {
       const res = await fetch('/api/stats');
@@ -186,7 +195,7 @@ export class StatsComponent implements OnInit {
     } catch (e: unknown) {
       this.error.set(e instanceof Error ? e.message : 'Failed to load statistics');
     } finally {
-      this.loading.set(false);
+      if (!silent) this.loading.set(false);
     }
   }
 

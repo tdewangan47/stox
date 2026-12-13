@@ -7,6 +7,13 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$REPO_ROOT"
 
+# SQLite is unreliable on WSL /mnt/* (9P) mounts. config.py transparently keeps cache.db in
+# ~/.local/share/stox/ in that case (override with STOX_DB_PATH), so just inform the user.
+if [[ "$REPO_ROOT" == /mnt/* ]]; then
+  echo "NOTE: Repo is on a Windows mount; cache.db will live in ~/.local/share/stox/cache.db (WSL-native)."
+  echo "      Windows and WSL therefore keep separate databases."
+fi
+
 NO_BROWSER=0
 for arg in "$@"; do
   if [[ "$arg" == "--no-browser" ]]; then

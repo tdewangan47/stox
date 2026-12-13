@@ -7,13 +7,13 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ws } from './app/core/services/ws.service';
 import { stocksStore } from './app/core/stores/stocks.store';
-import { ShellComponent } from './app/features/shell/shell.component';
+import { RouterOutlet } from '@angular/router';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, ShellComponent],
-  template: `<app-shell></app-shell>`,
+  imports: [CommonModule, RouterOutlet],
+  template: `<router-outlet></router-outlet>`,
   styles: []
 })
 export class AppComponent implements OnInit, OnDestroy {

@@ -158,31 +158,115 @@ interface RecHistorySummary {
       </div>
     </ng-template>
 
-    <div class="modal-overlay" [class.standalone-page]="standalonePage" *ngIf="selectedStock as s" (click)="!standalonePage && closeModal()">
+    <div class="modal-overlay" [class.is-full]="fullscreen()" [class.standalone-page]="standalonePage" *ngIf="selectedStock as s" (click)="!standalonePage && closeModal()">
       <div class="modal-card" (click)="$event.stopPropagation()">
         
-        <!-- Header -->
-        <div class="modal-header-row">
-          <div>
-            <h2 class="modal-symbol-title">
-              {{ s.symbol }} - {{ s.name }}
-            </h2>
-            <p class="modal-sector-sub">Sector: <b>{{ s.sector }}</b></p>
+        <!-- Redesigned Page Hero Header (full-page research layout) -->
+        <header class="detail-hero-header" [class.detail-hero-standalone]="standalonePage">
+          <div class="hero-left">
+            <div class="hero-top-meta">
+              <button class="hero-back-btn" (click)="closeModal()" [title]="standalonePage ? 'Close Tab (Esc)' : 'Back to Dashboard (Esc)'">
+                ← {{ standalonePage ? 'Close Tab' : 'Back' }}
+              </button>
+              <span class="hero-exchange-chip">{{ s.company_profile?.exchange || 'NSE' }}</span>
+              <span class="hero-sector-chip" *ngIf="s.company_profile?.sector || s.sector">{{ s.company_profile?.sector || s.sector }}</span>
+              <span class="hero-industry-chip" *ngIf="s.company_profile?.industry || s.sub_sector">{{ s.company_profile?.industry || s.sub_sector }}</span>
+            </div>
+            <div class="hero-title-row">
+              <span class="hero-symbol-badge">{{ s.symbol }}</span>
+              <h1 class="hero-company-name">{{ s.company_profile?.name || s.name }}</h1>
+            </div>
+            <div class="hero-price-row" *ngIf="heroPriceInfo as hp">
+              <span class="hero-price-val col-mono" *ngIf="hp.price !== null">{{ hp.priceFmt }}</span>
+              <span class="hero-chg-pill col-mono" *ngIf="hp.chgFmt" [class.chg-up]="(hp.chg ?? 0) >= 0" [class.chg-down]="(hp.chg ?? 0) < 0">
+                {{ hp.chgFmt }}
+              </span>
+              <span class="hero-mcap-inline" *ngIf="s.company_profile?.market_cap_cr">
+                Mkt Cap: <b>{{ formatMarketCap(s.company_profile!.market_cap_cr) }}</b>
+              </span>
+            </div>
           </div>
-          <div class="modal-actions-right">
+          <div class="hero-actions-right">
             <div class="verdict-pill" [ngClass]="verdictClass">
               SIGNAL: {{ verdictLabel }}
             </div>
             <button class="btn-reanalyze" (click)="reAnalyze()" [disabled]="isAnalyzing()">
               {{ isAnalyzing() ? '⏳ Re-Analyzing...' : '⚡ Re-Analyze Stock' }}
             </button>
-            <button class="modal-close-icon" (click)="closeModal()" [title]="standalonePage ? 'Close Tab (Esc)' : 'Close (Esc)'">✕</button>
           </div>
-        </div>
+        </header>
 
         <!-- 2-Column Body: Left = Main Deep-Dive, Right = Bullish/Bearish Confirmation Scorecard -->
         <div class="modal-two-col">
           <div class="modal-main-col">
+
+        <!-- Company Overview & Competitive Intelligence Card (Monthly Cached in SQLite stocks table) -->
+        <section class="company-profile-card" *ngIf="s.company_profile as cp">
+          <div class="cp-header">
+            <div class="cp-title-group">
+              <span class="cp-icon">🏢</span>
+              <h2 class="cp-heading">Company Overview &amp; Competitive Position</h2>
+            </div>
+            <span class="cp-updated-badge" *ngIf="cp.profile_updated_at" title="Automatically refreshed monthly in stocks table">
+              Profile synced: {{ fmtRecDate(cp.profile_updated_at) }} · Monthly
+            </span>
+          </div>
+
+          <div class="cp-about-block" *ngIf="cp.about">
+            <p class="cp-about-text" [class.cp-about-clamped]="!aboutExpanded() && cp.about.length > 340">
+              {{ cp.about }}
+            </p>
+            <button class="cp-read-more" *ngIf="cp.about.length > 340" (click)="toggleAbout()">
+              {{ aboutExpanded() ? 'Show less ▲' : 'Read full description ▼' }}
+            </button>
+          </div>
+
+          <div class="cp-facts-grid">
+            <div class="cp-fact-item" *ngIf="cp.market_share">
+              <span class="cp-fact-label">Market Share / Position</span>
+              <span class="cp-fact-value cp-fact-highlight">{{ cp.market_share }}</span>
+            </div>
+            <div class="cp-fact-item" *ngIf="cp.market_cap_cr">
+              <span class="cp-fact-label">Market Cap</span>
+              <span class="cp-fact-value col-mono">{{ formatMarketCap(cp.market_cap_cr) }}</span>
+            </div>
+            <div class="cp-fact-item" *ngIf="cp.industry">
+              <span class="cp-fact-label">Industry</span>
+              <span class="cp-fact-value">{{ cp.industry }}</span>
+            </div>
+            <div class="cp-fact-item" *ngIf="cp.headquarters">
+              <span class="cp-fact-label">Headquarters</span>
+              <span class="cp-fact-value">{{ cp.headquarters }}</span>
+            </div>
+            <div class="cp-fact-item" *ngIf="cp.key_executive">
+              <span class="cp-fact-label">Leadership</span>
+              <span class="cp-fact-value">{{ cp.key_executive }}</span>
+            </div>
+            <div class="cp-fact-item" *ngIf="cp.employees">
+              <span class="cp-fact-label">Employees</span>
+              <span class="cp-fact-value col-mono">{{ cp.employees | number }}</span>
+            </div>
+            <div class="cp-fact-item" *ngIf="cp.website">
+              <span class="cp-fact-label">Website</span>
+              <a class="cp-fact-link" [href]="cp.website" target="_blank" rel="noopener noreferrer">{{ cleanWebsite(cp.website) }} ↗</a>
+            </div>
+          </div>
+
+          <div class="cp-competitors-row" *ngIf="cp.competitors && cp.competitors.length > 0">
+            <span class="cp-comp-label">Key Listed Competitors:</span>
+            <div class="cp-comp-chips">
+              <button
+                class="cp-comp-chip"
+                *ngFor="let comp of cp.competitors"
+                (click)="openPeer(comp.symbol)"
+                [title]="'Open ' + comp.symbol + ' (' + comp.name + ')'"
+              >
+                <span class="cp-comp-sym">{{ comp.symbol }}</span>
+                <span class="cp-comp-name" *ngIf="comp.name && comp.name !== comp.symbol">{{ comp.name }}</span>
+              </button>
+            </div>
+          </div>
+        </section>
 
         <!-- Automated Trigger-Crossed Callout (when price >= breakout trigger) -->
         <div class="detail-trigger-banner" *ngIf="triggerCrossBanner() as tb" [class.intraday]="!tb.dailyConfirmed">
@@ -213,26 +297,9 @@ interface RecHistorySummary {
           <div class="chart-controls">
             <!-- Chart Type Selector (Price | PE Ratio | More ▾) -->
             <div class="chart-mode-bar">
-              <div class="tab-group chart-mode-group" title="Graph Type">
+              <div class="tab-group chart-mode-group chart-mode-flat" title="Graph Type">
                 <button class="tab-btn" [class.active]="chartMode() === 'price'" (click)="changeChartMode('price')">Price</button>
-                <button class="tab-btn" [class.active]="chartMode() === 'pe'" (click)="changeChartMode('pe')">PE Ratio</button>
-                <div class="more-charts-wrap">
-                  <button
-                    class="tab-btn more-charts-btn"
-                    [class.active]="isMoreChartMode()"
-                    (click)="toggleMoreChartsMenu($event)"
-                  >
-                    {{ moreChartLabel() }} <span class="caret">▾</span>
-                  </button>
-                  <div class="more-charts-menu" *ngIf="showMoreChartsMenu()" (click)="$event.stopPropagation()">
-                    <button
-                      *ngFor="let opt of moreChartOptions"
-                      class="more-charts-item"
-                      [class.active]="chartMode() === opt.value"
-                      (click)="changeChartMode(opt.value)"
-                    >{{ opt.label }}</button>
-                  </div>
-                </div>
+                <button *ngFor="let opt of allChartOptions" class="tab-btn" [class.active]="chartMode() === opt.value" (click)="changeChartMode(opt.value)">{{ opt.label }}</button>
               </div>
 
               <!-- Price Legend -->
@@ -307,9 +374,9 @@ interface RecHistorySummary {
               <span class="ema-val-chip" *ngIf="vd.current_npm != null">NPM: <b>{{ vd.current_npm | number:'1.1-1' }}%</b></span>
             </ng-container>
             <ng-template #ratioSummary>
-              <span class="ema-val-chip" *ngIf="vd.current != null">Current: <b>{{ vd.current | number:'1.2-2' }}x</b></span>
-              <span class="ema-val-chip" *ngIf="vd.median != null">Median: <b class="text-amber">{{ vd.median | number:'1.2-2' }}x</b></span>
-              <span class="ema-val-chip" *ngIf="vd.min != null && vd.max != null">Range: <b>{{ vd.min | number:'1.1-1' }}x – {{ vd.max | number:'1.1-1' }}x</b></span>
+              <span class="ema-val-chip" *ngIf="vd.current != null">Current: <b>{{ fmtChartVal(vd.current, 2) }}</b></span>
+              <span class="ema-val-chip" *ngIf="vd.median != null">Median: <b class="text-amber">{{ fmtChartVal(vd.median, 2) }}</b></span>
+              <span class="ema-val-chip" *ngIf="vd.min != null && vd.max != null">Range: <b>{{ fmtChartVal(vd.min, 1) }} – {{ fmtChartVal(vd.max, 1) }}</b></span>
             </ng-template>
           </div>
 
@@ -779,17 +846,26 @@ interface RecHistorySummary {
       align-items: center;
       justify-content: center;
       z-index: 2000;
-      padding: 20px;
+      padding: 12px 16px;
     }
+
+    .btn-fs { background: rgba(148, 163, 184, 0.16) !important; border: 1px solid rgba(148, 163, 184, 0.3) !important; }
+    .modal-overlay.is-full { padding: 0; align-items: stretch; }
+    .modal-overlay.is-full .modal-card {
+      width: 100vw; max-width: none; height: 100vh; max-height: none;
+      border-radius: 0; border: none; padding: 18px 28px 32px;
+    }
+    .chart-mode-flat { flex-wrap: wrap; }
 
     .modal-overlay.standalone-page {
       position: static;
       inset: auto;
-      background: transparent;
+      background: #070d1a;
       backdrop-filter: none;
       display: block;
       z-index: auto;
       padding: 0;
+      min-height: 100vh;
     }
 
     .modal-overlay.standalone-page .modal-card {
@@ -797,21 +873,331 @@ interface RecHistorySummary {
       max-width: none;
       max-height: none;
       overflow-y: visible;
-      margin: 0;
+      margin: 0 auto;
+      background: transparent;
       border-radius: 0;
       border: none;
       box-shadow: none;
-      padding: 16px 24px 32px;
+      padding: 20px 28px 48px;
       box-sizing: border-box;
+      gap: 20px;
+    }
+
+    /* Full-Page Hero Header */
+    .detail-hero-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      gap: 16px;
+      padding: 18px 22px;
+      background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.72));
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 16px;
+    }
+    .hero-left {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      flex: 1 1 420px;
+    }
+    .hero-top-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .hero-back-btn {
+      background: rgba(148, 163, 184, 0.12);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      color: #cbd5e1;
+      padding: 4px 11px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .hero-back-btn:hover {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #f8fafc;
+    }
+    .hero-exchange-chip,
+    .hero-sector-chip,
+    .hero-industry-chip {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .hero-exchange-chip {
+      background: rgba(99, 102, 241, 0.18);
+      color: #a5b4fc;
+      border: 1px solid rgba(99, 102, 241, 0.35);
+    }
+    .hero-sector-chip {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.28);
+    }
+    .hero-industry-chip {
+      background: rgba(148, 163, 184, 0.12);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .hero-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .hero-symbol-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      padding: 5px 12px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.24), rgba(99, 102, 241, 0.24));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #e0f2fe;
+    }
+    .hero-company-name {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: #f8fafc;
+      margin: 0;
+      line-height: 1.2;
+    }
+    .hero-price-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 2px;
+    }
+    .hero-price-val {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .hero-chg-pill {
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .hero-chg-pill.chg-up { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .hero-chg-pill.chg-down { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .hero-mcap-inline {
+      font-size: 0.82rem;
+      color: #94a3b8;
+    }
+    .hero-mcap-inline b { color: #e2e8f0; }
+    .hero-actions-right {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    /* Company Overview & Competitive Intelligence Card */
+    .company-profile-card {
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 14px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .cp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .cp-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .cp-icon { font-size: 1.05rem; }
+    .cp-heading {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin: 0;
+    }
+    .cp-updated-badge {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      background: rgba(148, 163, 184, 0.1);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .cp-about-block {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cp-about-text {
+      margin: 0;
+      font-size: 0.86rem;
+      line-height: 1.6;
+      color: #cbd5e1;
+    }
+    .cp-about-clamped {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .cp-read-more {
+      align-self: flex-start;
+      background: none;
+      border: none;
+      color: #38bdf8;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+    }
+    .cp-read-more:hover { text-decoration: underline; }
+    .cp-facts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 10px;
+    }
+    .cp-fact-item {
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .cp-fact-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .cp-fact-value {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #f1f5f9;
+      word-break: break-word;
+    }
+    .cp-fact-highlight {
+      color: #38bdf8;
+    }
+    .cp-fact-link {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #38bdf8;
+      text-decoration: none;
+      word-break: break-all;
+    }
+    .cp-fact-link:hover { text-decoration: underline; }
+    .cp-competitors-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .cp-comp-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #94a3b8;
+      margin-right: 4px;
+    }
+    .cp-comp-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .cp-comp-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(30, 41, 59, 0.8);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      color: #e2e8f0;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .cp-comp-chip:hover {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: rgba(56, 189, 248, 0.6);
+      transform: translateY(-1px);
+    }
+    .cp-comp-sym {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      color: #7dd3fc;
+    }
+    .cp-comp-name {
+      color: #cbd5e1;
+      max-width: 160px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    :host-context([data-theme='light']) .modal-overlay.standalone-page {
+      background: #f1f5f9;
+    }
+    :host-context([data-theme='light']) .detail-hero-header,
+    :host-context([data-theme='light']) .company-profile-card {
+      background: #ffffff;
+      border-color: #e2e8f0;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    :host-context([data-theme='light']) .hero-company-name,
+    :host-context([data-theme='light']) .hero-price-val,
+    :host-context([data-theme='light']) .cp-heading,
+    :host-context([data-theme='light']) .cp-fact-value {
+      color: #0f172a;
+    }
+    :host-context([data-theme='light']) .cp-about-text {
+      color: #334155;
+    }
+    :host-context([data-theme='light']) .cp-fact-item {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+    :host-context([data-theme='light']) .cp-comp-chip {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+    :host-context([data-theme='light']) .cp-comp-sym {
+      color: #0284c7;
+    }
+    :host-context([data-theme='light']) .cp-comp-name {
+      color: #475569;
     }
 
     .modal-card {
       background: #0f172a;
       border: 1px solid rgba(56, 189, 248, 0.35);
       border-radius: 18px;
-      width: 96vw;
-      max-width: 1580px;
-      max-height: 92vh;
+      width: 100%;
+      max-width: none;
+      max-height: 96vh;
       overflow-y: auto;
       padding: 24px 28px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
@@ -823,7 +1209,7 @@ interface RecHistorySummary {
 
     .modal-two-col {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 360px;
+      grid-template-columns: minmax(0, 1fr) 400px;
       gap: 18px;
       align-items: start;
     }
@@ -960,8 +1346,8 @@ interface RecHistorySummary {
     .bb-color { background: #38bdf8; }
     .sma-color { background: #f59e0b; }
     .ema5-color { background: #22d3ee; }
-    .ema13-color { background: #e879f9; }
-    .ema26-color { background: #a855f7; }
+    .ema13-color { background: #facc15; }
+    .ema26-color { background: #f43f5e; }
     .bull-color { background: #10b981; }
     .bear-color { background: #ef4444; }
     .vol-color { background: rgba(16, 185, 129, 0.7); }
@@ -1744,12 +2130,57 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
     { value: '1mo', label: '1M' },
   ];
 
+  readonly allChartOptions: { value: Exclude<ChartMode, 'price'>; label: string }[] = [
+    { value: 'pe', label: 'PE Ratio' },
+    { value: 'mcap_sales', label: 'Market Cap / Sales' },
+    { value: 'sales_margin', label: 'Sales & Margin' },
+    { value: 'ev_ebitda', label: 'EV / EBITDA' },
+    { value: 'pb', label: 'Price to Book' },
+    { value: 'mcap', label: 'Market Cap' },
+    { value: 'sales', label: 'Sales' },
+  ];
+
   readonly moreChartOptions: { value: Exclude<ChartMode, 'price' | 'pe'>; label: string }[] = [
     { value: 'sales_margin', label: 'Sales & Margin' },
     { value: 'ev_ebitda', label: 'EV / EBITDA' },
     { value: 'pb', label: 'Price to Book' },
     { value: 'mcap_sales', label: 'Market Cap / Sales' },
+    { value: 'mcap', label: 'Market Cap' },
+    { value: 'sales', label: 'Sales' },
   ];
+
+  isCrMode(): boolean {
+    const m = this.chartMode();
+    return m === 'mcap' || m === 'sales';
+  }
+
+  fmtChartVal(v: number | null | undefined, d = 2): string {
+    if (v == null || !Number.isFinite(v)) return 'N/A';
+    if (this.isCrMode()) {
+      if (Math.abs(v) >= 100000) return `₹${(v / 100000).toFixed(2)}L Cr`;
+      return `₹${Math.round(v).toLocaleString('en-IN')} Cr`;
+    }
+    return `${v.toFixed(d)}x`;
+  }
+
+  fullscreen = signal(false);
+
+  toggleFullscreen(): void {
+    const next = !this.fullscreen();
+    this.fullscreen.set(next);
+    try {
+      if (next && !document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else if (!next && document.fullscreenElement) {
+        document.exitFullscreen?.();
+      }
+    } catch { /* browser may block; CSS full-viewport layout still applies */ }
+  }
+
+  @HostListener('document:fullscreenchange')
+  onFsChange(): void {
+    if (!document.fullscreenElement && this.fullscreen()) this.fullscreen.set(false);
+  }
 
   stocksStore = stocksStore;
   chartMode = signal<ChartMode>('price');
@@ -2561,6 +2992,36 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
     }
   }
 
+  aboutExpanded = signal(false);
+
+  toggleAbout(): void {
+    this.aboutExpanded.update(v => !v);
+  }
+
+  get heroPriceInfo(): { price: number | null; priceFmt: string; chg: number | null; chgFmt: string } | null {
+    const s = this.selectedStock;
+    if (!s) return null;
+    const bp = bestPrice(s);
+    const price = bp.price ?? s.tech_output?.raw_indicators?.last_price ?? null;
+    const chg = s.price_info?.change_pct ?? s.tech_output?.raw_indicators?.day_change_pct ?? null;
+    return {
+      price,
+      priceFmt: price !== null ? fmtPrice(price) : '',
+      chg,
+      chgFmt: chg !== null && Number.isFinite(chg) ? `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%` : '',
+    };
+  }
+
+  formatMarketCap(cr: number | null | undefined): string {
+    if (cr == null || !Number.isFinite(cr) || cr <= 0) return '';
+    if (cr >= 100000) return `₹${(cr / 100000).toFixed(2)}L Cr`;
+    return `₹${Math.round(cr).toLocaleString('en-IN')} Cr`;
+  }
+
+  cleanWebsite(url: string): string {
+    return (url || '').replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '');
+  }
+
   closeModal(): void {
     if (this.standalonePage) {
       window.close();
@@ -2571,6 +3032,7 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
   }
 
   openPeer(symbol: string): void {
+    this.aboutExpanded.set(false);
     this.stocksStore.selectSymbol(symbol);
     this.loadCandles();
     this.loadRecommendationHistory(symbol);
@@ -3015,8 +3477,8 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
         ctx.restore();
       };
 
-      drawEmaLine(emaData.ema26, '#a855f7', 1.8);
-      drawEmaLine(emaData.ema13, '#e879f9', 1.6);
+      drawEmaLine(emaData.ema26, '#f43f5e', 1.8);
+      drawEmaLine(emaData.ema13, '#facc15', 1.6);
       drawEmaLine(emaData.ema5, '#22d3ee', 1.5);
 
       for (const cross of emaData.crossovers) {
@@ -3350,7 +3812,7 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
       ctx.moveTo(padLeft, y);
       ctx.lineTo(padLeft + plotW, y);
       ctx.stroke();
-      ctx.fillText(`${v.toFixed(1)}x`, padLeft + plotW + 6, y + 4);
+      ctx.fillText(this.fmtChartVal(v, 1).replace(/^(.*)$/, '$1'), padLeft + plotW + 6, y + 4);
     }
 
     // X-axis date ticks
@@ -3408,7 +3870,7 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
       ctx.fillStyle = '#fbbf24';
       ctx.font = 'bold 11px monospace';
       ctx.textAlign = 'left';
-      ctx.fillText(`Median ${med.toFixed(1)}x`, padLeft + 8, Math.max(padTop + 12, my - 6));
+      ctx.fillText(`Median ${this.fmtChartVal(med, 1)}`, padLeft + 8, Math.max(padTop + 12, my - 6));
     }
 
     // Hover crosshair & dot
@@ -3585,14 +4047,14 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
         const npmStr = p.npm_pct != null ? `  |  NPM: ${p.npm_pct.toFixed(1)}%` : '';
         this.chartTooltip.set(`[${p.label || p.date}]  Sales: ${salesStr}${patStr}${opmStr}${npmStr}`);
       } else {
-        const valStr = p.value != null ? `${p.value.toFixed(2)}x` : 'N/A';
+        const valStr = p.value != null ? this.fmtChartVal(p.value, 2) : 'N/A';
         const priceStr = p.price != null ? `  |  Price: ₹${p.price.toFixed(2)}` : '';
         let detail = '';
         if (p.eps != null) detail = `  |  TTM EPS: ₹${p.eps.toFixed(2)}`;
         else if (p.bvps != null) detail = `  |  BVPS: ₹${p.bvps.toFixed(2)}`;
         else if (p.ev_cr != null && p.ebitda_cr != null) detail = `  |  EV: ₹${p.ev_cr.toLocaleString('en-IN')} Cr  EBITDA: ₹${p.ebitda_cr.toLocaleString('en-IN')} Cr`;
         else if (p.mcap_cr != null && p.sales_cr != null) detail = `  |  MCap: ₹${p.mcap_cr.toLocaleString('en-IN')} Cr  Sales: ₹${p.sales_cr.toLocaleString('en-IN')} Cr`;
-        const medStr = data?.median != null ? `  |  Median: ${data.median.toFixed(2)}x` : '';
+        const medStr = data?.median != null ? `  |  Median: ${this.fmtChartVal(data.median, 2)}` : '';
         this.chartTooltip.set(`[${p.date}]  ${this.activeChartTitle()}: ${valStr}${priceStr}${detail}${medStr}`);
       }
       return;

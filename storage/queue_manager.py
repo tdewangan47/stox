@@ -13,10 +13,11 @@ from storage.cache_manager import open_db
 class QueueManager:
     def __init__(self, db_path: str = CACHE_DB_PATH):
         self.db_path = db_path
-        self._init_sqlite_queue()
+        # Recover items left 'in_progress' by a crashed/interrupted run (only once, at startup)
+        self._init_sqlite_queue(recover=True)
 
-    def _init_sqlite_queue(self):
-        """Initializes SQLite persistent queue table."""
+    def _init_sqlite_queue(self, recover: bool = False):
+        """Initializes SQLite persistent queue table (optionally re-queues interrupted in_progress items)."""
         os.makedirs(os.path.dirname(os.path.abspath(self.db_path)), exist_ok=True)
         with open_db(self.db_path) as conn:
             cursor = conn.cursor()
@@ -30,8 +31,27 @@ class QueueManager:
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
-            cursor.execute("UPDATE persistent_stock_queue SET status = 'pending' WHERE status = 'in_progress'")
+            if recover:
+                cursor.execute("UPDATE persistent_stock_queue SET status = 'pending' WHERE status = 'in_progress'")
             conn.commit()
+
+    def prune_disabled(self) -> int:
+        """Removes pending queue entries for stocks disabled (active = 0) in the stocks table."""
+        self._init_sqlite_queue()
+        with open_db(self.db_path) as conn:
+            cursor = conn.cursor()
+            # Only prune if the stocks table exists
+            cursor.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stocks'")
+            if not cursor.fetchone():
+                return 0
+            cursor.execute("""
+                DELETE FROM persistent_stock_queue
+                WHERE status = 'pending'
+                  AND UPPER(symbol) IN (SELECT UPPER(symbol) FROM stocks WHERE active = 0)
+            """)
+            removed = cursor.rowcount
+            conn.commit()
+            return removed
 
     def reset_queue(self, symbols_list: Optional[List[Dict[str, Any]]] = None):
         """Resets the queue so target symbols are pending again for a new run."""
@@ -39,6 +59,8 @@ class QueueManager:
         with open_db(self.db_path) as conn:
             cursor = conn.cursor()
             if symbols_list:
+                # Clear stale/disabled rows so only target symbols are queued
+                cursor.execute("DELETE FROM persistent_stock_queue")
                 for item in symbols_list:
                     symbol = str(item.get("symbol", "")).upper().strip()
                     if not symbol:
@@ -63,6 +85,14 @@ class QueueManager:
         self._init_sqlite_queue()
         with open_db(self.db_path) as conn:
             cursor = conn.cursor()
+            # Remove any pending rows for stocks that have been disabled in the stocks table
+            cursor.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stocks'")
+            if cursor.fetchone():
+                cursor.execute("""
+                    DELETE FROM persistent_stock_queue
+                    WHERE status = 'pending'
+                      AND UPPER(symbol) IN (SELECT UPPER(symbol) FROM stocks WHERE active = 0)
+                """)
             for item in symbols_list:
                 symbol = str(item.get("symbol", "")).upper().strip()
                 if not symbol:
@@ -74,6 +104,30 @@ class QueueManager:
                     VALUES (?, ?, ?, 'pending')
                 """, (symbol, company_name, sector))
             conn.commit()
+
+    def dequeue_all(self, symbols_filter: Optional[List[str]] = None) -> List[Dict[str, Any]]:
+        """Atomically claims every pending (and active) queue item in one transaction."""
+        self._init_sqlite_queue()
+        with open_db(self.db_path) as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stocks'")
+            has_stocks = cursor.fetchone() is not None
+            sql = "SELECT id, symbol, company_name, sector FROM persistent_stock_queue WHERE status = 'pending'"
+            params: List[Any] = []
+            if symbols_filter:
+                sql += f" AND UPPER(symbol) IN ({','.join('?' * len(symbols_filter))})"
+                params = [s.upper() for s in symbols_filter]
+            elif has_stocks:
+                sql += " AND symbol NOT IN (SELECT UPPER(symbol) FROM stocks WHERE active = 0)"
+            sql += " ORDER BY id ASC"
+            rows = cursor.execute(sql, params).fetchall()
+            if rows:
+                cursor.executemany(
+                    "UPDATE persistent_stock_queue SET status = 'in_progress' WHERE id = ?",
+                    [(r[0],) for r in rows],
+                )
+            conn.commit()
+        return [{"symbol": r[1], "name": r[2], "sector": r[3], "_task_id": r[0]} for r in rows]
 
     def dequeue_symbol(self, symbols_filter: Optional[List[str]] = None) -> Optional[Dict[str, Any]]:
         """Pops the next pending stock symbol task from queue (optionally filtered by symbol names)."""
@@ -88,11 +142,25 @@ class QueueManager:
                     ORDER BY id ASC LIMIT 1
                 """, [s.upper() for s in symbols_filter])
             else:
-                cursor.execute("""
-                    SELECT id, symbol, company_name, sector FROM persistent_stock_queue
-                    WHERE status = 'pending'
-                    ORDER BY id ASC LIMIT 1
-                """)
+                cursor.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='stocks'")
+                has_stocks_table = cursor.fetchone() is not None
+                if has_stocks_table:
+                    cursor.execute("""
+                        SELECT id, symbol, company_name, sector FROM persistent_stock_queue
+                        WHERE status = 'pending'
+                          AND NOT EXISTS (
+                              SELECT 1 FROM stocks s
+                              WHERE UPPER(s.symbol) = UPPER(persistent_stock_queue.symbol)
+                                AND s.active = 0
+                          )
+                        ORDER BY id ASC LIMIT 1
+                    """)
+                else:
+                    cursor.execute("""
+                        SELECT id, symbol, company_name, sector FROM persistent_stock_queue
+                        WHERE status = 'pending'
+                        ORDER BY id ASC LIMIT 1
+                    """)
             row = cursor.fetchone()
             if row:
                 task_id, symbol, company_name, sector = row

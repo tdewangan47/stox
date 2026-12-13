@@ -3,20 +3,14 @@
  * Views: 'watchlist' (existing dashboard) | 'screener' (Pattern Screener).
  */
 
-import { Component, OnInit, HostListener, signal, computed } from '@angular/core';
+import { Component, OnInit, OnDestroy, HostListener, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router, RouterOutlet, NavigationEnd } from '@angular/router';
+import { Subscription } from 'rxjs';
+import { filter } from 'rxjs/operators';
 import { TickerBarComponent } from './ticker-bar.component';
 import { HeaderComponent, AppView } from './header.component';
 import { BulletinComponent } from './bulletin.component';
-import { DashboardComponent } from '../dashboard/dashboard.component';
-import { PatternScreenerComponent } from '../screener/pattern-screener.component';
-import { SectorResearchComponent } from '../sector-research/sector-research.component';
-import { CatalystRadarComponent } from '../catalyst-radar/catalyst-radar.component';
-import { TagManagerComponent } from '../tags/tag-manager.component';
-import { SignalHistoryComponent } from '../history/signal-history.component';
-import { Swing5dComponent } from '../swing-5d/swing-5d.component';
-import { StatsComponent } from '../stats/stats.component';
-import { ManageStocksComponent } from '../manage-stocks/manage-stocks.component';
 import { PortfolioModalComponent } from '../dashboard/portfolio-modal.component';
 import { StockDetailModalComponent } from '../dashboard/stock-detail-modal.component';
 import { ActivityChatComponent } from './activity-chat.component';
@@ -28,18 +22,10 @@ import { AppStore } from '../../core/stores/app.store';
   standalone: true,
   imports: [
     CommonModule,
+    RouterOutlet,
     TickerBarComponent,
     HeaderComponent,
     BulletinComponent,
-    DashboardComponent,
-    PatternScreenerComponent,
-    SectorResearchComponent,
-    CatalystRadarComponent,
-    TagManagerComponent,
-    SignalHistoryComponent,
-    Swing5dComponent,
-    StatsComponent,
-    ManageStocksComponent,
     PortfolioModalComponent,
     StockDetailModalComponent,
     ActivityChatComponent,
@@ -92,32 +78,7 @@ import { AppStore } from '../../core/stores/app.store';
       </div>
 
       <main class="main-content">
-        <!-- Watchlist / Dashboard view -->
-        <app-dashboard *ngIf="activeView() === 'watchlist'"></app-dashboard>
-
-        <!-- Pattern Screener view -->
-        <app-pattern-screener *ngIf="activeView() === 'screener'"></app-pattern-screener>
-
-        <!-- Dynamic LLM Sector Research view -->
-        <app-sector-research *ngIf="activeView() === 'sector'"></app-sector-research>
-
-        <!-- Stock Catalyst Early-Warning Radar -->
-        <app-catalyst-radar *ngIf="activeView() === 'catalysts'"></app-catalyst-radar>
-
-        <!-- Stock Tag Manager -->
-        <app-tag-manager *ngIf="activeView() === 'tags'"></app-tag-manager>
-
-        <!-- Daily Signal History (track record) -->
-        <app-signal-history *ngIf="activeView() === 'history'"></app-signal-history>
-
-        <!-- 5-Day Top 5 Momentum Breakout Picks -->
-        <app-swing-5d *ngIf="activeView() === 'swing5d'"></app-swing-5d>
-
-        <!-- System Statistics & Daily Analysis Logs -->
-        <app-stats-page *ngIf="activeView() === 'stats'"></app-stats-page>
-
-        <!-- Manage Stocks (Enable / Disable DB Stocks) -->
-        <app-manage-stocks *ngIf="activeView() === 'manage-stocks'"></app-manage-stocks>
+        <router-outlet></router-outlet>
       </main>
 
       <!-- Portfolio Diagnostics Modal -->
@@ -368,7 +329,9 @@ import { AppStore } from '../../core/stores/app.store';
     }
   `]
 })
-export class ShellComponent implements OnInit {
+export class ShellComponent implements OnInit, OnDestroy {
+  private router = inject(Router);
+  private routerSub: Subscription | null = null;
   private static readonly VALID_VIEWS: ReadonlySet<AppView> = new Set<AppView>([
     'watchlist',
     'screener',
@@ -407,12 +370,36 @@ export class ShellComponent implements OnInit {
     }
   }
 
+  private syncViewFromRouter(): void {
+    const seg = (this.router.url.split('?')[0].replace(/^\/+/, '').split('/')[0] || 'watchlist') as AppView;
+    if (ShellComponent.VALID_VIEWS.has(seg)) {
+      this.activeView.set(seg);
+    }
+  }
+
   ngOnInit(): void {
     const sym = this.detailSymbol();
     if (sym) {
       document.title = `${sym} — Stock Details | Stox`;
       void stocksStore.loadSingleStockForDetailPage(sym);
+      return;
     }
+    // Support legacy ?view=<name> links by redirecting to /<name>
+    try {
+      const legacyView = new URLSearchParams(window.location.search).get('view')?.trim() as AppView | undefined;
+      if (legacyView && ShellComponent.VALID_VIEWS.has(legacyView)) {
+        void this.router.navigate(['/', legacyView], { replaceUrl: true });
+      }
+    } catch {}
+
+    this.syncViewFromRouter();
+    this.routerSub = this.router.events
+      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+      .subscribe(() => this.syncViewFromRouter());
+  }
+
+  ngOnDestroy(): void {
+    this.routerSub?.unsubscribe();
   }
 
   goHome(e: Event): void {
@@ -469,20 +456,10 @@ export class ShellComponent implements OnInit {
   @HostListener('window:popstate')
   onPopState(): void {
     this.detailSymbol.set(ShellComponent.readDetailSymbol());
-    this.activeView.set(ShellComponent.readViewFromUrl());
   }
 
   onViewChange(view: AppView): void {
     this.activeView.set(view);
-    try {
-      const url = new URL(window.location.href);
-      if (view === 'watchlist') {
-        url.searchParams.delete('view');
-      } else {
-        url.searchParams.set('view', view);
-      }
-      url.searchParams.delete('stock');
-      window.history.pushState({ view }, '', url.toString());
-    } catch {}
+    void this.router.navigate(['/', view]);
   }
 }

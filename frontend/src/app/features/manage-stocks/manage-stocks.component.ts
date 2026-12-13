@@ -29,6 +29,7 @@ export interface ManagedStockRow {
   tags: string[];
   active: boolean;
   updated_at?: string;
+  last_analyzed?: string;
 }
 
 @Component({
@@ -58,6 +59,13 @@ export interface ManagedStockRow {
         <span class="micro-tag" *ngIf="row.tags.length > 3">+{{ row.tags.length - 3 }}</span>
       </div>
       <ng-template #noTags><span class="col-muted">—</span></ng-template>
+    </ng-template>
+
+    <ng-template #lastAnalyzedTpl let-row>
+      <span class="col-mono" *ngIf="row.last_analyzed; else neverAnalyzed" [title]="row.last_analyzed">
+        {{ formatLastAnalyzed(row.last_analyzed) }}
+      </span>
+      <ng-template #neverAnalyzed><span class="col-muted">Never</span></ng-template>
     </ng-template>
 
     <ng-template #actionTpl let-row>
@@ -302,7 +310,25 @@ export class ManageStocksComponent implements OnInit {
   @ViewChild('symTpl', { static: true }) symTpl!: TemplateRef<any>;
   @ViewChild('statusTpl', { static: true }) statusTpl!: TemplateRef<any>;
   @ViewChild('tagsTpl', { static: true }) tagsTpl!: TemplateRef<any>;
+  @ViewChild('lastAnalyzedTpl', { static: true }) lastAnalyzedTpl!: TemplateRef<any>;
   @ViewChild('actionTpl', { static: true }) actionTpl!: TemplateRef<any>;
+
+  formatLastAnalyzed(ts: string): string {
+    if (!ts) return 'Never';
+    try {
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return ts.slice(0, 16).replace('T', ' ');
+      return d.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return ts.slice(0, 16).replace('T', ' ');
+    }
+  }
 
   rows = signal<ManagedStockRow[]>([]);
   loading = signal<boolean>(false);
@@ -371,6 +397,13 @@ export class ManageStocksComponent implements OnInit {
         accessorFn: r => (r.tags || []).join(', '),
         cellTemplate: this.tagsTpl,
         sortable: false,
+      },
+      {
+        id: 'last_analyzed',
+        header: 'Last Analyzed',
+        accessorFn: r => r.last_analyzed || '',
+        cellTemplate: this.lastAnalyzedTpl,
+        sortable: true,
       },
       {
         id: 'active',
