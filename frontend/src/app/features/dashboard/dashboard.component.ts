@@ -8,9 +8,6 @@ import { StockGridComponent } from './stock-grid.component';
 import { SidebarComponent } from './sidebar.component';
 import { AddSymbolModalComponent } from './add-symbol-modal.component';
 import { MacroCatalystsBannerComponent } from './macro-catalysts-banner.component';
-import { QuickPicksTableComponent } from './quick-picks-table.component';
-import { TriggerAlertsBannerComponent } from './trigger-alerts-banner.component';
-import { PreBreakoutRadarComponent } from './pre-breakout-radar.component';
 import { FundamentalPicksTableComponent } from './fundamental-picks-table.component';
 import { Stock } from '../../core/models/stock.model';
 import { stocksStore } from '../../core/stores/stocks.store';
@@ -23,9 +20,6 @@ import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tre
     CommonModule,
     SidebarComponent,
     MacroCatalystsBannerComponent,
-    TriggerAlertsBannerComponent,
-    PreBreakoutRadarComponent,
-    QuickPicksTableComponent,
     FundamentalPicksTableComponent,
     StockGridComponent,
     AddSymbolModalComponent,
@@ -43,15 +37,6 @@ import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tre
       <div class="dashboard-main-flow">
         <!-- Upcoming Macro Catalysts Banner -->
         <app-macro-catalysts-banner></app-macro-catalysts-banner>
-
-        <!-- Automated Trigger-Crossed Alerts -->
-        <app-trigger-alerts-banner></app-trigger-alerts-banner>
-
-        <!-- Pre-Breakout Bullish Radar (4-Week Projections) -->
-        <app-pre-breakout-radar></app-pre-breakout-radar>
-
-        <!-- Quick Picks Table -->
-        <app-quick-picks-table></app-quick-picks-table>
 
         <!-- Top 10 Fundamental Picks Table -->
         <app-fundamental-picks-table></app-fundamental-picks-table>

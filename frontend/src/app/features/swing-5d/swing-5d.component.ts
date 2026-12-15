@@ -12,14 +12,32 @@ import { CommonModule } from '@angular/common';
 import { ApiService, Swing5dPick, Swing5dResponse } from '../../core/services/api.service';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
+import { TriggerAlertsBannerComponent } from '../dashboard/trigger-alerts-banner.component';
+import { PreBreakoutRadarComponent } from '../dashboard/pre-breakout-radar.component';
+import { QuickPicksTableComponent } from '../dashboard/quick-picks-table.component';
 
 @Component({
   selector: 'app-swing-5d',
   standalone: true,
-  imports: [CommonModule, StoxGridComponent],
+  imports: [
+    CommonModule,
+    StoxGridComponent,
+    TriggerAlertsBannerComponent,
+    PreBreakoutRadarComponent,
+    QuickPicksTableComponent,
+  ],
   template: `
     <div class="swing5d-wrap">
-      <!-- Page Header -->
+      <!-- Automated Trigger-Crossed Alerts -->
+      <app-trigger-alerts-banner></app-trigger-alerts-banner>
+
+      <!-- Today's Quick Picks -->
+      <app-quick-picks-table></app-quick-picks-table>
+
+      <!-- Pre-Breakout Bullish Radar (4-Week Projections) -->
+      <app-pre-breakout-radar></app-pre-breakout-radar>
+
+      <!-- 5-Session Momentum Top 5 -->
       <div class="stox-banner-wrap">
         <div class="stox-banner-card stox-banner-card--emerald">
           <div class="stox-banner-header">

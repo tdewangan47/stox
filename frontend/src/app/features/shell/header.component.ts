@@ -41,7 +41,7 @@ export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalys
               <span class="nav-badge" *ngIf="totalStocksCount() > 0">{{ totalStocksCount() }}</span>
             </button>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'swing5d'" (click)="switchView('swing5d'); closeMenu()">
-              <span>⚡</span> 5-Day Top 5
+              <span>🎯</span> Picks &amp; Triggers
               <span class="nav-badge">10-15% SWING</span>
             </button>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'sector'" (click)="switchView('sector'); closeMenu()">
@@ -535,7 +535,7 @@ export class HeaderComponent implements OnInit {
   activeViewLabel(): string {
     switch (this.activeView) {
       case 'swing5d':
-        return '⚡ 5-Day Top 5';
+        return '🎯 Picks & Triggers';
       case 'sector':
         return '🧭 Sector Research';
       case 'catalysts':
