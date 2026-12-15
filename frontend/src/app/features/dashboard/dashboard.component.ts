@@ -317,13 +317,15 @@ export class DashboardComponent {
   }
 
   onSidebarSelect(symbol: string): void {
-    // Close any open detail modal
-    stocksStore.selectSymbol('');
-    const card = document.querySelector(`[data-symbol="${symbol}"]`);
+    const card = document.querySelector(`[data-symbol="${symbol}"]`) as HTMLElement | null;
     if (card) {
-      (card as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
+      stocksStore.selectSymbol(null);
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.style.outline = '2px solid #38bdf8';
+      setTimeout(() => { card.style.outline = ''; }, 1600);
     } else {
-      console.warn('Card for symbol', symbol, 'not found');
+      // Card is paginated/filtered out of the current DOM slice — open its detail view directly
+      stocksStore.selectSymbol(symbol);
     }
   }
 }

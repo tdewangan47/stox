@@ -340,6 +340,38 @@ async def add_symbol(request: Request) -> Response:
             sub_sector=sub_sector,
             tags=tags or None,
         )
+        # Auto-start background analysis immediately after adding a new symbol
+        if isinstance(result, dict) and result.get("status") in ("added", "success", "exists"):
+            cache_mgr = _managers.get("cache_mgr")
+            queue_mgr = _managers.get("queue_mgr")
+            get_workflow = _managers.get("get_workflow")
+            started = False
+            with _running_lock:
+                if sym not in _running_symbols and _trigger_slots.acquire(blocking=False):
+                    _running_symbols.add(sym)
+                    started = True
+            if started and get_workflow and cache_mgr and queue_mgr:
+                def _run_added():
+                    try:
+                        with cache_mgr._get_connection() as conn:
+                            conn.execute("UPDATE persistent_stock_queue SET status = 'in_progress' WHERE symbol = ?", (sym,))
+                        try:
+                            get_workflow().run_analysis(sym, company_name=name, sector=sector, force_refresh=True)
+                            queue_mgr.mark_completed(sym)
+                            events_bus.publish(events_bus.ANALYSIS_DONE, {
+                                "symbol": sym,
+                                "timestamp": datetime.now().isoformat()
+                            })
+                        except Exception as e:
+                            print(f"⚠️ Error in auto-analysis for newly added {sym}: {e}")
+                            with cache_mgr._get_connection() as conn:
+                                conn.execute("UPDATE persistent_stock_queue SET status = 'pending' WHERE symbol = ?", (sym,))
+                    finally:
+                        with _running_lock:
+                            _running_symbols.discard(sym)
+                        _trigger_slots.release()
+                threading.Thread(target=_run_added, daemon=True).start()
+                result["analysis_triggered"] = True
         return _json_response(result)
     except Exception as e:
         return _json_response({"status": "error", "message": str(e)}, status_code=500)
