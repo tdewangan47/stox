@@ -140,9 +140,12 @@ import { SparklineComponent } from './sparkline.component';
         {{ reportSnippet }}
       </div>
 
-      <!-- Footer: open view -->
+      <!-- Footer: last analyzed & open view -->
       <div class="card-footer">
-        <span class="footer-label">📊 Interactive Chart &amp; Patterns</span>
+        <span class="analyzed-indicator" [ngClass]="analyzedFreshnessClass" [title]="lastAnalyzedTooltip">
+          <span class="analyzed-dot"></span>
+          {{ lastAnalyzedLabel }}
+        </span>
         <span class="open-view">Open View ↗</span>
       </div>
     </div>
@@ -207,6 +210,27 @@ import { SparklineComponent } from './sparkline.component';
       text-transform: uppercase;
       white-space: nowrap;
     }
+
+    .analyzed-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      color: #94a3b8;
+    }
+    .analyzed-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #64748b;
+      flex-shrink: 0;
+    }
+    .analyzed-indicator.fresh { color: #34d399; }
+    .analyzed-indicator.fresh .analyzed-dot { background: #10b981; }
+    .analyzed-indicator.aging { color: #fbbf24; }
+    .analyzed-indicator.aging .analyzed-dot { background: #f59e0b; }
+    .analyzed-indicator.never { color: #64748b; }
 
     .card-name {
       font-size: 12px;
@@ -514,6 +538,51 @@ import { SparklineComponent } from './sparkline.component';
 export class StockCardComponent {
   @Input({ required: true }) stock!: Stock;
   @Output() cardClick = new EventEmitter<Stock>();
+
+  get lastAnalyzedRaw(): string {
+    return this.stock.synth_output?.timestamp || this.stock.synth_output?.as_of_date || '';
+  }
+
+  get lastAnalyzedLabel(): string {
+    const raw = this.lastAnalyzedRaw;
+    if (!raw) return 'Not analyzed';
+    try {
+      const d = new Date(raw);
+      if (Number.isNaN(d.getTime())) return `Analyzed ${formatDate(raw)}`;
+      const diffMs = Date.now() - d.getTime();
+      const diffHrs = Math.floor(diffMs / 3600000);
+      if (diffHrs >= 0 && diffHrs < 1) {
+        const mins = Math.max(1, Math.floor(diffMs / 60000));
+        return `Analyzed ${mins}m ago`;
+      }
+      if (diffHrs >= 1 && diffHrs < 24) {
+        return `Analyzed ${diffHrs}h ago`;
+      }
+      const datePart = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+      const timePart = raw.includes('T') ? ', ' + d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
+      return `Analyzed ${datePart}${timePart}`;
+    } catch {
+      return `Analyzed ${raw.slice(0, 10)}`;
+    }
+  }
+
+  get lastAnalyzedTooltip(): string {
+    const raw = this.lastAnalyzedRaw;
+    return raw ? `Last analyzed: ${raw}` : 'Not analyzed yet';
+  }
+
+  get analyzedFreshnessClass(): string {
+    const raw = this.lastAnalyzedRaw;
+    if (!raw) return 'never';
+    if (this.stock.is_stale) return 'aging';
+    try {
+      const diffHrs = (Date.now() - new Date(raw).getTime()) / 3600000;
+      if (Number.isFinite(diffHrs) && diffHrs <= 24) return 'fresh';
+      return 'aging';
+    } catch {
+      return 'aging';
+    }
+  }
 
   onCardClick(): void { this.cardClick.emit(this.stock); }
 

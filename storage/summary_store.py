@@ -103,7 +103,12 @@ def extract_summary_row(
         "fundamental_score": fund_score,
         "technical_score": tech_score,
         "composite_score": comp_score,
-        "analyzed_at": str(analyzed_at or res.get("timestamp") or ""),
+        "analyzed_at": str(
+            analyzed_at
+            or res.get("timestamp")
+            or res.get("as_of_date")
+            or (datetime.now().isoformat() if res else "")
+        ),
         "model_version": str(res.get("model_version") or ""),
     }
 
