@@ -960,8 +960,8 @@ def main():
             print(f"Could not load failure tracker: {e}")
         return
 
-    universe = "all_nse" if args.all_nse else "curated"
-    symbols = get_symbol_store().list_symbols(universe=universe)
+    universe = "all_nse" if args.all_nse else "catalog"
+    symbols = get_symbol_store().list_symbols(universe=universe, active_only=True)
     if not symbols:
         print(f"Error: No symbols found in Parquet store for universe '{universe}'.")
         return

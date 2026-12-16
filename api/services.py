@@ -362,7 +362,7 @@ def get_all_stock_data(
     hist_engine,
     tech_engine,
     events_engine,
-    universe: str = "curated",
+    universe: str = "catalog",
     summary_only: bool = False,
     symbols_override: Optional[List[Dict[str, Any]]] = None,
 ):
@@ -678,7 +678,7 @@ def get_stocks_response_body(
     hist_engine,
     tech_engine,
     events_engine,
-    universe: str = "curated",
+    universe: str = "catalog",
     summary_only: bool = True,
 ) -> bytes:
     """
@@ -983,9 +983,9 @@ def _compute_pre_breakout_projections(
         if healthy:
             st[0] += 1
 
-    market_ok = (_mkt_healthy / _mkt_total >= 0.40) if _mkt_total >= 10 else None
+    market_ok = (_mkt_healthy / _mkt_total >= 0.45) if _mkt_total >= 10 else None
     sector_ok_map = {
-        sec: (vals[0] / vals[1] >= 0.40) if vals[1] >= 3 else None
+        sec: (vals[0] / vals[1] >= 0.45) if vals[1] >= 3 else None
         for sec, vals in _sec_stats.items()
     }
 
@@ -1002,6 +1002,16 @@ def _compute_pre_breakout_projections(
         agents = bulk_outputs.get(sym_clean, {})
         tech_out = (agents.get(TECH_AGENT) or {}).get("output") or {}
         raw_ind = tech_out.get("raw_indicators") or {}
+        # Walk-forward validated Stage-2 & Relative Strength gate for Today's Quick Picks
+        qp_sma50 = _extract_numeric_val(raw_ind.get("sma_50"))
+        qp_sma200 = _extract_numeric_val(raw_ind.get("sma_200"))
+        qp_rs63 = _extract_numeric_val(raw_ind.get("rs_63d_alpha_pct"))
+        if qp_sma50 is not None and float(last_price) < qp_sma50:
+            continue
+        if qp_sma50 is not None and qp_sma200 is not None and qp_sma50 < qp_sma200:
+            continue
+        if qp_rs63 is not None and qp_rs63 < 0.0:
+            continue
         synth_out = (agents.get(SYNTH_AGENT) or {}).get("output") or {}
         synth_sig = synth_out.get("structured_signal") or {}
         ts = (agents.get(SYNTH_AGENT) or {}).get("timestamp") or (c_sum or {}).get("latest_date") or ""
@@ -1019,6 +1029,16 @@ def _compute_pre_breakout_projections(
         rvol = _extract_numeric_val(raw_ind.get("rvol"))
         ud_ratio = _extract_numeric_val(raw_ind.get("up_down_vol_ratio"))
         sma_50 = _extract_numeric_val(raw_ind.get("sma_50"))
+        sma_200 = _extract_numeric_val(raw_ind.get("sma_200"))
+        rs_63 = _extract_numeric_val(raw_ind.get("rs_63d_alpha_pct"))
+        # Walk-forward validated Stage-2 & RS gate for high-conviction pre-breakout setups
+        if high_conviction_only:
+            if sma_50 is not None and float(last_price) < sma_50:
+                continue
+            if sma_50 is not None and sma_200 is not None and sma_50 < sma_200:
+                continue
+            if rs_63 is not None and rs_63 < 0.0:
+                continue
         daily_close = float(sparkline[-1]) if len(sparkline) >= 1 else None
         prev_close = float(sparkline[-2]) if len(sparkline) >= 2 else None
         sector_ok = sector_ok_map.get(meta["sector"])
@@ -1234,9 +1254,9 @@ def _compute_top_pattern_picks(cache_mgr, tech_engine, min_upside: float = 0.0) 
         if healthy:
             st[0] += 1
 
-    market_ok = (_mkt_healthy / _mkt_total >= 0.40) if _mkt_total >= 10 else None
+    market_ok = (_mkt_healthy / _mkt_total >= 0.45) if _mkt_total >= 10 else None
     sector_ok_map = {
-        sec: (vals[0] / vals[1] >= 0.40) if vals[1] >= 3 else None
+        sec: (vals[0] / vals[1] >= 0.45) if vals[1] >= 3 else None
         for sec, vals in _sec_stats.items()
     }
 
@@ -1275,6 +1295,16 @@ def _compute_top_pattern_picks(cache_mgr, tech_engine, min_upside: float = 0.0) 
 
         tech_out = (agents.get(TECH_AGENT) or {}).get("output") or {}
         raw_ind = tech_out.get("raw_indicators") or {}
+        # Walk-forward validated Stage-2 & Relative Strength gate for Today's Quick Picks
+        qp_sma50 = _extract_numeric_val(raw_ind.get("sma_50"))
+        qp_sma200 = _extract_numeric_val(raw_ind.get("sma_200"))
+        qp_rs63 = _extract_numeric_val(raw_ind.get("rs_63d_alpha_pct"))
+        if qp_sma50 is not None and float(last_price) < qp_sma50:
+            continue
+        if qp_sma50 is not None and qp_sma200 is not None and qp_sma50 < qp_sma200:
+            continue
+        if qp_rs63 is not None and qp_rs63 < 0.0:
+            continue
         det_pats = tech_out.get("detected_patterns") or raw_ind.get("detected_patterns") or []
         p_lower = pattern_str.lower()
         inferred_dir = (
@@ -1485,9 +1515,9 @@ def _compute_fundamental_picks(cache_mgr, universe: str, force_refresh: bool = F
         if healthy:
             st[0] += 1
 
-    market_ok = (_mkt_healthy / _mkt_total >= 0.40) if _mkt_total >= 10 else None
+    market_ok = (_mkt_healthy / _mkt_total >= 0.45) if _mkt_total >= 10 else None
     sector_ok_map = {
-        sec: (vals[0] / vals[1] >= 0.40) if vals[1] >= 3 else None
+        sec: (vals[0] / vals[1] >= 0.45) if vals[1] >= 3 else None
         for sec, vals in _sec_stats.items()
     }
 
@@ -1795,8 +1825,8 @@ def start_background_cache_warmer(
 
     def _enqueue_warm_cycle(include_startup_bt: bool = False):
         _trigger_bg_refresh(
-            "warm:stocks:curated",
-            lambda: get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe="curated"),
+            "warm:stocks:catalog",
+            lambda: get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe="catalog"),
         )
         _trigger_bg_refresh(
             "warm:patterns:top",
@@ -1807,8 +1837,8 @@ def start_background_cache_warmer(
             lambda: get_pre_breakout_projections(cache_mgr, tech_engine, universe="monitored", include_fresh=True, limit=60, high_conviction_only=True),
         )
         _trigger_bg_refresh(
-            "warm:fundamental:curated",
-            lambda: get_fundamental_picks_data(cache_mgr, universe="curated"),
+            "warm:fundamental:catalog",
+            lambda: get_fundamental_picks_data(cache_mgr, universe="catalog"),
         )
         _trigger_bg_refresh(
             "warm:triggered:monitored",
