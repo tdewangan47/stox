@@ -13,6 +13,7 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
 interface QuickPickRow {
   symbol: string;
   verdict: 'BUY' | 'ACCUMULATE';
+  ml_win_prob?: number | null;
   last_price: number;
   entry_range: string;
   target: number;
@@ -89,6 +90,10 @@ interface QuickPickRow {
     <ng-template #qpIdxTpl let-i="index"><span class="col-num">{{ i + 1 }}</span></ng-template>
     <ng-template #qpSymTpl let-p><button class="sym-pill">{{ p.symbol }} ↗</button></ng-template>
     <ng-template #qpVerdTpl let-p><span class="verdict-badge" [class]="'verdict-' + p.verdict">{{ p.verdict }}</span></ng-template>
+    <ng-template #qpMlTpl let-p>
+      <span class="ml-prob-pill" *ngIf="p.ml_win_prob != null; else noMlQp" [class.ml-high]="p.ml_win_prob >= 65" [class.ml-mod]="p.ml_win_prob >= 55 && p.ml_win_prob < 65">{{ p.ml_win_prob | number:'1.0-0' }}%</span>
+      <ng-template #noMlQp><span class="col-muted">—</span></ng-template>
+    </ng-template>
     <ng-template #qpLtpTpl let-p><span class="col-mono price-bold">Rs. {{ p.last_price | number:'1.2-2' }}</span></ng-template>
     <ng-template #qpEntryTpl let-p><span class="col-mono entry-chip">{{ p.entry_range }}</span></ng-template>
     <ng-template #qpTgtTpl let-p><span class="col-mono accent-green bold">Rs. {{ p.target | number:'1.2-2' }}</span></ng-template>
@@ -108,6 +113,7 @@ export class QuickPicksTableComponent {
   @ViewChild('qpIdxTpl', { static: true }) qpIdxTpl!: TemplateRef<any>;
   @ViewChild('qpSymTpl', { static: true }) qpSymTpl!: TemplateRef<any>;
   @ViewChild('qpVerdTpl', { static: true }) qpVerdTpl!: TemplateRef<any>;
+  @ViewChild('qpMlTpl', { static: true }) qpMlTpl!: TemplateRef<any>;
   @ViewChild('qpLtpTpl', { static: true }) qpLtpTpl!: TemplateRef<any>;
   @ViewChild('qpEntryTpl', { static: true }) qpEntryTpl!: TemplateRef<any>;
   @ViewChild('qpTgtTpl', { static: true }) qpTgtTpl!: TemplateRef<any>;
@@ -120,6 +126,7 @@ export class QuickPicksTableComponent {
     { id: 'idx', header: '#', sortable: false, cellTemplate: this.qpIdxTpl, cellClass: 'col-num' },
     { id: 'symbol', header: 'Symbol', accessorFn: r => r.symbol, cellTemplate: this.qpSymTpl },
     { id: 'verdict', header: 'Verdict', accessorFn: r => r.verdict, cellTemplate: this.qpVerdTpl },
+    { id: 'ml_win_prob', header: 'ML Prob %', accessorFn: r => r.ml_win_prob ?? -1, cellTemplate: this.qpMlTpl, align: 'center' },
     { id: 'last_price', header: 'Last Price', accessorFn: r => r.last_price, cellTemplate: this.qpLtpTpl },
     { id: 'entry_range', header: 'Entry Range', accessorFn: r => r.entry_range, cellTemplate: this.qpEntryTpl },
     { id: 'target', header: 'Target', accessorFn: r => r.target, cellTemplate: this.qpTgtTpl },
@@ -161,6 +168,7 @@ export class QuickPicksTableComponent {
         list.push({
           symbol: s.symbol,
           verdict: verdict.includes('ACCUMULATE') ? 'ACCUMULATE' : 'BUY',
+          ml_win_prob: typeof synth.ml_win_prob === 'number' ? synth.ml_win_prob : null,
           last_price: lp,
           entry_range: synth.when_to_buy_entry || `${fmtPrice(lp * 0.98)} - ${fmtPrice(lp * 1.01).replace(/^Rs\.\s*/, '')}`,
           target: tgt,

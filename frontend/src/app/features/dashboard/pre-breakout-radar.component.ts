@@ -178,6 +178,10 @@ type StageFilter = 'ALL' | 'IMMINENT_BREAKOUT' | 'FORMING_PRE_BREAKOUT' | 'FRESH
         </div>
       </div>
     </ng-template>
+    <ng-template #mlTpl let-p>
+      <span class="ml-prob-pill" *ngIf="p.ml_win_prob != null; else noMlPb" [class.ml-high]="p.ml_win_prob >= 65" [class.ml-mod]="p.ml_win_prob >= 55 && p.ml_win_prob < 65">{{ p.ml_win_prob | number:'1.0-0' }}%</span>
+      <ng-template #noMlPb><span class="col-muted">—</span></ng-template>
+    </ng-template>
     <ng-template #sparkTpl let-p>
       <svg class="mini-spark" viewBox="0 0 60 24" preserveAspectRatio="none" *ngIf="p.sparkline?.length >= 2">
         <polyline
@@ -358,6 +362,7 @@ export class PreBreakoutRadarComponent implements OnInit {
   @ViewChild('ltpTpl', { static: true }) ltpTpl!: TemplateRef<any>;
   @ViewChild('patTpl', { static: true }) patTpl!: TemplateRef<any>;
   @ViewChild('scoreTpl', { static: true }) scoreTpl!: TemplateRef<any>;
+  @ViewChild('mlTpl', { static: true }) mlTpl!: TemplateRef<any>;
   @ViewChild('trigTpl', { static: true }) trigTpl!: TemplateRef<any>;
   @ViewChild('tgtTpl', { static: true }) tgtTpl!: TemplateRef<any>;
   @ViewChild('slTpl', { static: true }) slTpl!: TemplateRef<any>;
@@ -371,6 +376,7 @@ export class PreBreakoutRadarComponent implements OnInit {
     { id: 'last_price', header: 'LTP', accessorFn: r => r.last_price ?? 0, cellTemplate: this.ltpTpl, cellClass: 'col-mono' },
     { id: 'pattern_name', header: 'Forming Pattern & Stage', accessorFn: r => r.pattern_name ?? '', cellTemplate: this.patTpl },
     { id: 'readiness_score', header: 'Score', accessorFn: r => this.pickScore(r), cellTemplate: this.scoreTpl },
+    { id: 'ml_win_prob', header: 'ML Prob %', accessorFn: r => r.ml_win_prob ?? -1, cellTemplate: this.mlTpl, align: 'center' },
     { id: 'breakout_trigger', header: 'Close Above (Trigger)', accessorFn: r => r.breakout_trigger ?? r.last_price ?? 0, cellTemplate: this.trigTpl, cellClass: 'col-mono' },
     { id: 'week4_upside_pct', header: '4-Week Target', accessorFn: r => r.week4_upside_pct ?? 0, cellTemplate: this.tgtTpl, cellClass: 'col-mono' },
     { id: 'stop_loss', header: 'Stop Loss', accessorFn: r => r.stop_loss ?? 0, cellTemplate: this.slTpl, cellClass: 'col-mono' },

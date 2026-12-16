@@ -750,6 +750,29 @@ interface RecHistorySummary {
 
           <!-- Right Column: Confirmation Scorecard -->
           <aside class="modal-confirm-col" *ngIf="confirmationScorecard() as sc">
+            <!-- ML Win Probability & Top-3 Drivers Card (v3.0 — shown when available) -->
+            <div class="confirm-card ml-detail-card" *ngIf="mlSignal() as ml">
+              <div class="confirm-header">
+                <div class="confirm-title">🤖 ML Win Probability</div>
+                <span class="ml-prob-pill" [class.ml-high]="ml.prob >= 65" [class.ml-mod]="ml.prob >= 55 && ml.prob < 65">
+                  {{ ml.prob | number:'1.1-1' }}% · {{ ml.tierLabel }}
+                </span>
+              </div>
+              <div class="ml-gauge-bar" [title]="'Calibrated OOS win probability: ' + ml.prob + '%'">
+                <div class="ml-gauge-fill" [style.width.%]="ml.prob" [class.ml-high]="ml.prob >= 65" [class.ml-mod]="ml.prob >= 55 && ml.prob < 65"></div>
+              </div>
+              <div class="check-section-label" *ngIf="ml.drivers.length">Top 3 Model Drivers (SHAP)</div>
+              <div class="check-list" *ngIf="ml.drivers.length">
+                <div class="check-item" *ngFor="let d of ml.drivers" [ngClass]="d.direction === 'bullish' ? 'chk-bullish' : 'chk-bearish'">
+                  <div class="chk-left">
+                    <span class="chk-dot">{{ d.direction === 'bullish' ? '▲' : '▼' }}</span>
+                    <span class="chk-name">{{ d.label }}</span>
+                  </div>
+                  <span class="chk-detail col-mono">{{ d.impact >= 0 ? '+' : '' }}{{ d.impact | number:'1.3-3' }}</span>
+                </div>
+              </div>
+            </div>
+
             <div class="confirm-card">
               <div class="confirm-header">
                 <div class="confirm-title">🛡️ Confirmation Scorecard</div>
@@ -2741,6 +2764,17 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
       biasLabel,
       biasClass,
     };
+  });
+
+  readonly mlSignal = computed(() => {
+    const s = this.selectedStock;
+    const sig = s?.synth_output?.structured_signal;
+    const prob = sig?.ml_win_prob;
+    if (typeof prob !== 'number' || !Number.isFinite(prob)) return null;
+    const tier = String(sig?.ml_tier || (prob >= 65 ? 'HIGH_CONVICTION' : prob >= 55 ? 'MODERATE' : 'LOW'));
+    const tierLabel = tier === 'HIGH_CONVICTION' ? 'High' : tier === 'MODERATE' ? 'Moderate' : 'Low';
+    const drivers = Array.isArray(sig?.ml_drivers) ? sig!.ml_drivers!.slice(0, 3) : [];
+    return { prob, tier, tierLabel, drivers };
   });
 
   techLevels = computed(() => {

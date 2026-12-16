@@ -74,5 +74,5 @@ REPORTS_DIR = os.path.join(os.path.dirname(__file__), "reports")
 HISTORICAL_EXCEL_PATH = os.path.join(REPORTS_DIR, "NSE_Historical_Data.xlsx")
 
 # Label shown in the dashboard / reports for the analysis engine
-ENGINE_LABEL = "Rule-based engine (no LLM)"
-MODEL_VERSION = "2.2.0"
+ENGINE_LABEL = "Hybrid Rule + Calibrated ML Engine (v3.0, no LLM)"
+MODEL_VERSION = "3.0.0"

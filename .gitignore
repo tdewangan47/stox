@@ -53,6 +53,9 @@ scratch_*.py
 # Downloaded NSE index constituent CSVs (re-fetched on demand)
 storage/index_csv/
 
+# Trained ML model binaries (reproducible via python -m ml.train)
+storage/models/*.joblib
+
 # Broker access token & private credentials (never commit)
 storage/kite_token.json
 *kite_token*.json

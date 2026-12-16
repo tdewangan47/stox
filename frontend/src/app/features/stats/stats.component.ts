@@ -8,6 +8,31 @@ interface LogFileItem {
   url: string;
 }
 
+interface ModelVersionBucket {
+  n?: number;
+  green_rate_pct?: number;
+  avg_return_pct?: number;
+  profit_factor?: number;
+}
+
+interface MLMonitoring {
+  model_available: boolean;
+  trained_at: string | null;
+  model_age_days: number | null;
+  is_stale_model: boolean;
+  expected_win_rate_pct: number | null;
+  oos_profit_factor_65: number | null;
+  live_v3_resolved: number;
+  live_v3_win_rate_pct: number | null;
+  drift_detected: boolean;
+  warnings: string[];
+}
+
+interface AccuracySummary {
+  by_model_version?: Record<string, ModelVersionBucket>;
+  ml_monitoring?: MLMonitoring;
+}
+
 interface SystemStats {
   timestamp: string;
   latest_analysis_at: string | null;
@@ -56,6 +81,16 @@ interface SystemStats {
         <div class="stats-error">⚠️ {{ error() }}</div>
       }
 
+      @if (accuracy()?.ml_monitoring; as ml) {
+        @if (ml.warnings.length > 0) {
+          <div class="stats-error">
+            @for (w of ml.warnings; track w) {
+              <div>⚠️ {{ w }}</div>
+            }
+          </div>
+        }
+      }
+
       @if (stats(); as s) {
         <div class="kpi-grid">
           <div class="kpi-card">
@@ -82,23 +117,55 @@ interface SystemStats {
 
         <div class="stats-two-col">
           <div class="panel">
-            <h3 class="panel-title">💾 Storage Paths</h3>
-            <div class="path-list">
-              <div class="path-row"><span>Symbols Table (Parquet)</span><code>{{ s.storage.symbols_parquet }}</code></div>
-              <div class="path-row"><span>Candles (Parquet Dir)</span><code>{{ s.storage.candles_dir }}</code></div>
-              <div class="path-row"><span>Cache DB (SQLite)</span><code>{{ s.storage.cache_db }}</code></div>
-              <div class="path-row"><span>Daily Logs Dir</span><code>{{ s.storage.logs_dir }}</code></div>
-            </div>
+            <h3 class="panel-title">🤖 ML Engine &amp; Model Version Accuracy</h3>
+            @if (accuracy()?.ml_monitoring; as ml) {
+              <div class="path-list" style="margin-bottom: 10px;">
+                <div class="path-row">
+                  <span>Model Status (v3.0.0)</span>
+                  <code>{{ ml.model_available ? ('Active · ' + (ml.model_age_days ?? 0) + 'd old') : 'Not Trained' }}</code>
+                </div>
+                <div class="path-row">
+                  <span>OOS Expected Win Rate (P ≥ 65%)</span>
+                  <code>{{ ml.expected_win_rate_pct != null ? (ml.expected_win_rate_pct + '% (PF ' + (ml.oos_profit_factor_65 ?? '—') + ')') : 'N/A' }}</code>
+                </div>
+                <div class="path-row">
+                  <span>Live v3.0.0 Realized Win Rate</span>
+                  <code>{{ ml.live_v3_resolved > 0 && ml.live_v3_win_rate_pct != null ? (ml.live_v3_win_rate_pct + '% (n=' + ml.live_v3_resolved + ')') : 'Awaiting resolved calls' }}</code>
+                </div>
+              </div>
+            }
+            @if (modelVersionRows().length > 0) {
+              <div class="path-list">
+                @for (mv of modelVersionRows(); track mv.version) {
+                  <div class="path-row">
+                    <span>Engine <strong>v{{ mv.version }}</strong> (n={{ mv.n }})</span>
+                    <code>Green: {{ mv.greenRate }} · PF: {{ mv.pf }}</code>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="kpi-meta">No resolved predictions recorded yet across model versions.</div>
+            }
           </div>
 
           <div class="panel">
             <h3 class="panel-title">⌨️ Quick Commands</h3>
             <div class="path-list">
+              <div class="path-row"><span>Retrain ML Engine (v3.0)</span><code>python -m ml.train --evaluate</code></div>
               <div class="path-row"><span>One-Click WSL Analysis</span><code>.\\start_wsl_analysis.ps1</code></div>
-              <div class="path-row"><span>Linux / WSL Analysis</span><code>./start_wsl_analysis.sh</code></div>
               <div class="path-row"><span>Restart Backend (:8765)</span><code>.\\cleanup_server.ps1 -Restart</code></div>
               <div class="path-row"><span>Start Angular UI (:4200)</span><code>cd frontend; npm start</code></div>
             </div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-bottom: 16px;">
+          <h3 class="panel-title">💾 Storage Paths</h3>
+          <div class="path-list">
+            <div class="path-row"><span>Symbols Table (Parquet)</span><code>{{ s.storage.symbols_parquet }}</code></div>
+            <div class="path-row"><span>Candles (Parquet Dir)</span><code>{{ s.storage.candles_dir }}</code></div>
+            <div class="path-row"><span>Cache DB (SQLite)</span><code>{{ s.storage.cache_db }}</code></div>
+            <div class="path-row"><span>Daily Logs Dir</span><code>{{ s.storage.logs_dir }}</code></div>
           </div>
         </div>
 
@@ -163,7 +230,19 @@ export class StatsComponent implements OnInit, OnDestroy {
   selectedLog = signal<string | null>(null);
   logContent = signal<string>('Loading daily analysis log…');
   logMeta = signal<string>('');
+  accuracy = signal<AccuracySummary | null>(null);
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+
+  modelVersionRows(): Array<{ version: string; n: number; greenRate: string; pf: string }> {
+    const map = this.accuracy()?.by_model_version;
+    if (!map) return [];
+    return Object.entries(map).map(([version, b]) => ({
+      version,
+      n: Number(b?.n ?? 0),
+      greenRate: b?.green_rate_pct != null ? `${b.green_rate_pct}%` : '—',
+      pf: b?.profit_factor != null ? `${b.profit_factor}` : '—',
+    }));
+  }
 
   ngOnInit(): void {
     this.refreshAll();
@@ -181,10 +260,17 @@ export class StatsComponent implements OnInit, OnDestroy {
     if (!silent) this.loading.set(true);
     this.error.set(null);
     try {
-      const res = await fetch('/api/stats');
+      const [res, accRes] = await Promise.all([
+        fetch('/api/stats'),
+        fetch('/api/accuracy').catch(() => null),
+      ]);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: SystemStats = await res.json();
       this.stats.set(data);
+      if (accRes && accRes.ok) {
+        const accData: AccuracySummary = await accRes.json();
+        this.accuracy.set(accData);
+      }
       const target = this.selectedLog() || (data.logs.length > 0 ? data.logs[0].filename : null);
       if (target) {
         await this.loadLog(target);

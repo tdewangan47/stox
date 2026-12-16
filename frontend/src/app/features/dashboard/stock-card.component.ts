@@ -24,6 +24,9 @@ import { SparklineComponent } from './sparkline.component';
         <div class="symbol-row">
           <span class="symbol">{{ stock.symbol }}</span>
           <span class="long-term-pick" *ngIf="longTermBadge">🏛 {{ longTermBadge }}</span>
+          <span class="ml-prob-pill" *ngIf="mlWinProb !== null" [class.ml-high]="mlWinProb >= 65" [class.ml-mod]="mlWinProb >= 55 && mlWinProb < 65" [title]="'Calibrated ML Win Probability: ' + mlWinProb + '%'">
+            🤖 ML {{ mlWinProb | number:'1.0-0' }}%
+          </span>
         </div>
         <div class="verdict-badge" [style.color]="verdictColor" [style.background-color]="verdictBg">
           {{ verdictLabel }}
@@ -869,6 +872,12 @@ export class StockCardComponent {
   get ltPeers(): string[] {
     const lt = this.stock.long_term_signal || this.stock.synth_output?.structured_signal?.long_term_signal;
     return lt?.suggested_long_term_peers?.slice(0, 4) ?? [];
+  }
+
+  /* ── ML Win Probability ── */
+  get mlWinProb(): number | null {
+    const v = this.stock.synth_output?.structured_signal?.ml_win_prob;
+    return typeof v === 'number' && Number.isFinite(v) ? v : null;
   }
 
   /* ── Report Snippet ── */

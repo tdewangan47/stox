@@ -68,6 +68,14 @@ export interface SynthOutput {
   };
 }
 
+export interface MLDriver {
+  feature: string;
+  label: string;
+  direction: 'bullish' | 'bearish';
+  impact: number;
+  value?: number | null;
+}
+
 export interface StructuredSignal {
   action_verdict: 'BUY' | 'ACCUMULATE' | 'HOLD' | 'REDUCE' | 'SELL';
   confidence_score: number;
@@ -110,6 +118,11 @@ export interface StructuredSignal {
     projection_summary?: string;
   } | null;
   upcoming_events_note?: string;
+  ml_win_prob?: number | null;
+  ml_tier?: 'HIGH_CONVICTION' | 'MODERATE' | 'LOW' | string | null;
+  ml_drivers?: MLDriver[] | null;
+  ml_model_version?: string | null;
+  ml_gate_downgraded?: boolean;
   event_guardrail?: {
     earnings_guardrail_active?: boolean;
     ex_div_guardrail_active?: boolean;
@@ -627,6 +640,8 @@ export interface PatternPick {
   direction: 'Bullish' | 'Bearish';
   action_verdict: 'BUY' | 'ACCUMULATE' | 'HOLD' | 'REDUCE' | 'SELL';
   confidence_score: number;
+  ml_win_prob?: number | null;
+  ml_tier?: string | null;
   entry_range: string;
   target_price: number | null;
   stop_loss: number | null;

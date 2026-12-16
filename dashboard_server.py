@@ -423,7 +423,12 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                         )
                         from api.services import summary_row_to_stock_payload
                         q_statuses = queue_mgr.get_symbol_statuses() if queue_mgr else {}
-                        paged_items = [summary_row_to_stock_payload(r, q_statuses) for r in rows]
+                        c_sums = (
+                            cache_mgr.get_candles_bulk_summary([r["symbol"] for r in rows], limit_days=30, sparkline_days=25)
+                            if (cache_mgr and hasattr(cache_mgr, "get_candles_bulk_summary"))
+                            else {}
+                        )
+                        paged_items = [summary_row_to_stock_payload(r, q_statuses, c_sums.get(r["symbol"])) for r in rows]
                         self._send_json(200, safe_json_dumps(paged_items))
                         return
                 self._send_json(200, get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe=universe, summary_only=not full))

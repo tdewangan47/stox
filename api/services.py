@@ -14,6 +14,7 @@ import json
 import math
 import os
 import queue
+import re
 import sys
 import time
 from collections import OrderedDict
@@ -715,7 +716,12 @@ def get_stocks_response_body(
                     # Only use the parquet summary fast-path when it covers the full active universe
                     if rows and len(rows) >= expected_count:
                         q_statuses = queue_mgr.get_symbol_statuses() if queue_mgr else {}
-                        fast_items = [summary_row_to_stock_payload(r, q_statuses) for r in rows]
+                        c_sums = (
+                            cache_mgr.get_candles_bulk_summary([r["symbol"] for r in rows], limit_days=30, sparkline_days=25)
+                            if (cache_mgr and hasattr(cache_mgr, "get_candles_bulk_summary"))
+                            else {}
+                        )
+                        fast_items = [summary_row_to_stock_payload(r, q_statuses, c_sums.get(r["symbol"])) for r in rows]
                         body = safe_json_dumps(fast_items)
                         with _stocks_lock:
                             _stocks_cache[cache_slot] = {"key": key, "body": body}
@@ -1140,6 +1146,8 @@ def _compute_pre_breakout_projections(
             "regime_ok": proj.get("regime_ok"),
             "action_verdict": verdict,
             "confidence_score": conf_score,
+            "ml_win_prob": synth_sig.get("ml_win_prob"),
+            "ml_tier": synth_sig.get("ml_tier"),
             "entry_range": f"Buy above Rs. {trigger:.2f}",
             "target_price": w4_tgt,
             "upside_pct": upside_pct,
@@ -1153,6 +1161,7 @@ def _compute_pre_breakout_projections(
     picks.sort(
         key=lambda x: (
             stage_rank_map.get(x["setup_stage"], 0),
+            float(x.get("ml_win_prob") or 0.0),
             x["readiness_score"],
             x["risk_reward"],
             x["week4_upside_pct"],
@@ -1371,6 +1380,8 @@ def _compute_top_pattern_picks(cache_mgr, tech_engine, min_upside: float = 0.0) 
             "direction": "Bullish" if (inferred_dir == "Bullish" or upside_pct > 0) else "Bearish",
             "action_verdict": verdict,
             "confidence_score": conf_score,
+            "ml_win_prob": sig.get("ml_win_prob"),
+            "ml_tier": sig.get("ml_tier"),
             "entry_range": entry_raw,
             "target_price": round(target_price, 2) if target_price else None,
             "stop_loss": round(stop_loss, 2) if stop_loss else None,
@@ -1405,6 +1416,7 @@ def _compute_top_pattern_picks(cache_mgr, tech_engine, min_upside: float = 0.0) 
         bool(x.get("is_pre_breakout", False)),
         x["action_verdict"] in ("BUY", "ACCUMULATE"),
         x["upside_pct"] > 0,
+        float(x.get("ml_win_prob") or 0.0),
         x.get("readiness_score", 0),
         x["risk_reward"],
         x["upside_pct"],
@@ -2061,34 +2073,64 @@ def _compute_macro_shield(cache_mgr, allow_network: bool = False) -> Dict[str, A
     return shield_data
 
 
-def summary_row_to_stock_payload(r: Dict[str, Any], q_statuses: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+def summary_row_to_stock_payload(
+    r: Dict[str, Any],
+    q_statuses: Optional[Dict[str, str]] = None,
+    candle_summary: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """Maps a `stock_summaries.parquet` row to the exact Angular `Stock` interface contract."""
     sym = r["symbol"]
     analyzed_at = str(r.get("analyzed_at") or "")
     verdict = str(r.get("verdict") or "HOLD").upper()
     has_analysis = bool(analyzed_at) and verdict != "PENDING"
     lp = r.get("last_price")
+    if lp is None and candle_summary:
+        lp = candle_summary.get("latest_close")
     q_stat = (q_statuses or {}).get(sym, "completed" if has_analysis else "pending")
     # A stale queue reset (e.g. an interrupted run) must not hide stocks that already have analysis
     if has_analysis and q_stat == "pending":
         q_stat = "completed"
 
+    conf_rating = str(r.get("confidence_rating") or "")
+    conf_pct = None
+    if r.get("confidence_percentage") is not None:
+        try:
+            conf_pct = int(round(float(r["confidence_percentage"])))
+        except (TypeError, ValueError):
+            conf_pct = None
+    if conf_pct is None and conf_rating:
+        m_conf = re.search(r"\((\d+(?:\.\d+)?)%\)", conf_rating)
+        if m_conf:
+            conf_pct = int(round(float(m_conf.group(1))))
+
+    change_pct = r.get("change_pct")
+    if change_pct is None and candle_summary and lp is not None:
+        prev_c = candle_summary.get("prev_close")
+        if prev_c and float(prev_c) > 0:
+            change_pct = round(((float(lp) - float(prev_c)) / float(prev_c)) * 100.0, 2)
+
     synth_output = None
     if has_analysis:
+        sig_payload: Dict[str, Any] = {
+            "action_verdict": verdict,
+            "confidence_percentage": conf_pct,
+            "confidence_score": (conf_pct / 100.0) if conf_pct is not None else None,
+            "confidence_rating": conf_rating,
+            "when_to_buy_entry": r.get("entry_zone") or "N/A",
+            "when_to_sell_target": r.get("target") or "N/A",
+            "stop_loss": r.get("stop_loss") or "N/A",
+            "holding_horizon": r.get("holding_horizon") or "",
+            "chart_patterns": r.get("chart_pattern") or "",
+            "upcoming_events_note": r.get("upcoming_event") or "",
+        }
+        if r.get("ml_win_prob") is not None:
+            sig_payload["ml_win_prob"] = r.get("ml_win_prob")
+        if r.get("ml_tier"):
+            sig_payload["ml_tier"] = r.get("ml_tier")
         synth_output = {
             "as_of_date": analyzed_at[:10],
             "timestamp": analyzed_at,
-            "structured_signal": {
-                "action_verdict": verdict,
-                "confidence_score": 0,
-                "confidence_rating": r.get("confidence_rating") or "",
-                "when_to_buy_entry": r.get("entry_zone") or "N/A",
-                "when_to_sell_target": r.get("target") or "N/A",
-                "stop_loss": r.get("stop_loss") or "N/A",
-                "holding_horizon": r.get("holding_horizon") or "",
-                "chart_patterns": r.get("chart_pattern") or "",
-                "upcoming_events_note": r.get("upcoming_event") or "",
-            },
+            "structured_signal": sig_payload,
         }
 
     return {
@@ -2104,12 +2146,13 @@ def summary_row_to_stock_payload(r: Dict[str, Any], q_statuses: Optional[Dict[st
         "tech_output": None,
         "patterns": ([{"name": r["chart_pattern"]}] if r.get("chart_pattern") else []),
         "events": ({"summary": r["upcoming_event"]} if r.get("upcoming_event") else {}),
-        "sparkline": [],
+        "sparkline": (candle_summary.get("sparkline") if candle_summary else None) or [],
         "price_info": {
+            "price": lp,
             "last_price": lp,
             "close": lp,
             "ltp": lp,
-            "change_pct": None,
+            "change_pct": change_pct,
         },
         "long_term_signal": {},
     }

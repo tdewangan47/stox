@@ -71,6 +71,7 @@ MIN_SUPPORT_POINTS = 2             # a BUY/ACCUMULATE/SELL call needs this many 
 STRONG_PATTERN_QUALITY = 0.80      # a pattern this strong (quality >= 80/100) counts as two supporting points
 MAX_CONFIDENCE = 92
 TOTAL_WEIGHT = sum(EVIDENCE_WEIGHTS.values())
+ML_BUY_GATE_THRESHOLD = 55.0       # calibrated ML win probability % required to keep a BUY verdict
 
 
 def _to_float(value) -> Optional[float]:
@@ -1187,6 +1188,68 @@ class MasterPredictionSynthesizerAgent:
         }
 
     # ----------------------------------------------------------------------------------------------
+    def _attach_ml_prediction(
+        self, symbol: str, parsed: Dict[str, Any], context: Dict[str, Any]
+    ) -> None:
+        """Attach calibrated ML win probability & top-3 drivers; gate BUY verdicts below threshold."""
+        try:
+            import pandas as pd
+            from ml.predictor import get_ml_predictor
+
+            predictor = get_ml_predictor()
+            if not predictor.is_available():
+                return
+
+            candles = self.cache_manager.get_cached_candles(symbol, limit_days=320)
+            if not candles or len(candles) < 60:
+                return
+
+            df = pd.DataFrame(
+                [
+                    {
+                        "date": c.get("TRADE_DATE") or c.get("date") or "",
+                        "open": _to_float(c.get("OPEN_PRICE") if "OPEN_PRICE" in c else c.get("open")),
+                        "high": _to_float(c.get("HIGH_PRICE") if "HIGH_PRICE" in c else c.get("high")),
+                        "low": _to_float(c.get("LOW_PRICE") if "LOW_PRICE" in c else c.get("low")),
+                        "close": _to_float(c.get("CLOSE_PRICE") if "CLOSE_PRICE" in c else c.get("close")),
+                        "volume": _to_float(c.get("VOLUME") if "VOLUME" in c else c.get("volume")) or 0.0,
+                        "delivery_pct": _to_float(c.get("DELIVERY_PCT") if "DELIVERY_PCT" in c else c.get("delivery_pct")),
+                    }
+                    for c in candles
+                ]
+            )
+            df = df.dropna(subset=["open", "high", "low", "close"])
+            if len(df) < 60:
+                return
+
+            macro_ctx = context.get("macro") or {}
+            market_regime: Dict[str, float] = {}
+            b50 = _to_float(macro_ctx.get("breadth_50") or macro_ctx.get("market_breadth_pct"))
+            if b50 is not None:
+                market_regime["breadth_50"] = b50 / 100.0 if b50 > 1.0 else b50
+
+            ml_res = predictor.predict_symbol(df, market_regime=market_regime or None)
+            if not ml_res:
+                return
+
+            parsed["ml_win_prob"] = ml_res["ml_win_prob"]
+            parsed["ml_tier"] = ml_res["ml_tier"]
+            parsed["ml_drivers"] = ml_res["ml_drivers"]
+            parsed["ml_model_version"] = ml_res["ml_model_version"]
+
+            # Gate BUY verdict if calibrated ML probability is below positive-expectancy threshold
+            if parsed.get("action_verdict") == "BUY" and ml_res["ml_win_prob"] < ML_BUY_GATE_THRESHOLD:
+                parsed["action_verdict"] = "ACCUMULATE"
+                parsed["ml_gate_downgraded"] = True
+                note = (
+                    f" [ML Gate: Calibrated win probability {ml_res['ml_win_prob']:.1f}% "
+                    f"< {ML_BUY_GATE_THRESHOLD:.0f}% — downgraded from BUY to ACCUMULATE]"
+                )
+                parsed["key_rationale"] = (parsed.get("key_rationale") or "") + note
+        except Exception:
+            # Strictly graceful degradation — never crash analysis pipeline
+            return
+
     @staticmethod
     def _news_context(news_out: dict) -> Optional[dict]:
         if not news_out:
@@ -1261,6 +1324,9 @@ class MasterPredictionSynthesizerAgent:
         parsed = self.compute_quantitative_verdict(
             symbol, company_name, last_price, raw_tech, raw_risk, detected_patterns, events_data, context
         )
+
+        # Calibrated ML Prediction & BUY Guardrail (v3.0 — graceful fallback if model absent)
+        self._attach_ml_prediction(symbol, parsed, context)
 
         # Intrinsic Valuation & Margin of Safety
         fair_val = forensic_data.get("fair_value") or forensic_data.get("valuation_metrics", {}).get("intrinsic_fair_value")

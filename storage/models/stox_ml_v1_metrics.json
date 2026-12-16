@@ -1,0 +1,153 @@
+{
+  "model_version": "stox_ml_v1",
+  "trained_at": "2026-12-16T16:58:52.743710+00:00",
+  "random_seed": 42,
+  "feature_count": 38,
+  "splits": {
+    "train_start": "2022-02-07",
+    "train_end_purged": "2023-12-07",
+    "val_start": "2024-01-01",
+    "val_end_purged": "2024-12-09",
+    "test_start": "2025-01-01",
+    "test_end": "2026-11-18",
+    "purge_trading_days": "15",
+    "train_rows": 318741,
+    "val_rows": 241734,
+    "test_rows": 486227
+  },
+  "oos_classification": {
+    "roc_auc_ensemble": 0.5231,
+    "roc_auc_lgb": 0.5366,
+    "roc_auc_hgb": 0.5357,
+    "brier_raw": 0.2569,
+    "brier_calibrated": 0.2498,
+    "log_loss_calibrated": 0.6957
+  },
+  "calibration_curve": [
+    {
+      "pred_prob": 0.4596,
+      "actual_rate": 0.4282
+    },
+    {
+      "pred_prob": 0.6069,
+      "actual_rate": 0.491
+    },
+    {
+      "pred_prob": 0.8247,
+      "actual_rate": 0.6151
+    }
+  ],
+  "oos_thresholds": [
+    {
+      "threshold": 0.0,
+      "trade_count": 486227,
+      "green_rate_pct": 44.14,
+      "avg_return_pct": -0.422,
+      "median_return_pct": -1.717,
+      "profit_factor": 0.885,
+      "max_drawdown_pct": 18.9
+    },
+    {
+      "threshold": 0.55,
+      "trade_count": 67894,
+      "green_rate_pct": 51.11,
+      "avg_return_pct": 0.398,
+      "median_return_pct": 0.447,
+      "profit_factor": 1.101,
+      "max_drawdown_pct": 8.26
+    },
+    {
+      "threshold": 0.6,
+      "trade_count": 59520,
+      "green_rate_pct": 51.6,
+      "avg_return_pct": 0.501,
+      "median_return_pct": 0.659,
+      "profit_factor": 1.128,
+      "max_drawdown_pct": 7.68
+    },
+    {
+      "threshold": 0.65,
+      "trade_count": 48897,
+      "green_rate_pct": 52.55,
+      "avg_return_pct": 0.687,
+      "median_return_pct": 1.048,
+      "profit_factor": 1.18,
+      "max_drawdown_pct": 7.84
+    },
+    {
+      "threshold": 0.7,
+      "trade_count": 7912,
+      "green_rate_pct": 61.75,
+      "avg_return_pct": 2.559,
+      "median_return_pct": 5.538,
+      "profit_factor": 1.802,
+      "max_drawdown_pct": 5.97
+    }
+  ],
+  "top_features": [
+    {
+      "feature": "market_ret_63d",
+      "gain": 91206.87
+    },
+    {
+      "feature": "market_vol_20d",
+      "gain": 55064.52
+    },
+    {
+      "feature": "market_ret_20d",
+      "gain": 41068.38
+    },
+    {
+      "feature": "breadth_20",
+      "gain": 36592.08
+    },
+    {
+      "feature": "breadth_50",
+      "gain": 34321.64
+    },
+    {
+      "feature": "ret_126d",
+      "gain": 5271.18
+    },
+    {
+      "feature": "sma50_sma200_ratio",
+      "gain": 1724.25
+    },
+    {
+      "feature": "turnover_log",
+      "gain": 1293.88
+    },
+    {
+      "feature": "atr_14_pct",
+      "gain": 471.94
+    },
+    {
+      "feature": "sma20_sma50_ratio",
+      "gain": 359.76
+    },
+    {
+      "feature": "ret_5d",
+      "gain": 339.84
+    },
+    {
+      "feature": "close_sma200_ratio",
+      "gain": 315.96
+    },
+    {
+      "feature": "adx_14",
+      "gain": 282.79
+    },
+    {
+      "feature": "dist_52w_low",
+      "gain": 228.03
+    },
+    {
+      "feature": "dist_52w_high",
+      "gain": 172.45
+    }
+  ],
+  "oos_gates": {
+    "passed": true,
+    "reasons": []
+  }
+}

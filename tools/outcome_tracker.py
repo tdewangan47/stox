@@ -356,6 +356,75 @@ def _is_matured(row: Dict[str, Any], as_of_market_dt: date) -> bool:
         return False
 
 
+def _compute_ml_monitoring(by_version: Dict[str, List[Dict[str, Any]]]) -> Dict[str, Any]:
+    """Compute ML model freshness and live calibration drift status for /api/accuracy."""
+    import json
+    from pathlib import Path
+
+    metrics_path = Path("storage/models/stox_ml_v1_metrics.json")
+    model_path = Path("storage/models/stox_ml_v1.joblib")
+    warnings: List[str] = []
+
+    trained_at: Optional[str] = None
+    model_age_days: Optional[int] = None
+    is_stale = False
+    expected_win_rate_pct: Optional[float] = None
+    oos_pf_65: Optional[float] = None
+
+    if metrics_path.exists():
+        try:
+            meta = json.loads(metrics_path.read_text(encoding="utf-8"))
+            trained_at = meta.get("trained_at")
+            if trained_at:
+                dt = datetime.fromisoformat(trained_at.replace("Z", "+00:00"))
+                now_utc = datetime.now(dt.tzinfo) if dt.tzinfo else datetime.now()
+                model_age_days = max(0, (now_utc - dt).days)
+                if model_age_days > 45:
+                    is_stale = True
+                    warnings.append(
+                        f"ML model artifact is {model_age_days} days old (> 45d threshold) — run `python -m ml.train --evaluate` to retrain."
+                    )
+            for row in meta.get("oos_thresholds") or []:
+                if abs(float(row.get("threshold", -1)) - 0.65) < 1e-6:
+                    expected_win_rate_pct = float(row.get("green_rate_pct", 0.0))
+                    oos_pf_65 = float(row.get("profit_factor", 0.0))
+                    break
+        except Exception:
+            pass
+    elif not model_path.exists():
+        warnings.append("ML model artifact not found — run `python -m ml.train --evaluate` to train v3.0.0.")
+
+    v3_rows = by_version.get("3.0.0") or []
+    v3_stats = _bucket_stats(v3_rows) if v3_rows else None
+    live_win_rate_pct = v3_stats.get("green_rate_pct") if v3_stats else None
+    live_n = int(v3_stats.get("n", 0)) if v3_stats else 0
+
+    drift_detected = False
+    if (
+        live_n >= 10
+        and live_win_rate_pct is not None
+        and expected_win_rate_pct is not None
+        and (expected_win_rate_pct - live_win_rate_pct) > 15.0
+    ):
+        drift_detected = True
+        warnings.append(
+            f"Calibration drift detected: live v3.0.0 win rate ({live_win_rate_pct:.1f}%) is > 15% below expected OOS rate ({expected_win_rate_pct:.1f}%)."
+        )
+
+    return {
+        "model_available": model_path.exists(),
+        "trained_at": trained_at,
+        "model_age_days": model_age_days,
+        "is_stale_model": is_stale,
+        "expected_win_rate_pct": expected_win_rate_pct,
+        "oos_profit_factor_65": oos_pf_65,
+        "live_v3_resolved": live_n,
+        "live_v3_win_rate_pct": live_win_rate_pct,
+        "drift_detected": drift_detected,
+        "warnings": warnings,
+    }
+
+
 def compute_accuracy(
     cache_manager,
     model_version: Optional[str] = None,
@@ -429,6 +498,7 @@ def compute_accuracy(
             for d_k, buckets in by_conf_dir.items()
         },
         "by_model_version": {k: _bucket_stats(v) for k, v in sorted(by_version.items())},
+        "ml_monitoring": _compute_ml_monitoring(by_version),
         "matured_cohort": {
             "as_of_market_date": latest_mkt_str,
             "logged": len(matured_rows),

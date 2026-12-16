@@ -219,6 +219,11 @@ import { QuickPicksTableComponent } from '../dashboard/quick-picks-table.compone
         </div>
       </ng-template>
 
+      <ng-template #mlTpl let-row>
+        <span class="ml-prob-pill" *ngIf="row.ml_win_prob != null; else noMlS5" [class.ml-high]="row.ml_win_prob >= 65" [class.ml-mod]="row.ml_win_prob >= 55 && row.ml_win_prob < 65">{{ row.ml_win_prob | number:'1.0-0' }}%</span>
+        <ng-template #noMlS5><span class="col-muted">—</span></ng-template>
+      </ng-template>
+
       <ng-template #entryTpl let-row>
         <span class="entry-chip">₹{{ row.entry_price | number:'1.2-2' }}</span>
       </ng-template>
@@ -347,6 +352,7 @@ export class Swing5dComponent implements OnInit {
   @ViewChild('symTpl', { static: true }) symTpl!: TemplateRef<any>;
   @ViewChild('verdictTpl', { static: true }) verdictTpl!: TemplateRef<any>;
   @ViewChild('scoreTpl', { static: true }) scoreTpl!: TemplateRef<any>;
+  @ViewChild('mlTpl', { static: true }) mlTpl!: TemplateRef<any>;
   @ViewChild('entryTpl', { static: true }) entryTpl!: TemplateRef<any>;
   @ViewChild('targetTpl', { static: true }) targetTpl!: TemplateRef<any>;
   @ViewChild('stopTpl', { static: true }) stopTpl!: TemplateRef<any>;
@@ -393,6 +399,7 @@ export class Swing5dComponent implements OnInit {
       { id: 'symbol', header: 'Stock', accessorFn: r => r.symbol, cellTemplate: this.symTpl, sortable: true },
       { id: 'verdict', header: 'Verdict', accessorFn: r => r.verdict, cellTemplate: this.verdictTpl, sortable: true },
       { id: 'score', header: 'Conviction', accessorFn: r => r.deep_research_score, cellTemplate: this.scoreTpl, sortable: true },
+      { id: 'ml_win_prob', header: 'ML Prob %', accessorFn: r => (r as any).ml_win_prob ?? -1, cellTemplate: this.mlTpl, sortable: true, align: 'center' },
       { id: 'entry', header: 'Entry', accessorFn: r => r.entry_price, cellTemplate: this.entryTpl, sortable: true, align: 'right' },
       { id: 'target', header: '5D Target', accessorFn: r => r.upside_pct, cellTemplate: this.targetTpl, sortable: true, align: 'right' },
       { id: 'stop', header: 'Stop Loss', accessorFn: r => r.risk_pct, cellTemplate: this.stopTpl, sortable: true, align: 'right' },
