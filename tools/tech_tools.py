@@ -21,6 +21,7 @@ from tools.indicators import (
     wilder_adx,
     mansfield_relative_strength,
     compute_weekly_trend,
+    compute_smc_bundle,
 )
 
 
@@ -387,11 +388,33 @@ class TechnicalAnalysisEngine:
         for p in patterns:
             signals.append(f"Pattern: {p['name']} ({p['type']})")
 
+        # Institutional / Smart Money Concepts (EMA Stack, VWAP, Volume Profile, Order Flow, FVG, Liquidity Sweep, S&D)
+        smc = compute_smc_bundle(df)
+        if smc["liquidity_sweep"]["signal"] != "NONE":
+            signals.append(f"SMC: {smc['liquidity_sweep']['signal'].replace('_', ' ').title()} @ {smc['liquidity_sweep']['swept_level']}")
+        if smc["supply_demand"]["in_zone"] != "NONE":
+            signals.append(f"SMC: {smc['supply_demand']['in_zone'].replace('_', ' ').title()}")
+        if smc["order_flow"]["absorption"] != "NONE":
+            signals.append(f"Order Flow: {smc['order_flow']['absorption'].replace('_', ' ').title()}")
+
         return {
             "symbol": symbol,
             "last_price": latest_close,
             "day_change_pct": _safe_float(day_change_pct),
+            "ema_9": smc["ema_stack"]["ema_9"],
             "ema_20": _safe_float(ema_20_val),
+            "ema_21": smc["ema_stack"]["ema_21"],
+            "ema_50": smc["ema_stack"]["ema_50"],
+            "ema_200": smc["ema_stack"]["ema_200"],
+            "ema_alignment": smc["ema_stack"]["alignment"],
+            "vwap": smc["vwap"]["vwap"],
+            "vwap_position": smc["vwap"]["position"],
+            "vp_poc": smc["volume_profile"]["poc"],
+            "vp_vah": smc["volume_profile"]["vah"],
+            "vp_val": smc["volume_profile"]["val"],
+            "smc_score": smc["smc_score"],
+            "smc_bias": smc["smc_bias"],
+            "smc": smc,
             "sma_20": _safe_float(sma_20_val),
             "sma_50": _safe_float(sma_50_val),
             "sma_200": _safe_float(sma_200_val),

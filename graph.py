@@ -128,10 +128,12 @@ class MultiAgentWorkflow:
             except Exception:
                 pass
             try:
+                from datetime import datetime
                 from storage.symbol_store import get_symbol_store
                 from storage.summary_store import get_summary_store, extract_summary_row
                 meta = get_symbol_store().get_symbol(symbol) or {"symbol": symbol, "name": company_name, "sector": sector}
-                get_summary_store().upsert_summary(extract_summary_row(symbol, sym_meta=meta, synth_res=res))
+                analyzed_ts = (res.get("timestamp") if isinstance(res, dict) else None) or datetime.now().isoformat()
+                get_summary_store().upsert_summary(extract_summary_row(symbol, sym_meta=meta, synth_res=res, analyzed_at=analyzed_ts))
             except Exception:
                 pass
             return res
@@ -293,7 +295,9 @@ class MultiAgentWorkflow:
             "failed_agents": sorted(failed_agents),
             "agents_ok": sorted(agent_outputs.keys()),
         }
+        from datetime import datetime
         final_synth["as_of_date"] = latest_candle
+        final_synth["timestamp"] = datetime.now().isoformat()
         
         if VERBOSE_LOGGING:
             safe_print(f"  └─ [Complete] Total multi-agent parallel runtime: {time.time()-start_time:.2f}s (Synthesis: {time.time()-t_synth:.2f}s)")

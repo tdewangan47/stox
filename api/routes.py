@@ -675,6 +675,17 @@ async def financial_cashflow(request: Request) -> Response:
         return _json_response({"error": str(e)}, status_code=500)
 
 
+async def sector_cycles_get(request: Request) -> Response:
+    """GET /api/sector-cycles: Deterministic sector quality, trend, 100Y cycle & Fibonacci timing."""
+    try:
+        refresh = str(request.query_params.get("refresh", "0")).strip().lower() in ("1", "true", "yes")
+        from tools.sector_cycle_engine import get_sector_cycles_report
+        payload = await asyncio.to_thread(get_sector_cycles_report, refresh)
+        return _json_response(payload)
+    except Exception as e:
+        return _json_response({"error": str(e), "sectors": []}, status_code=500)
+
+
 async def sector_research_list(request: Request) -> Response:
     """GET /api/sector-research: List saved LLM sector research runs from SQLite."""
     try:
@@ -994,6 +1005,7 @@ routes = [
     Route("/api/trigger", endpoint=trigger, methods=["POST"]),
     Route("/api/add-symbol", endpoint=add_symbol, methods=["POST"]),
     Route("/api/remove-symbol", endpoint=remove_symbol, methods=["POST"]),
+    Route("/api/sector-cycles", endpoint=sector_cycles_get, methods=["GET"]),
     Route("/api/sector-research", endpoint=sector_research_list, methods=["GET"]),
     Route("/api/sector-research", endpoint=sector_research_create, methods=["POST"]),
     Route("/api/sector-research/{run_id:int}", endpoint=sector_research_detail, methods=["GET"]),

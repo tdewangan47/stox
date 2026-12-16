@@ -47,6 +47,8 @@ _COLUMNS = (
     "composite_score",
     "analyzed_at",
     "model_version",
+    "ml_win_prob",
+    "ml_tier",
 )
 
 _NUM_RE = re.compile(r"[-+]?\d+(?:\.\d+)?")
@@ -110,6 +112,8 @@ def extract_summary_row(
             or (datetime.now().isoformat() if res else "")
         ),
         "model_version": str(res.get("model_version") or ""),
+        "ml_win_prob": _safe_float(sig.get("ml_win_prob")),
+        "ml_tier": str(sig.get("ml_tier") or ""),
     }
 
 
@@ -139,7 +143,7 @@ class ParquetSummaryStore:
     def _write_rows_unlocked(self, rows: List[Dict[str, Any]]) -> int:
         os.makedirs(os.path.dirname(self.parquet_path), exist_ok=True)
         df = pd.DataFrame(rows, columns=list(_COLUMNS))
-        for col in ("last_price", "fundamental_score", "technical_score", "composite_score"):
+        for col in ("last_price", "fundamental_score", "technical_score", "composite_score", "ml_win_prob"):
             df[col] = pd.to_numeric(df[col], errors="coerce").astype("float64")
         tmp_path = f"{self.parquet_path}.{os.getpid()}.tmp"
         tmp_sql = tmp_path.replace("\\", "/").replace("'", "''")
@@ -170,16 +174,19 @@ class ParquetSummaryStore:
         pq_sql = self._sql_path()
         con = duckdb.connect(":memory:")
         try:
-            rows = con.execute(
-                f"SELECT {', '.join(_COLUMNS)} FROM read_parquet('{pq_sql}') ORDER BY symbol ASC"
-            ).fetchall()
+            cur = con.execute(
+                f"SELECT * FROM read_parquet('{pq_sql}') ORDER BY symbol ASC"
+            )
+            col_names = [desc[0] for desc in cur.description]
+            rows = cur.fetchall()
         finally:
             con.close()
 
         out: List[Dict[str, Any]] = []
         for r in rows:
-            d = dict(zip(_COLUMNS, r))
-            for k in ("last_price", "fundamental_score", "technical_score", "composite_score"):
+            raw = dict(zip(col_names, r))
+            d = {col: raw.get(col) for col in _COLUMNS}
+            for k in ("last_price", "fundamental_score", "technical_score", "composite_score", "ml_win_prob"):
                 v = d.get(k)
                 d[k] = None if (v is None or v != v) else float(v)
             try:

@@ -744,6 +744,16 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self._send_json(200, {"events": events, "latest_id": latest_id})
             return
 
+        elif path == "/api/sector-cycles":
+            try:
+                refresh = str(query.get("refresh", ["0"])[0]).strip().lower() in ("1", "true", "yes")
+                from tools.sector_cycle_engine import get_sector_cycles_report
+                payload = get_sector_cycles_report(force_refresh=refresh)
+                self._send_json(200, payload)
+            except Exception as e:
+                self._send_json(500, {"error": str(e), "sectors": []})
+            return
+
         elif path == "/api/sector-research":
             try:
                 runs = cache_mgr.list_sector_research_runs()

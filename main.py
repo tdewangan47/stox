@@ -90,17 +90,35 @@ _WORKER_WORKFLOW = None
 
 
 def _analyze_symbol_in_worker(task: dict) -> dict:
-    """Worker-process entrypoint: reuses one MultiAgentWorkflow per recycled process."""
+    """Worker-process entrypoint: reuses one MultiAgentWorkflow per recycled process.
+    Redirects verbose agent stdout to the daily run log file so the main console stays minimal.
+    """
     global _WORKER_WORKFLOW
-    if _WORKER_WORKFLOW is None:
-        _WORKER_WORKFLOW = MultiAgentWorkflow()
+    log_path = task.get("_log_path")
+    orig_stdout = sys.stdout
+    log_fh = None
+    try:
+        if log_path:
+            os.makedirs(os.path.dirname(log_path), exist_ok=True)
+            log_fh = open(log_path, "a", encoding="utf-8", errors="replace")
+            sys.stdout = log_fh
+        if _WORKER_WORKFLOW is None:
+            _WORKER_WORKFLOW = MultiAgentWorkflow()
 
-    symbol = task.get("symbol", "")
-    company_name = task.get("name", "")
-    sector = task.get("sector", "")
-    force_refresh = bool(task.get("force_refresh", False))
+        symbol = task.get("symbol", "")
+        company_name = task.get("name", "")
+        sector = task.get("sector", "")
+        force_refresh = bool(task.get("force_refresh", False))
 
-    res = _WORKER_WORKFLOW.run_analysis(symbol, company_name, sector, force_refresh=force_refresh)
+        res = _WORKER_WORKFLOW.run_analysis(symbol, company_name, sector, force_refresh=force_refresh)
+    finally:
+        sys.stdout = orig_stdout
+        if log_fh is not None:
+            try:
+                log_fh.close()
+            except Exception:
+                pass
+
     signal_data = res.get("structured_signal", {}) if isinstance(res, dict) else {}
     return {
         "verdict": signal_data.get("action_verdict", "HOLD"),
@@ -491,7 +509,12 @@ def main():
         pending_count = q_status.get('pending', 0)
 
         print(f"\n📦 QUEUE STATUS: {q_status.get('engine')}")
-        print(f"   • Total Symbols: {total_symbols} | Pending: {pending_count} | Completed: {completed_already}\n")
+        mode_label = "FORCE RE-ANALYSIS (--force)" if args.force else "INCREMENTAL (pending only)"
+        print(f"   • Run Mode: {mode_label}")
+        print(f"   • 🎯 Picked for this analysis: {pending_count} / {total_symbols} symbols (Already completed/skipped: {completed_already})")
+        if pending_count == 0:
+            print(f"   • ℹ️ 0 symbols picked — all {total_symbols} symbols are already completed. Run with --force to re-analyze all.")
+        print()
 
         reports_dir = os.path.join(PROJECT_ROOT, "reports")
         os.makedirs(reports_dir, exist_ok=True)
@@ -530,21 +553,62 @@ def main():
         results_dict = {}
         completed_counter = completed_already
         items_this_run = 0
+        ok_count = 0
+        timeout_count = 0
+        error_count = 0
         pipeline_start_time = time.time()
+
+        logs_dir = os.path.join(PROJECT_ROOT, "logs")
+        os.makedirs(logs_dir, exist_ok=True)
+        run_log_path = os.path.join(logs_dir, f"analysis_run_{today_str}.log")
+        safe_print(f"📝 Detailed logs: {run_log_path}")
+
+        def _write_run_log(line: str) -> None:
+            try:
+                ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                with open(run_log_path, "a", encoding="utf-8", errors="replace") as lf:
+                    lf.write(f"[{ts}] {line}\n")
+            except Exception:
+                pass
+
+        def _render_console_bar(action_label: str, symbol: str) -> None:
+            pct = min(100, max(0, int((completed_counter / max(1, total_symbols)) * 100)))
+            bar_len = 22
+            filled = min(bar_len, max(0, int(bar_len * completed_counter // max(1, total_symbols))))
+            bar = "█" * filled + "░" * (bar_len - filled)
+            elapsed_total = time.time() - pipeline_start_time
+            if items_this_run > 0:
+                rem = max(0, total_symbols - completed_counter)
+                eta_s = max(0, int((elapsed_total / items_this_run) * rem))
+                eta_str = f"{eta_s}s" if eta_s < 120 else f"{eta_s // 60}m{eta_s % 60:02d}s"
+            else:
+                eta_str = "..."
+            line = (
+                f"\r[{bar}] {pct:3d}% ({completed_counter}/{total_symbols}) | "
+                f"{action_label:<10} {symbol:<12} | "
+                f"OK:{ok_count} TO:{timeout_count} ERR:{error_count} | ETA:{eta_str}   "
+            )
+            try:
+                sys.stdout.write(line)
+                sys.stdout.flush()
+            except Exception:
+                pass
 
         def on_task_start(task):
             symbol = task.get("symbol", "")
             company_name = task.get("name", "")
-            safe_print(f"🚀 [Started] {symbol:<10} ({company_name}) | Processing engines & quantitative synthesis...")
+            _write_run_log(f"STARTED  {symbol:<12} ({company_name})")
+            _render_console_bar("Analyzing", symbol)
 
         def on_task_complete(task, summary, elapsed):
-            nonlocal completed_counter, items_this_run
+            nonlocal completed_counter, items_this_run, ok_count
             symbol = task.get("symbol", "")
             task_id = task.get("_task_id")
             queue_mgr.mark_completed(symbol, task_id)
 
             completed_counter += 1
             items_this_run += 1
+            ok_count += 1
 
             summary = summary or {}
             verdict = summary.get("verdict", "HOLD")
@@ -553,16 +617,18 @@ def main():
             pattern_str = summary.get("pattern", "")
             events_str = summary.get("events", "")
 
-            prog_str = render_progress_bar(completed_counter, total_symbols, items_this_run, time.time() - pipeline_start_time)
-            safe_print(f"✅ [{completed_counter}/{total_symbols}] {symbol:<10} | VERDICT: {verdict:<10} | Target: {target:<12} | SL: {sl:<10} | ({elapsed:.2f}s)")
+            _write_run_log(
+                f"DONE     [{completed_counter}/{total_symbols}] {symbol:<12} | "
+                f"VERDICT: {verdict:<10} | Target: {target:<12} | SL: {sl:<10} | ({elapsed:.2f}s)"
+            )
             if pattern_str:
-                safe_print(f"   📐 Pattern: {pattern_str}")
+                _write_run_log(f"         Pattern: {pattern_str}")
             if events_str:
-                safe_print(f"   📅 Catalyst: {events_str}")
-            safe_print(f"   {prog_str}\n")
+                _write_run_log(f"         Catalyst: {events_str}")
+            _render_console_bar(f"Done:{verdict[:5]}", symbol)
 
         def on_task_timeout(task, elapsed):
-            nonlocal completed_counter, items_this_run
+            nonlocal completed_counter, items_this_run, timeout_count
             symbol = task.get("symbol", "")
             task_id = task.get("_task_id")
             queue_mgr.mark_failed(symbol, task_id)
@@ -580,32 +646,32 @@ def main():
                 pass
             completed_counter += 1
             items_this_run += 1
-            prog_str = render_progress_bar(completed_counter, total_symbols, items_this_run, time.time() - pipeline_start_time)
-            safe_print(f"⏱️ [Timeout] {symbol} exceeded {SYMBOL_TIMEOUT_SECONDS}s ({elapsed:.1f}s) — worker killed, moving on.")
-            safe_print(f"   {prog_str}\n")
+            timeout_count += 1
+            _write_run_log(f"TIMEOUT  [{completed_counter}/{total_symbols}] {symbol:<12} exceeded {SYMBOL_TIMEOUT_SECONDS}s ({elapsed:.1f}s)")
+            _render_console_bar("Timeout", symbol)
 
         def on_task_error(task, err, elapsed):
-            nonlocal completed_counter, items_this_run
+            nonlocal completed_counter, items_this_run, error_count
             symbol = task.get("symbol", "")
             task_id = task.get("_task_id")
             queue_mgr.mark_failed(symbol, task_id)
             completed_counter += 1
             items_this_run += 1
-            prog_str = render_progress_bar(completed_counter, total_symbols, items_this_run, time.time() - pipeline_start_time)
-            safe_print(f"⚠️ Error processing {symbol} ({elapsed:.1f}s): {err}")
-            safe_print(f"   {prog_str}\n")
+            error_count += 1
+            _write_run_log(f"ERROR    [{completed_counter}/{total_symbols}] {symbol:<12} ({elapsed:.1f}s): {err}")
+            _render_console_bar("Error", symbol)
 
         # Process each stock separately (dequeue -> fetch & analyze -> mark completed one by one)
         target_filter = [s["symbol"] for s in symbols_list] if args.symbol else None
         processed_any = False
         if MAX_SYMBOL_WORKERS <= 1:
-            print(f"⚡ Processing stock symbols separately (1 stock at a time, {SYMBOL_TIMEOUT_SECONDS}s timeout)...\n")
             while True:
                 task = queue_mgr.dequeue_symbol(symbols_filter=target_filter)
                 if not task:
                     break
                 processed_any = True
                 task["force_refresh"] = bool(args.force)
+                task["_log_path"] = run_log_path
                 on_task_start(task)
                 t0 = time.time()
                 try:
@@ -613,19 +679,17 @@ def main():
                     on_task_complete(task, summary, time.time() - t0)
                 except Exception as exc:
                     on_task_error(task, exc, time.time() - t0)
+            if processed_any:
+                safe_print("")
         else:
-            print("🔎 Claiming pending stock tasks from queue...", flush=True)
             pending_tasks = queue_mgr.dequeue_all(symbols_filter=target_filter)
-            print(f"   • Claimed {len(pending_tasks)} task(s).", flush=True)
             for t in pending_tasks:
                 t["force_refresh"] = bool(args.force)
+                t["_log_path"] = run_log_path
 
             if pending_tasks:
                 processed_any = True
-                print(
-                    f"⚡ Processing {len(pending_tasks)} pending stock symbol(s) using {MAX_SYMBOL_WORKERS} "
-                    f"recycled worker processes (recycle every {WORKER_RECYCLE_AFTER}, {SYMBOL_TIMEOUT_SECONDS}s timeout)...\n"
-                )
+                safe_print(f"⚡ Running {len(pending_tasks)} symbol(s) across {MAX_SYMBOL_WORKERS} workers...")
                 pool_ref = RecycledProcessPool(
                     max_workers=MAX_SYMBOL_WORKERS,
                     recycle_after=WORKER_RECYCLE_AFTER,
@@ -640,6 +704,7 @@ def main():
                     on_error=on_task_error,
                 )
                 pool_ref = None
+                safe_print("")
         if not processed_any:
             print(f"\n✨ All {total_symbols} queued stock tasks are already completed!")
 

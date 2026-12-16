@@ -18,6 +18,11 @@ export const APP_ROUTES: Routes = [
           import('./features/screener/pattern-screener.component').then(m => m.PatternScreenerComponent),
       },
       {
+        path: 'sector-cycles',
+        loadComponent: () =>
+          import('./features/sector-cycles/sector-cycles.component').then(m => m.SectorCyclesComponent),
+      },
+      {
         path: 'sector',
         loadComponent: () =>
           import('./features/sector-research/sector-research.component').then(m => m.SectorResearchComponent),

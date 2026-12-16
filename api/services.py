@@ -309,6 +309,7 @@ def _slim_stock_entry(entry: Dict[str, Any]) -> Dict[str, Any]:
             "structured_signal": synth_src.get("structured_signal"),
             "last_price": synth_src.get("last_price"),
             "timestamp": synth_src.get("timestamp"),
+            "as_of_date": synth_src.get("as_of_date"),
         }
 
     fund_src = entry.get("fund_output")
@@ -400,6 +401,9 @@ def get_all_stock_data(
         synth_output = _out(SYNTH_AGENT)
         is_stale = False
         if synth_output:
+            synth_ts = (agents.get(SYNTH_AGENT) or {}).get("timestamp")
+            if isinstance(synth_output, dict) and synth_ts and not synth_output.get("timestamp"):
+                synth_output["timestamp"] = synth_ts
             try:
                 is_stale = datetime.fromisoformat(agents[SYNTH_AGENT]["timestamp"]) < stale_cutoff
             except Exception:

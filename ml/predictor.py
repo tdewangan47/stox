@@ -23,7 +23,8 @@ import pandas as pd
 from scipy.signal import lfilter
 
 from ml.features import FEATURE_COLUMNS
-from ml.train import DEFAULT_MODEL_PATH
+
+DEFAULT_MODEL_PATH = Path("storage/models/stox_ml_v1.joblib")
 
 # Conviction tier thresholds (in percentage points 0-100)
 HIGH_CONVICTION_THRESHOLD = 65.0
@@ -467,10 +468,102 @@ class MLSignalPredictor:
         if ohlcv_df is None or len(ohlcv_df) < 60:
             return None
 
+        # Auto-fill missing market_regime keys from local candles.parquet so live
+        # inference has train/serve parity on top market-regime & RS features.
+        eff_regime = market_regime
+        if eff_regime is None or (isinstance(eff_regime, dict) and len(eff_regime) < 5):
+            default_mr = _get_default_market_regime()
+            if default_mr:
+                merged = dict(default_mr)
+                if isinstance(eff_regime, dict):
+                    merged.update({k: v for k, v in eff_regime.items() if v is not None})
+                eff_regime = merged
+
         x_vec = _compute_latest_features_fast(
-            ohlcv_df, market_regime=market_regime, sector_returns=sector_returns
+            ohlcv_df, market_regime=eff_regime, sector_returns=sector_returns
         )
         return self.predict_from_vector(x_vec, top_k=top_k)
+
+
+_MARKET_REGIME_LOCK = threading.Lock()
+_MARKET_REGIME_CACHE: Optional[dict[str, float]] = None
+
+
+def _get_default_market_regime(candles_path: Path | str = Path("storage/candles.parquet")) -> Optional[dict[str, float]]:
+    """Compute and cache the latest market-wide regime snapshot from `storage/candles.parquet`.
+
+    Matches `ml.features.compute_market_regime` definitions:
+      - `breadth_50`: fraction of stocks with close > SMA50
+      - `breadth_20`: fraction of stocks with close > SMA20
+      - `market_ret_20d`: equal-weighted 20-session market return
+      - `market_ret_63d`: equal-weighted 63-session market return
+      - `market_vol_20d`: annualized 20-session volatility of equal-weighted market daily returns
+    """
+    global _MARKET_REGIME_CACHE
+    if _MARKET_REGIME_CACHE is not None:
+        return _MARKET_REGIME_CACHE
+
+    with _MARKET_REGIME_LOCK:
+        if _MARKET_REGIME_CACHE is not None:
+            return _MARKET_REGIME_CACHE
+        p = Path(candles_path)
+        if not p.exists():
+            return None
+        try:
+            import duckdb
+
+            con = duckdb.connect()
+            try:
+                max_date_row = con.execute(
+                    f"SELECT MAX(date) FROM '{p.as_posix()}'"
+                ).fetchone()
+                if not max_date_row or max_date_row[0] is None:
+                    return None
+                df = con.execute(
+                    f"""
+                    SELECT symbol, CAST(date AS DATE) AS date, close
+                    FROM '{p.as_posix()}'
+                    WHERE CAST(date AS DATE) >= (SELECT MAX(CAST(date AS DATE)) - INTERVAL '140 days' FROM '{p.as_posix()}')
+                      AND close IS NOT NULL AND close > 0
+                    ORDER BY symbol, date
+                    """
+                ).df()
+            finally:
+                con.close()
+
+            if df.empty:
+                return None
+
+            df["date"] = pd.to_datetime(df["date"])
+            piv = df.pivot_table(index="date", columns="symbol", values="close", aggfunc="last").sort_index()
+            if len(piv) < 65:
+                return None
+
+            sma20 = piv.rolling(20, min_periods=15).mean()
+            sma50 = piv.rolling(50, min_periods=35).mean()
+            latest_close = piv.iloc[-1]
+            b20 = float((latest_close > sma20.iloc[-1]).mean())
+            b50 = float((latest_close > sma50.iloc[-1]).mean())
+
+            daily_rets = piv.pct_change(fill_method=None)
+            mkt_daily = daily_rets.median(axis=1).dropna()
+            if len(mkt_daily) < 63:
+                return None
+            mkt_idx = (1.0 + mkt_daily).cumprod()
+            m_ret_20 = float(mkt_idx.iloc[-1] / mkt_idx.iloc[-21] - 1.0)
+            m_ret_63 = float(mkt_idx.iloc[-1] / mkt_idx.iloc[-64] - 1.0)
+            m_vol_20 = float(mkt_daily.iloc[-20:].std() * math.sqrt(252.0))
+
+            _MARKET_REGIME_CACHE = {
+                "breadth_50": b50,
+                "breadth_20": b20,
+                "market_ret_20d": m_ret_20,
+                "market_ret_63d": m_ret_63,
+                "market_vol_20d": m_vol_20,
+            }
+            return _MARKET_REGIME_CACHE
+        except Exception:
+            return None
 
 
 _SINGLETON_LOCK = threading.Lock()

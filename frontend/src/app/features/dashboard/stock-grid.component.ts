@@ -20,6 +20,8 @@ interface StockTableRow {
   patternCategory: string;
   catClass: string;
   verdict: string;
+  mlWinProb: number | null;
+  mlTier: string;
   target: number | null;
   stopLoss: number | null;
   upsidePct: number | null;
@@ -169,6 +171,13 @@ function buildSparkPoints(prices: number[] | undefined): string {
         R:R ≥ 2x
       </button>
 
+      <select class="stox-filter-select" [value]="mlFilter()" (change)="onMlFilterChange($event)" title="Filter by Calibrated ML Win Probability">
+        <option value="ALL">🤖 All ML</option>
+        <option value="HAS_ML">🤖 Has ML ({{ mlCount() }})</option>
+        <option value="ML_55">🤖 ML ≥ 55%</option>
+        <option value="ML_65">🤖 ML ≥ 65%</option>
+      </select>
+
       <button type="button" class="stox-filter-reset" *ngIf="hasActiveGridFilters()" (click)="resetGridFilters()">
         Reset
       </button>
@@ -262,6 +271,17 @@ function buildSparkPoints(prices: number[] | undefined): string {
     </ng-template>
     <ng-template #sgVerdTpl let-row>
       <span class="verdict-badge" [class]="'verdict-' + row.verdict">{{ row.verdict }}</span>
+    </ng-template>
+    <ng-template #sgMlTpl let-row>
+      <span
+        class="score-pill"
+        *ngIf="row.mlWinProb !== null"
+        [class.high-score]="row.mlWinProb >= 65"
+        [title]="'ML 15D Swing Win Probability (' + (row.mlTier || 'ML') + ')'"
+      >
+        {{ row.mlWinProb | number:'1.0-0' }}%
+      </span>
+      <span class="na-val" *ngIf="row.mlWinProb === null">—</span>
     </ng-template>
     <ng-template #sgTgtTpl let-row>
       <span class="target-val" *ngIf="row.target !== null">₹{{ row.target | number:'1.2-2' }}</span>
@@ -488,6 +508,7 @@ export class StockGridComponent {
   patternCatFilter = signal<string>('ALL');
   searchQuery = signal<string>('');
   highRrOnly = signal<boolean>(false);
+  mlFilter = signal<'ALL' | 'HAS_ML' | 'ML_55' | 'ML_65'>('ALL');
 
   private static computeCols(width: number): number {
     if (width >= 1400) return 4;
@@ -537,12 +558,22 @@ export class StockGridComponent {
     return { all: list.length, buy, accumulate, hold, sell };
   });
 
+  mlCount = computed<number>(() => {
+    let n = 0;
+    for (const s of this.stocksStore.filteredStocks()) {
+      const p = s.synth_output?.structured_signal?.ml_win_prob;
+      if (typeof p === 'number' && Number.isFinite(p)) n++;
+    }
+    return n;
+  });
+
   hasActiveGridFilters = computed(() =>
     this.verdictFilter() !== 'ALL' ||
     this.sectorFilter() !== 'ALL' ||
     this.patternCatFilter() !== 'ALL' ||
     this.searchQuery().trim().length > 0 ||
-    this.highRrOnly()
+    this.highRrOnly() ||
+    this.mlFilter() !== 'ALL'
   );
 
   displayedStocks = computed<Stock[]>(() => {
@@ -552,6 +583,7 @@ export class StockGridComponent {
     const pf = this.patternCatFilter();
     const q = this.searchQuery().trim().toLowerCase();
     const rrOnly = this.highRrOnly();
+    const mlf = this.mlFilter();
 
     if (vf !== 'ALL') {
       list = list.filter(s => {
@@ -581,6 +613,15 @@ export class StockGridComponent {
         return rr !== null && rr >= 2.0;
       });
     }
+    if (mlf !== 'ALL') {
+      list = list.filter(s => {
+        const p = s.synth_output?.structured_signal?.ml_win_prob;
+        if (typeof p !== 'number' || !Number.isFinite(p)) return false;
+        if (mlf === 'ML_65') return p >= 65;
+        if (mlf === 'ML_55') return p >= 55;
+        return true;
+      });
+    }
     if (q) {
       list = list.filter(s => {
         const pat = (s.synth_output?.structured_signal?.chart_patterns || s.patterns?.[0]?.name || '').toLowerCase();
@@ -596,6 +637,7 @@ export class StockGridComponent {
   @ViewChild('sgLtpTpl', { static: true }) sgLtpTpl!: TemplateRef<any>;
   @ViewChild('sgPatTpl', { static: true }) sgPatTpl!: TemplateRef<any>;
   @ViewChild('sgVerdTpl', { static: true }) sgVerdTpl!: TemplateRef<any>;
+  @ViewChild('sgMlTpl', { static: true }) sgMlTpl!: TemplateRef<any>;
   @ViewChild('sgTgtTpl', { static: true }) sgTgtTpl!: TemplateRef<any>;
   @ViewChild('sgSlTpl', { static: true }) sgSlTpl!: TemplateRef<any>;
   @ViewChild('sgUpTpl', { static: true }) sgUpTpl!: TemplateRef<any>;
@@ -614,6 +656,7 @@ export class StockGridComponent {
     { id: 'ltp', header: 'LTP', accessorFn: r => r.ltp ?? -Infinity, cellTemplate: this.sgLtpTpl, cellClass: 'col-mono' },
     { id: 'pattern', header: 'Pattern', accessorFn: r => r.pattern, cellTemplate: this.sgPatTpl },
     { id: 'verdict', header: 'Verdict', accessorFn: r => r.verdict, cellTemplate: this.sgVerdTpl },
+    { id: 'ml', header: '🤖 ML', accessorFn: r => r.mlWinProb ?? -Infinity, cellTemplate: this.sgMlTpl, cellClass: 'col-mono' },
     { id: 'target', header: 'Target', accessorFn: r => r.target ?? -Infinity, cellTemplate: this.sgTgtTpl, headerClass: 'col-target', cellClass: 'col-target col-mono' },
     { id: 'stopLoss', header: 'Stop Loss', accessorFn: r => r.stopLoss ?? -Infinity, cellTemplate: this.sgSlTpl, headerClass: 'col-sl', cellClass: 'col-sl col-mono' },
     { id: 'upsidePct', header: 'Upside%', accessorFn: r => r.upsidePct ?? -Infinity, cellTemplate: this.sgUpTpl, cellClass: 'col-mono' },
@@ -632,6 +675,9 @@ export class StockGridComponent {
       const stopLoss = parsePriceNum(sig?.stop_loss ?? sig?.stop_num);
       const upsidePct = (ltp && target && ltp > 0) ? ((target - ltp) / ltp) * 100 : null;
       const riskReward = parseRiskReward(sig?.risk_reward_ratio, ltp, target, stopLoss);
+      const rawMl = sig?.ml_win_prob;
+      const mlWinProb = (typeof rawMl === 'number' && Number.isFinite(rawMl)) ? rawMl : null;
+      const mlTier = String(sig?.ml_tier || '');
       const direction: 'Bullish' | 'Bearish' | 'Neutral' =
         verdict === 'BUY' || verdict === 'ACCUMULATE' || (upsidePct !== null && upsidePct > 0)
           ? 'Bullish'
@@ -644,6 +690,8 @@ export class StockGridComponent {
         patternCategory: cat.label,
         catClass: cat.css,
         verdict,
+        mlWinProb,
+        mlTier,
         target,
         stopLoss,
         upsidePct,
@@ -687,6 +735,15 @@ export class StockGridComponent {
     this.patternCatFilter.set((e.target as HTMLSelectElement).value);
   }
 
+  onMlFilterChange(e: Event): void {
+    const val = (e.target as HTMLSelectElement).value;
+    if (val === 'HAS_ML' || val === 'ML_55' || val === 'ML_65') {
+      this.mlFilter.set(val);
+    } else {
+      this.mlFilter.set('ALL');
+    }
+  }
+
   onSearchInput(e: Event): void {
     this.searchQuery.set((e.target as HTMLInputElement).value);
   }
@@ -697,10 +754,10 @@ export class StockGridComponent {
     this.patternCatFilter.set('ALL');
     this.searchQuery.set('');
     this.highRrOnly.set(false);
+    this.mlFilter.set('ALL');
   }
 
   onStockSelect(stock: Stock): void {
     this.selectStock.emit(stock);
-    stocksStore.selectStock(stock);
   }
 }

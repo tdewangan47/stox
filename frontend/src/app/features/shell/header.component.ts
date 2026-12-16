@@ -8,7 +8,7 @@ import { CommonModule } from '@angular/common';
 import { AppStore } from '../../core/stores/app.store';
 import { stocksStore, StockUniverse } from '../../core/stores/stocks.store';
 
-export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalysts' | 'tags' | 'history' | 'stats' | 'manage-stocks';
+export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'sector-cycles' | 'catalysts' | 'tags' | 'history' | 'stats' | 'manage-stocks';
 
 @Component({
   selector: 'app-header',
@@ -43,6 +43,10 @@ export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'catalys
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'swing5d'" (click)="switchView('swing5d'); closeMenu()">
               <span>🎯</span> Picks &amp; Triggers
               <span class="nav-badge">10-15% SWING</span>
+            </button>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'sector-cycles'" (click)="switchView('sector-cycles'); closeMenu()">
+              <span>🌀</span> Sector Cycles &amp; Quality
+              <span class="nav-badge">100Y + FIB</span>
             </button>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'sector'" (click)="switchView('sector'); closeMenu()">
               <span>🧭</span> Sector Research
@@ -536,6 +540,8 @@ export class HeaderComponent implements OnInit {
     switch (this.activeView) {
       case 'swing5d':
         return '🎯 Picks & Triggers';
+      case 'sector-cycles':
+        return '🌀 Sector Cycles & Quality';
       case 'sector':
         return '🧭 Sector Research';
       case 'catalysts':

@@ -13,7 +13,7 @@ import { APP_CONFIG } from '../../core/config/app.config';
 import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tree-dropdown.component';
 
 type SidebarViewMode = 'flat' | 'sector';
-type SidebarFilter = 'ALL' | 'BUY' | 'ACCUMULATE' | 'HOLD' | 'SELL' | 'ACTIVE';
+type SidebarFilter = 'ALL' | 'BUY' | 'ACCUMULATE' | 'HOLD' | 'SELL' | 'ACTIVE' | 'ML';
 
 @Component({
   selector: 'app-sidebar',
@@ -62,6 +62,9 @@ type SidebarFilter = 'ALL' | 'BUY' | 'ACCUMULATE' | 'HOLD' | 'SELL' | 'ACTIVE';
           </button>
           <button class="sidebar-filter-chip" [class.active]="filterMode() === 'ACTIVE'" (click)="setFilter('ACTIVE')">
             Active <span>{{ counts().active }}</span>
+          </button>
+          <button class="sidebar-filter-chip" [class.active]="filterMode() === 'ML'" (click)="setFilter('ML')" title="Show stocks with ML Win Probability">
+            🤖 ML <span>{{ counts().ml }}</span>
           </button>
         </div>
 
@@ -587,7 +590,7 @@ export class SidebarComponent implements OnDestroy {
 
   counts = computed(() => {
     const stocks = this.stocksStore.stocks();
-    let buy = 0, accumulate = 0, hold = 0, sell = 0, active = 0;
+    let buy = 0, accumulate = 0, hold = 0, sell = 0, active = 0, ml = 0;
     for (const s of stocks) {
       const v = (s.synth_output?.structured_signal?.action_verdict || '').toUpperCase().trim();
       if (v === 'BUY' || (v.includes('BUY') && !v.includes('ACCUMULATE'))) buy++;
@@ -595,8 +598,10 @@ export class SidebarComponent implements OnDestroy {
       else if (v.includes('SELL')) sell++;
       else if (v.includes('HOLD')) hold++;
       if (s.queue_status === 'in_progress' || s.queue_status === 'pending') active++;
+      const p = s.synth_output?.structured_signal?.ml_win_prob;
+      if (typeof p === 'number' && Number.isFinite(p)) ml++;
     }
-    return { all: stocks.length, buy, accumulate, hold, sell, active };
+    return { all: stocks.length, buy, accumulate, hold, sell, active, ml };
   });
 
   displayedStocks = computed<Stock[]>(() => {
@@ -624,6 +629,11 @@ export class SidebarComponent implements OnDestroy {
       list = list.filter(s => (s.synth_output?.structured_signal?.action_verdict || '').toUpperCase().includes('SELL'));
     } else if (mode === 'ACTIVE') {
       list = list.filter(s => s.queue_status === 'in_progress' || s.queue_status === 'pending');
+    } else if (mode === 'ML') {
+      list = list.filter(s => {
+        const p = s.synth_output?.structured_signal?.ml_win_prob;
+        return typeof p === 'number' && Number.isFinite(p);
+      });
     }
 
     // Filter by search query
