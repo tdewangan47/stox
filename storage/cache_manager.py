@@ -24,9 +24,11 @@ class _ClosingConnection(sqlite3.Connection):
 
 
 def open_db(db_path: str) -> sqlite3.Connection:
-    """Connection for the shared cache DB: 30s busy timeout, NORMAL sync, and auto-close on context exit."""
+    """Connection for the shared cache DB: WAL mode (except WSL /mnt/*), 30s busy timeout, NORMAL sync, and auto-close."""
     conn = sqlite3.connect(db_path, timeout=30, factory=_ClosingConnection)
     try:
+        _jmode = "DELETE" if os.path.abspath(db_path).startswith("/mnt/") else "WAL"
+        conn.execute(f"PRAGMA journal_mode={_jmode}")
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.execute("PRAGMA busy_timeout=30000")
     except sqlite3.Error:
@@ -426,7 +428,11 @@ class CacheManager:
                             "VOLUME": int(r.get("VOLUME") or 0),
                             "DIVIDENDS": 0.0,
                             "SPLITS": 0.0,
-                            "DELIVERY_QTY": None,
+                            "DELIVERY_QTY": (
+                                int(round(int(r.get("VOLUME") or 0) * float(r["DELIVERY_PCT"]) / 100.0))
+                                if r.get("DELIVERY_PCT") is not None
+                                else None
+                            ),
                             "DELIVERY_PCT": r.get("DELIVERY_PCT"),
                         })
                         prev_close = c_val
@@ -534,6 +540,10 @@ class CacheManager:
         """
         if not records:
             return 0
+        if getattr(self, "parquet_store", None) and self.parquet_store.available:
+            pq_updated = self.parquet_store.update_delivery_data(records)
+            if pq_updated > 0:
+                return pq_updated
         rows_to_update = []
         for r in records:
             sym = str(r.get("symbol", "")).upper().strip()
@@ -560,6 +570,10 @@ class CacheManager:
     def get_latest_candle_date(self, symbol: str) -> Optional[str]:
         """Date (YYYY-MM-DD) of the newest stored candle for a symbol, or None. Cheap lookup."""
         sym_u = symbol.upper().strip()
+        if getattr(self, "parquet_store", None) and self.parquet_store.ready:
+            pq_dt = self.parquet_store.get_max_date(sym_u)
+            if pq_dt:
+                return pq_dt
         with self._get_connection() as conn:
             row = conn.execute(
                 "SELECT MAX(date) FROM historical_candles WHERE symbol = ?", (sym_u,)
@@ -868,6 +882,21 @@ class CacheManager:
         """
         lim = max(25, int(limit_days))
         clean_syms = sorted({str(s).upper().strip() for s in symbols if str(s).strip()}) if symbols else None
+
+        if getattr(self, "parquet_store", None) and self.parquet_store.ready:
+            try:
+                target_syms = clean_syms if clean_syms is not None else self.parquet_store.list_symbols()
+                if target_syms:
+                    pq_ohlcv = self.parquet_store.get_bulk_ohlcv(target_syms, limit_days=lim)
+                    if pq_ohlcv:
+                        pq_rows = []
+                        for sym, candles in pq_ohlcv.items():
+                            for c in reversed(candles):
+                                pq_rows.append((sym, c["DATE"], c["HIGH_PRICE"], c["LOW_PRICE"], c["CLOSE_PRICE"]))
+                        return self._aggregate_bulk_candle_rows(pq_rows, lim, sparkline_days)
+            except Exception:
+                pass
+
         apply_cutoff = lim < 1000 and (clean_syms is None or len(clean_syms) > 50)
         cutoff = (datetime.now() - timedelta(days=int(lim * 1.6) + 30)).strftime("%Y-%m-%d") if apply_cutoff else None
         with self._get_connection() as conn:

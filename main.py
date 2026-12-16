@@ -572,8 +572,10 @@ def main():
                 pass
 
         def _render_console_bar(action_label: str, symbol: str) -> None:
+            import shutil
+            term_cols = max(60, shutil.get_terminal_size((100, 24)).columns - 1)
             pct = min(100, max(0, int((completed_counter / max(1, total_symbols)) * 100)))
-            bar_len = 22
+            bar_len = 16 if term_cols >= 95 else 10
             filled = min(bar_len, max(0, int(bar_len * completed_counter // max(1, total_symbols))))
             bar = "█" * filled + "░" * (bar_len - filled)
             elapsed_total = time.time() - pipeline_start_time
@@ -583,11 +585,14 @@ def main():
                 eta_str = f"{eta_s}s" if eta_s < 120 else f"{eta_s // 60}m{eta_s % 60:02d}s"
             else:
                 eta_str = "..."
-            line = (
-                f"\r[{bar}] {pct:3d}% ({completed_counter}/{total_symbols}) | "
-                f"{action_label:<10} {symbol:<12} | "
-                f"OK:{ok_count} TO:{timeout_count} ERR:{error_count} | ETA:{eta_str}   "
+            body = (
+                f"[{bar}] {pct:3d}% ({completed_counter}/{total_symbols}) | "
+                f"{action_label:<10} {symbol:<10} | "
+                f"OK:{ok_count} TO:{timeout_count} ERR:{error_count} | ETA:{eta_str}"
             )
+            if len(body) > term_cols:
+                body = body[:term_cols]
+            line = "\r" + body.ljust(term_cols)
             try:
                 sys.stdout.write(line)
                 sys.stdout.flush()

@@ -332,6 +332,14 @@ def _conf_bucket(pct: Any) -> str:
 
 def _latest_market_date(cache_manager) -> str:
     try:
+        pq = getattr(cache_manager, "parquet_store", None)
+        if pq and pq.ready:
+            pq_dt = pq.get_max_date()
+            if pq_dt:
+                return str(pq_dt)[:10]
+    except Exception:
+        pass
+    try:
         with cache_manager._get_connection() as conn:
             row = conn.execute("SELECT MAX(date) FROM historical_candles").fetchone()
             if row and row[0]:

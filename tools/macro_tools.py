@@ -307,6 +307,51 @@ def compute_market_breadth(
     if cache_manager is None:
         return None
     try:
+        pq = getattr(cache_manager, "parquet_store", None)
+        if pq and pq.ready:
+            if symbols:
+                sym_list = [str(s).upper().strip() for s in symbols if str(s).strip() and not str(s).startswith("^")]
+            else:
+                sym_list = [s for s in pq.list_symbols() if not s.startswith("^")]
+            if sym_list:
+                pq_bulk = pq.get_bulk_ohlcv(sym_list, limit_days=200)
+                if pq_bulk:
+                    above_50 = 0
+                    eval_50 = 0
+                    above_200 = 0
+                    eval_200 = 0
+                    for sym in sym_list:
+                        candles = pq_bulk.get(sym) or []
+                        closes = [float(c["CLOSE_PRICE"]) for c in candles if c.get("CLOSE_PRICE") and float(c["CLOSE_PRICE"]) > 0]
+                        if len(closes) < 50:
+                            continue
+                        last_c = closes[-1]
+                        sma50 = sum(closes[-50:]) / 50.0
+                        eval_50 += 1
+                        if last_c > sma50:
+                            above_50 += 1
+                        if len(closes) >= 200:
+                            sma200 = sum(closes[-200:]) / 200.0
+                            eval_200 += 1
+                            if last_c > sma200:
+                                above_200 += 1
+                    if eval_50 >= 5:
+                        pct50 = round(above_50 / eval_50 * 100.0, 1)
+                        pct200 = round(above_200 / eval_200 * 100.0, 1) if eval_200 >= 5 else None
+                        if pct50 >= 60.0 and (pct200 is None or pct200 >= 55.0):
+                            regime = "BULLISH_BREADTH"
+                        elif pct50 <= 35.0 or (pct200 is not None and pct200 <= 35.0):
+                            regime = "WEAK_BREADTH"
+                        else:
+                            regime = "NEUTRAL_BREADTH"
+                        return {
+                            "stocks_evaluated_50": eval_50,
+                            "pct_above_50dma": pct50,
+                            "stocks_evaluated_200": eval_200,
+                            "pct_above_200dma": pct200,
+                            "breadth_regime": regime,
+                        }
+
         with cache_manager._get_connection() as conn:
             if symbols:
                 sym_list = [str(s).upper().strip() for s in symbols if str(s).strip() and not str(s).startswith("^")]

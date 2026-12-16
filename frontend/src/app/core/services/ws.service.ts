@@ -34,8 +34,9 @@ export class WebSocketService {
 
   constructor() {
     // Determine WebSocket URL (http → ws, https → wss)
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    this.url = `${protocol}//${window.location.host}/ws`;
+    const loc = typeof window !== 'undefined' ? window.location : { protocol: 'http:', host: 'localhost:4200' };
+    const protocol = loc.protocol === 'https:' ? 'wss:' : 'ws:';
+    this.url = `${protocol}//${loc.host}/ws`;
   }
 
   /**

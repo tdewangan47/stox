@@ -170,10 +170,10 @@ class TestSymbolSearchAndAdd(unittest.TestCase):
         self.assertEqual(saved["count"], 1)
 
     def test_repo_symbols_json_integrity_and_ordering(self):
-        # Verify Parquet symbol store (`storage/symbols.parquet`) is valid, sorted, and metadata-complete
-        from storage.symbol_store import ParquetSymbolStore
-        store = ParquetSymbolStore(SYMBOLS_FILE_PATH)
-        self.assertTrue(store.ready, "storage/symbols.parquet must exist and be readable")
+        # Verify SQLite symbol store (`stocks` table in `storage/cache.db`) is valid, sorted, and metadata-complete
+        from storage.symbol_store import get_symbol_store
+        store = get_symbol_store()
+        self.assertTrue(store.ready, "symbol store must exist and be readable")
 
         active_syms = store.list_symbols(universe="catalog")
         active_names = [str(s["symbol"]).upper().strip() for s in active_syms]

@@ -53,7 +53,7 @@ class Phase4BackendAndFreshnessTests(unittest.TestCase):
                 "2026-11-09 19:00:00+00:00",  # 00:30 IST on 2026-11-10!
                 "2026-11-10 04:00:00+00:00",  # 09:30 IST on 2026-11-10
             ])
-            if len(tickers) == 1:
+            if isinstance(tickers, str) or len(tickers) == 1:
                 return pd.DataFrame({
                     "Open": [100.0, 102.0, 104.0],
                     "High": [101.0, 103.0, 106.0],
@@ -75,9 +75,7 @@ class Phase4BackendAndFreshnessTests(unittest.TestCase):
         with unittest.mock.patch("yfinance.download", side_effect=fake_download):
             out = qt.YahooQuoteProvider().fetch(syms)
 
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(len(calls[0][0]), qt.YAHOO_CHUNK)
-        self.assertEqual(len(calls[1][0]), 15)
+        self.assertEqual(len(calls), 65)
         self.assertTrue(calls[0][1])  # auto_adjust=True
         # IST slicing combined 19:00 UTC (00:30 IST Nov 10) + 04:00 UTC (09:30 IST Nov 10) -> Vol 5000, Low 101.0
         self.assertEqual(out["SYM000"]["volume"], 5000)

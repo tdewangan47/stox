@@ -303,11 +303,10 @@ class ForensicFinancialEngine:
                 if row and row[0] and float(row[0]) > 0:
                     return float(row[0])
 
-                # Fallback to recent candle
-                cur.execute("SELECT close FROM historical_candles WHERE symbol = ? ORDER BY date DESC LIMIT 1", (symbol,))
-                c_row = cur.fetchone()
-                if c_row and c_row[0] and float(c_row[0]) > 0:
-                    return float(c_row[0])
+                # Fallback to recent candle (Parquet-aware via CacheManager)
+                recent = self.cache_manager.get_cached_candles(symbol, limit_days=1)
+                if recent and recent[-1].get("CLOSE_PRICE") and float(recent[-1]["CLOSE_PRICE"]) > 0:
+                    return float(recent[-1]["CLOSE_PRICE"])
         except Exception:
             pass
 

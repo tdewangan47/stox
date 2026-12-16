@@ -75,7 +75,45 @@ def _get_cached_multi_year_perf(symbol: str, current_price: float = 0.0, sector:
 
                 sec_1y_buckets: Dict[str, List[float]] = {}
                 sec_3y_buckets: Dict[str, List[float]] = {}
-                if os.path.exists(CACHE_DB_PATH) and sym_sec_map:
+                pq_store = None
+                try:
+                    from storage.parquet_candle_store import ParquetCandleStore
+                    _pq = ParquetCandleStore(os.path.join(os.path.dirname(os.path.abspath(CACHE_DB_PATH)), "candles.parquet"))
+                    if _pq.ready:
+                        pq_store = _pq
+                except Exception:
+                    pq_store = None
+
+                if pq_store is not None and sym_sec_map:
+                    pq_bulk = pq_store.get_bulk_ohlcv(list(sym_sec_map.keys()), limit_days=760)
+                    for sym, c_sec in sym_sec_map.items():
+                        candles = pq_bulk.get(sym) or []
+                        if not candles:
+                            continue
+                        desc = [
+                            (float(c.get("HIGH_PRICE") or c.get("CLOSE_PRICE") or 0.0), float(c.get("CLOSE_PRICE") or 0.0))
+                            for c in reversed(candles)
+                            if str(c.get("DATE") or "") >= cutoff_3y
+                        ]
+                        entry = _compute_symbol_perf_from_rows(desc, c_sec)
+                        if not entry:
+                            continue
+                        if entry["ret_1y_pct"] is not None:
+                            sec_1y_buckets.setdefault(c_sec, []).append(entry["ret_1y_pct"])
+                        if entry["ret_3y_pct"] is not None:
+                            sec_3y_buckets.setdefault(c_sec, []).append(entry["ret_3y_pct"])
+                        perf_map[sym] = entry
+                    sec_med_1y = {k: round(statistics.median(v), 2) for k, v in sec_1y_buckets.items() if v}
+                    sec_med_3y = {k: round(statistics.median(v), 2) for k, v in sec_3y_buckets.items() if v}
+                    for sym, p_entry in perf_map.items():
+                        cs = p_entry.get("canon_sector")
+                        m1 = sec_med_1y.get(cs) if cs else None
+                        m3 = sec_med_3y.get(cs) if cs else None
+                        p_entry["sector_median_1y_pct"] = m1
+                        p_entry["sector_median_3y_pct"] = m3
+                        p_entry["alpha_1y_vs_sector_pct"] = round(p_entry["ret_1y_pct"] - m1, 2) if (p_entry.get("ret_1y_pct") is not None and m1 is not None) else None
+                        p_entry["alpha_3y_vs_sector_pct"] = round(p_entry["ret_3y_pct"] - m3, 2) if (p_entry.get("ret_3y_pct") is not None and m3 is not None) else None
+                elif os.path.exists(CACHE_DB_PATH) and sym_sec_map:
                     with open_db(CACHE_DB_PATH) as conn:
                         for sym, c_sec in sym_sec_map.items():
                             rows = conn.execute(
@@ -121,19 +159,32 @@ def _get_cached_multi_year_perf(symbol: str, current_price: float = 0.0, sector:
             try:
                 from config import CACHE_DB_PATH
                 from storage.cache_manager import open_db
-                if os.path.exists(CACHE_DB_PATH):
+                desc = []
+                try:
+                    from storage.parquet_candle_store import ParquetCandleStore
+                    _pq = ParquetCandleStore(os.path.join(os.path.dirname(os.path.abspath(CACHE_DB_PATH)), "candles.parquet"))
+                    if _pq.ready:
+                        candles = _pq.get_symbol_candles(sym_u, limit_days=760)
+                        desc = [
+                            (float(c.get("HIGH_PRICE") or c.get("CLOSE_PRICE") or 0.0), float(c.get("CLOSE_PRICE") or 0.0))
+                            for c in reversed(candles)
+                            if str(c.get("DATE") or "") >= cutoff_3y
+                        ]
+                except Exception:
+                    desc = []
+                if not desc and os.path.exists(CACHE_DB_PATH):
                     with open_db(CACHE_DB_PATH) as conn:
                         rows = conn.execute(
                             "SELECT high, close FROM historical_candles WHERE symbol = ? AND date >= ? ORDER BY date DESC LIMIT 760",
                             (sym_u, cutoff_3y),
                         ).fetchall()
                     desc = [(float(h or c or 0.0), float(c or 0.0)) for h, c in rows]
-                    cs = _resolve_sector(sector) if sector else None
-                    entry = _compute_symbol_perf_from_rows(desc, cs)
-                    if entry:
-                        _PRICE_PERF_CACHE["data"][sym_u] = entry
-                    else:
-                        _PRICE_PERF_CACHE["data"][sym_u] = {}
+                cs = _resolve_sector(sector) if sector else None
+                entry = _compute_symbol_perf_from_rows(desc, cs)
+                if entry:
+                    _PRICE_PERF_CACHE["data"][sym_u] = entry
+                else:
+                    _PRICE_PERF_CACHE["data"][sym_u] = {}
             except Exception:
                 _PRICE_PERF_CACHE["data"][sym_u] = {}
 
@@ -156,6 +207,13 @@ def _get_cached_multi_year_perf(symbol: str, current_price: float = 0.0, sector:
 
 
 def _load_curated_symbols_cached() -> List[Dict[str, Any]]:
+    try:
+        from storage.symbol_store import get_symbol_store
+        store = get_symbol_store()
+        if store.ready:
+            return store.list_symbols(universe="curated")
+    except Exception:
+        pass
     try:
         from config import SYMBOLS_FILE_PATH
         path = SYMBOLS_FILE_PATH

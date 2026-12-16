@@ -209,7 +209,7 @@ export class ApiService {
   }
 
   /**
-   * POST /api/re-analyze: Trigger re-analysis of a specific stock.
+   * POST /api/trigger: Trigger re-analysis of a specific stock (alias for triggerAnalysis).
    */
   static reAnalyzeStock(symbol: string): Promise<any> {
     return this.triggerAnalysis(symbol);

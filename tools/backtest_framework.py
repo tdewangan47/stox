@@ -117,7 +117,36 @@ class BacktestEngine:
         return self._table_name
 
     def get_historical_data(self, symbol: str, start_date: str, end_date: str) -> List[Dict]:
-        """Fetch historical OHLCV data from SQLite across [start_date, end_date]."""
+        """Fetch historical OHLCV data from Parquet (preferred) or SQLite across [start_date, end_date]."""
+        clean_sym = symbol.upper().replace(".NS", "")
+        ns_sym = clean_sym + ".NS"
+        candidates = (symbol.upper(), clean_sym) if clean_sym.startswith("^") else (clean_sym, ns_sym)
+
+        try:
+            from storage.parquet_candle_store import ParquetCandleStore
+            pq_dir = os.path.dirname(os.path.abspath(self.db_path))
+            pq = ParquetCandleStore(os.path.join(pq_dir, "candles.parquet"))
+            if pq.ready:
+                for cand in candidates:
+                    rows = pq.get_symbol_candles(cand, limit_days=5000)
+                    if rows:
+                        filtered = [
+                            {
+                                "DATE": r["DATE"],
+                                "OPEN_PRICE": r["OPEN_PRICE"],
+                                "HIGH_PRICE": r["HIGH_PRICE"],
+                                "LOW_PRICE": r["LOW_PRICE"],
+                                "CLOSE_PRICE": r["CLOSE_PRICE"],
+                                "VOLUME": r["VOLUME"],
+                            }
+                            for r in rows
+                            if start_date <= str(r["DATE"]) <= end_date
+                        ]
+                        if filtered:
+                            return filtered
+        except Exception:
+            pass
+
         if not os.path.exists(self.db_path):
             return []
 
@@ -126,9 +155,6 @@ class BacktestEngine:
         cursor = conn.cursor()
         try:
             tbl = self._discover_table(conn)
-            clean_sym = symbol.upper().replace(".NS", "")
-            ns_sym = clean_sym + ".NS"
-            candidates = (symbol.upper(), clean_sym) if clean_sym.startswith("^") else (clean_sym, ns_sym)
 
             if tbl == "historical_candles":
                 cursor.execute("""

@@ -76,9 +76,10 @@ class ParquetCandleStore:
             return False
         if os.path.isdir(self.candles_dir):
             try:
-                for entry in os.scandir(self.candles_dir):
-                    if entry.name.endswith(".parquet") and entry.stat().st_size > 0:
-                        return True
+                with os.scandir(self.candles_dir) as it:
+                    for entry in it:
+                        if entry.name.endswith(".parquet") and entry.stat().st_size > 0:
+                            return True
             except OSError:
                 pass
         return self._legacy_ready
@@ -100,16 +101,31 @@ class ParquetCandleStore:
                 con.execute(
                     f"""
                     COPY (
-                        WITH merged AS (
-                            SELECT symbol, date, open, high, low, close, volume, delivery_pct, 0 AS _prio
+                        WITH old_rows AS (
+                            SELECT symbol, date, open, high, low, close, volume, delivery_pct
                             FROM read_parquet('{pq_sql}')
-                            UNION ALL
-                            SELECT symbol, date, open, high, low, close, volume, delivery_pct, 1 AS _prio
+                        ),
+                        new_rows AS (
+                            SELECT symbol, date, open, high, low, close, volume, delivery_pct
                             FROM new_df
+                            QUALIFY row_number() OVER (PARTITION BY symbol, date ORDER BY date DESC) = 1
+                        ),
+                        merged AS (
+                            SELECT
+                                COALESCE(n.symbol, o.symbol) AS symbol,
+                                COALESCE(n.date, o.date) AS date,
+                                COALESCE(n.open, o.open) AS open,
+                                COALESCE(n.high, o.high) AS high,
+                                COALESCE(n.low, o.low) AS low,
+                                COALESCE(n.close, o.close) AS close,
+                                COALESCE(n.volume, o.volume) AS volume,
+                                COALESCE(n.delivery_pct, o.delivery_pct) AS delivery_pct
+                            FROM old_rows o
+                            FULL OUTER JOIN new_rows n
+                              ON o.symbol = n.symbol AND o.date = n.date
                         )
                         SELECT symbol, date, open, high, low, close, volume, delivery_pct
                         FROM merged
-                        QUALIFY row_number() OVER (PARTITION BY symbol, date ORDER BY _prio DESC) = 1
                         ORDER BY date ASC
                     ) TO '{tmp_sql}' (FORMAT PARQUET, COMPRESSION ZSTD)
                     """
@@ -301,3 +317,114 @@ class ParquetCandleStore:
         if not sym_u:
             return []
         return self.get_bulk_ohlcv([sym_u], limit_days=limit_days).get(sym_u, [])
+
+    def list_symbols(self) -> List[str]:
+        """Returns sorted list of symbols present in partitioned Parquet files."""
+        syms = set()
+        if os.path.isdir(self.candles_dir):
+            try:
+                with os.scandir(self.candles_dir) as it:
+                    for entry in it:
+                        if entry.name.endswith(".parquet") and entry.stat().st_size > 0:
+                            syms.add(entry.name[:-8].upper())
+            except OSError:
+                pass
+        return sorted(syms)
+
+    def get_max_date(self, symbol: Optional[str] = None) -> Optional[str]:
+        """Returns the latest YYYY-MM-DD date for a symbol or across the store."""
+        if not self.ready:
+            return None
+        con = duckdb.connect(":memory:")
+        try:
+            if symbol:
+                sym_u = str(symbol).upper().strip()
+                p = self._symbol_path(sym_u)
+                if os.path.exists(p) and os.path.getsize(p) > 0:
+                    row = con.execute(f"SELECT MAX(date) FROM read_parquet('{_sql_escape(p)}')").fetchone()
+                    return str(row[0]) if row and row[0] else None
+                if self._legacy_ready:
+                    sym_lit = sym_u.replace("'", "''")
+                    row = con.execute(
+                        f"SELECT MAX(date) FROM read_parquet('{_sql_escape(self.parquet_path)}') WHERE symbol = '{sym_lit}'"
+                    ).fetchone()
+                    return str(row[0]) if row and row[0] else None
+                return None
+            if os.path.isdir(self.candles_dir):
+                glob_sql = _sql_escape(os.path.join(self.candles_dir, "*.parquet"))
+                row = con.execute(f"SELECT MAX(date) FROM read_parquet('{glob_sql}')").fetchone()
+                if row and row[0]:
+                    return str(row[0])
+            if self._legacy_ready:
+                row = con.execute(f"SELECT MAX(date) FROM read_parquet('{_sql_escape(self.parquet_path)}')").fetchone()
+                return str(row[0]) if row and row[0] else None
+            return None
+        except Exception:
+            return None
+        finally:
+            con.close()
+
+    def update_delivery_data(self, records: List[Dict[str, Any]]) -> int:
+        """
+        Updates delivery_pct on existing (symbol, date) rows in per-symbol Parquet files.
+        Returns the total count of matched rows updated.
+        """
+        if not self.available or not records:
+            return 0
+        grouped: Dict[str, Dict[str, float]] = {}
+        for r in records:
+            sym = str(r.get("symbol", "")).upper().strip()
+            dt = str(r.get("date", "")).strip()
+            dpct = r.get("delivery_pct")
+            if not sym or not dt or dpct is None:
+                continue
+            try:
+                grouped.setdefault(sym, {})[dt] = float(dpct)
+            except (TypeError, ValueError):
+                continue
+        if not grouped:
+            return 0
+
+        updated = 0
+        with self._write_lock:
+            for sym_u, dt_map in grouped.items():
+                sym_path = self._symbol_path(sym_u)
+                if not (os.path.exists(sym_path) and os.path.getsize(sym_path) > 0):
+                    continue
+                tmp_path = f"{sym_path}.{os.getpid()}.tmp"
+                pq_sql = _sql_escape(sym_path)
+                tmp_sql = _sql_escape(tmp_path)
+                upd_df = pd.DataFrame(
+                    [(sym_u, dt, val) for dt, val in dt_map.items()],
+                    columns=["symbol", "date", "new_delivery_pct"],
+                )
+                con = duckdb.connect(":memory:")
+                try:
+                    con.register("upd_df", upd_df)
+                    cnt_row = con.execute(
+                        f"""
+                        SELECT COUNT(*)
+                        FROM read_parquet('{pq_sql}') p
+                        INNER JOIN upd_df u ON p.symbol = u.symbol AND p.date = u.date
+                        """
+                    ).fetchone()
+                    matched = int(cnt_row[0]) if cnt_row and cnt_row[0] else 0
+                    if matched <= 0:
+                        continue
+                    con.execute(
+                        f"""
+                        COPY (
+                            SELECT
+                                p.symbol, p.date, p.open, p.high, p.low, p.close, p.volume,
+                                COALESCE(u.new_delivery_pct, p.delivery_pct) AS delivery_pct
+                            FROM read_parquet('{pq_sql}') p
+                            LEFT JOIN upd_df u ON p.symbol = u.symbol AND p.date = u.date
+                            ORDER BY p.date ASC
+                        ) TO '{tmp_sql}' (FORMAT PARQUET, COMPRESSION ZSTD)
+                        """
+                    )
+                finally:
+                    con.close()
+                os.replace(tmp_path, sym_path)
+                updated += matched
+        return updated
