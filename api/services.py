@@ -2160,3 +2160,181 @@ def summary_row_to_stock_payload(
         },
         "long_term_signal": {},
     }
+
+
+def get_command_center_summary(cache_mgr) -> Dict[str, Any]:
+    """
+    Fast, single-call daily Command Center & Global Data Health summary.
+    Aggregates:
+      - data_health: quotes freshness, today's analysis coverage, catalyst scan freshness
+      - market_pulse: Nifty 50, Sensex, Bank Nifty & top/bottom sectors (from cached sector cycles)
+      - fresh_catalysts: latest high-score corporate filings
+      - verdict_changes: stocks whose verdict upgraded/changed vs previous snapshot
+      - top_movers: biggest daily % gainers/losers from quotes table
+    """
+    today_iso = datetime.now().strftime("%Y-%m-%d")
+    data_health: Dict[str, Any] = {
+        "total_active_stocks": 0,
+        "analyzed_today_count": 0,
+        "latest_analysis_at": None,
+        "quotes_total": 0,
+        "quotes_fresh_today": 0,
+        "latest_quote_at": None,
+        "catalyst_count": 0,
+        "latest_catalyst_at": None,
+    }
+    fresh_catalysts: List[Dict[str, Any]] = []
+    verdict_changes: List[Dict[str, Any]] = []
+    top_gainers: List[Dict[str, Any]] = []
+    top_losers: List[Dict[str, Any]] = []
+
+    try:
+        with cache_mgr._get_connection() as conn:
+            cur = conn.cursor()
+            # 1. Active stocks & analysis coverage
+            row = cur.execute("SELECT COUNT(*) FROM stocks WHERE active = 1").fetchone()
+            data_health["total_active_stocks"] = int(row[0]) if row and row[0] else 0
+
+            row = cur.execute(
+                "SELECT COUNT(DISTINCT symbol), MAX(timestamp) FROM agent_runs_cache "
+                "WHERE agent_name = 'Master Prediction Synthesizer Agent' AND timestamp >= ?",
+                (today_iso,),
+            ).fetchone()
+            if row:
+                data_health["analyzed_today_count"] = int(row[0] or 0)
+                data_health["latest_analysis_at"] = row[1]
+            if not data_health["latest_analysis_at"]:
+                r2 = cur.execute("SELECT MAX(timestamp) FROM agent_runs_cache").fetchone()
+                data_health["latest_analysis_at"] = r2[0] if r2 else None
+
+            # 2. Quotes freshness & Top Movers
+            row = cur.execute("SELECT COUNT(*), MAX(fetched_at) FROM quotes WHERE ltp > 0").fetchone()
+            if row:
+                data_health["quotes_total"] = int(row[0] or 0)
+                data_health["latest_quote_at"] = row[1]
+            row = cur.execute("SELECT COUNT(*) FROM quotes WHERE ltp > 0 AND fetched_at >= ?", (today_iso,)).fetchone()
+            data_health["quotes_fresh_today"] = int(row[0] or 0) if row else 0
+
+            mover_rows = cur.execute(
+                """
+                SELECT q.symbol, COALESCE(s.name, q.symbol), q.ltp, q.prev_close,
+                       ROUND(((q.ltp - q.prev_close) / q.prev_close) * 100.0, 2) AS chg_pct,
+                       q.fetched_at
+                FROM quotes q
+                LEFT JOIN stocks s ON s.symbol = q.symbol
+                WHERE q.ltp > 0 AND q.prev_close > 0
+                ORDER BY chg_pct DESC
+                LIMIT 8
+                """
+            ).fetchall()
+            for sym, name, ltp, prev_c, chg, ts in mover_rows:
+                top_gainers.append({
+                    "symbol": sym, "name": name, "ltp": round(float(ltp), 2),
+                    "prev_close": round(float(prev_c), 2), "change_pct": float(chg), "fetched_at": ts,
+                })
+
+            loser_rows = cur.execute(
+                """
+                SELECT q.symbol, COALESCE(s.name, q.symbol), q.ltp, q.prev_close,
+                       ROUND(((q.ltp - q.prev_close) / q.prev_close) * 100.0, 2) AS chg_pct,
+                       q.fetched_at
+                FROM quotes q
+                LEFT JOIN stocks s ON s.symbol = q.symbol
+                WHERE q.ltp > 0 AND q.prev_close > 0
+                ORDER BY chg_pct ASC
+                LIMIT 6
+                """
+            ).fetchall()
+            for sym, name, ltp, prev_c, chg, ts in loser_rows:
+                top_losers.append({
+                    "symbol": sym, "name": name, "ltp": round(float(ltp), 2),
+                    "prev_close": round(float(prev_c), 2), "change_pct": float(chg), "fetched_at": ts,
+                })
+
+            # 3. Fresh Catalysts
+            row = cur.execute("SELECT COUNT(*), MAX(created_at) FROM catalyst_events").fetchone()
+            if row:
+                data_health["catalyst_count"] = int(row[0] or 0)
+                data_health["latest_catalyst_at"] = row[1]
+
+            cat_rows = cur.execute(
+                """
+                SELECT symbol, company_name, title, category, tier, total_score, announced_at
+                FROM catalyst_events
+                ORDER BY created_at DESC, total_score DESC
+                LIMIT 8
+                """
+            ).fetchall()
+            for sym, cname, title, cat, tier, score, ann in cat_rows:
+                fresh_catalysts.append({
+                    "symbol": sym, "company_name": cname, "title": title,
+                    "category": cat, "tier": tier, "total_score": score, "announced_at": ann,
+                })
+
+            # 4. Verdict Changes (latest signal_snapshot vs previous snapshot per symbol)
+            snap_rows = cur.execute(
+                """
+                WITH ranked AS (
+                    SELECT symbol, as_of_date, verdict, confidence_pct, price, chart_pattern,
+                           ROW_NUMBER() OVER (PARTITION BY symbol ORDER BY as_of_date DESC, recorded_at DESC) AS rn
+                    FROM signal_snapshots
+                    WHERE verdict IS NOT NULL AND TRIM(verdict) != ''
+                )
+                SELECT cur.symbol, cur.verdict, prev.verdict, cur.confidence_pct, prev.confidence_pct,
+                       cur.price, cur.as_of_date, cur.chart_pattern
+                FROM ranked cur
+                INNER JOIN ranked prev ON cur.symbol = prev.symbol AND cur.rn = 1 AND prev.rn = 2
+                WHERE UPPER(cur.verdict) != UPPER(prev.verdict)
+                ORDER BY cur.as_of_date DESC, cur.confidence_pct DESC
+                LIMIT 12
+                """
+            ).fetchall()
+            for sym, new_v, old_v, new_c, old_c, px, dt, pat in snap_rows:
+                verdict_changes.append({
+                    "symbol": sym,
+                    "old_verdict": old_v,
+                    "new_verdict": new_v,
+                    "confidence_pct": new_c,
+                    "prev_confidence_pct": old_c,
+                    "price": round(float(px), 2) if px else None,
+                    "as_of_date": dt,
+                    "chart_pattern": pat,
+                })
+    except Exception:
+        pass
+
+    # 5. Market Pulse (instant read from sector_cycles_cache.json, never blocks on network)
+    market_pulse: Dict[str, Any] = {}
+    try:
+        sc_cache_path = os.path.join(os.path.dirname(os.path.abspath(cache_mgr.db_path)), "sector_cycles_cache.json")
+        if os.path.exists(sc_cache_path):
+            with open(sc_cache_path, "r", encoding="utf-8") as fh:
+                sc = json.load(fh)
+            mi = sc.get("market_indices") or {}
+            sec_list = mi.get("sector_indices") or []
+            sorted_by_pct = sorted(
+                [x for x in sec_list if x.get("day_change_pct") is not None],
+                key=lambda x: float(x["day_change_pct"]),
+                reverse=True,
+            )
+            market_pulse = {
+                "nifty_50": mi.get("nifty_50"),
+                "sensex": mi.get("sensex"),
+                "bank_nifty": mi.get("bank_nifty"),
+                "advancing_sectors": mi.get("advancing_sectors", 0),
+                "declining_sectors": mi.get("declining_sectors", 0),
+                "top_sectors": sorted_by_pct[:3],
+                "bottom_sectors": sorted_by_pct[-3:] if len(sorted_by_pct) >= 3 else [],
+            }
+    except Exception:
+        pass
+
+    return {
+        "generated_at": datetime.now().isoformat(),
+        "data_health": data_health,
+        "market_pulse": market_pulse,
+        "fresh_catalysts": fresh_catalysts,
+        "verdict_changes": verdict_changes,
+        "top_gainers": top_gainers,
+        "top_losers": top_losers,
+    }

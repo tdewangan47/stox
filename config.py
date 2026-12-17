@@ -31,8 +31,8 @@ MAX_CONCURRENT_TRIGGERS = int(os.getenv("MAX_CONCURRENT_TRIGGERS", "4"))  # dash
 DASHBOARD_HOST = os.getenv("DASHBOARD_HOST", "127.0.0.1")                    # loopback only; set 0.0.0.0 to expose (not advised)
 QUOTE_SOURCES = os.getenv("QUOTE_SOURCES", "kite,yahoo")                     # provider order; yahoo is always the last resort
 QUOTE_POLL_SECONDS = int(os.getenv("QUOTE_POLL_SECONDS", "300"))             # live quote refresh during market hours
-AUTO_SCHEDULE = os.getenv("AUTO_SCHEDULE", "0").lower() in ("1", "true", "yes")  # opt-in pre-market refresh + post-close analysis
-POSTCLOSE_TWO_TIER = os.getenv("POSTCLOSE_TWO_TIER", "1").lower() in ("1", "true", "yes")  # prioritize indices/holdings + active movers in post-close batch
+AUTO_SCHEDULE = os.getenv("AUTO_SCHEDULE", "1").lower() in ("1", "true", "yes")  # automatic pre-market refresh + post-close analysis
+POSTCLOSE_TWO_TIER = os.getenv("POSTCLOSE_TWO_TIER", "0").lower() in ("1", "true", "yes")  # 0 = analyze ALL active stocks in post-close batch
 CATALYST_AUTO_SCAN = os.getenv("CATALYST_AUTO_SCAN", "0").lower() in ("1", "true", "yes")  # scheduled NSE/BSE/PIB catalyst scan
 CATALYST_POLL_SECONDS = int(os.getenv("CATALYST_POLL_SECONDS", "900"))  # 15 min default catalyst polling interval
 

@@ -38,7 +38,9 @@ import { AppStore } from '../../core/stores/app.store';
   `,
   styles: [`
     .bulletin-wrapper {
-      padding: 12px 20px 0 20px;
+      padding: 10px 12px 0 12px;
+      width: 100%;
+      box-sizing: border-box;
     }
 
     .bulletin-card {

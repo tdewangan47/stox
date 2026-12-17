@@ -259,10 +259,13 @@ import { QuickPicksTableComponent } from '../dashboard/quick-picks-table.compone
   `,
   styles: [`
     .swing5d-wrap {
-      padding: 16px 20px;
+      padding: 10px 12px 16px 12px;
+      margin: 0;
+      width: 100%;
+      box-sizing: border-box;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
     .universe-select {
       background: rgba(15, 23, 42, 0.8);

@@ -385,7 +385,14 @@ def _load_index_history(ticker: str, force_refresh: bool = False) -> Optional[pd
             if age < 12 * 3600:
                 df = pd.read_parquet(cache_file)
                 if len(df) > 20:
-                    return df
+                    last_dt = pd.Timestamp(df.index[-1]).date()
+                    try:
+                        from tools import market_calendar
+                        expected_dt = market_calendar.last_completed_session()
+                    except Exception:
+                        expected_dt = last_dt
+                    if last_dt >= expected_dt:
+                        return df
         except Exception:
             pass
 
@@ -895,6 +902,172 @@ def _compute_run_readiness(quality: Dict[str, Any], trend_fib: Dict[str, Any]) -
     return score, outlook
 
 
+# Approximate Nifty 50 sectoral weights (%) for intraday/EOD attribution
+_NIFTY50_SECTOR_WEIGHTS: Dict[str, float] = {
+    "banking_fin": 34.0,
+    "it_digital": 13.5,
+    "energy_oil": 11.5,
+    "fmcg_consumer": 8.5,
+    "auto_mobility": 7.5,
+    "infra_capgoods": 6.5,
+    "pharma_health": 4.5,
+    "metals_mining": 4.0,
+    "telecom_media": 4.0,
+    "chemicals_materials": 2.5,
+    "realty_housing": 1.5,
+    "psu_defence": 2.0,
+}
+
+
+def _compute_sector_patterns(
+    idx_df: Optional[pd.DataFrame],
+    nifty_df: Optional[pd.DataFrame],
+    quality: Dict[str, Any],
+) -> Dict[str, Any]:
+    """
+    Computes non-Fibonacci deterministic sector patterns:
+    1. RRG (Relative Rotation Graph) Quadrant vs Nifty 50 (RS-Ratio & RS-Momentum centered at 100)
+    2. Volatility Squeeze (Bollinger 20d/2.0 inside Keltner 20d/1.5xATR)
+    3. Chart Patterns on the Sectoral Index itself (via QuantitativePatternEngine)
+    4. Constituent Breadth Thrust
+    """
+    rrg: Dict[str, Any] = {"quadrant": "NEUTRAL", "rs_ratio": None, "rs_momentum": None}
+    squeeze: Dict[str, Any] = {"active": False, "bb_width_pct": None, "label": "NORMAL"}
+    index_patterns: List[Dict[str, Any]] = []
+
+    bullish_pct = float(quality.get("bullish_pct") or 0.0)
+    breadth_label = "THRUST" if bullish_pct >= 65.0 else ("HEALTHY" if bullish_pct >= 45.0 else "WEAK")
+    breadth = {"pct_bullish_stocks": round(bullish_pct, 1), "label": breadth_label}
+
+    if idx_df is not None and not idx_df.empty and "Close" in idx_df.columns and len(idx_df) >= 60:
+        c = idx_df["Close"].astype(float)
+        h = idx_df["High"].astype(float) if "High" in idx_df.columns else c
+        l = idx_df["Low"].astype(float) if "Low" in idx_df.columns else c
+
+        # 1. RRG Quadrant vs Nifty 50
+        if nifty_df is not None and not nifty_df.empty and "Close" in nifty_df.columns:
+            joined = pd.concat([c.rename("sec"), nifty_df["Close"].astype(float).rename("nifty")], axis=1).dropna()
+            if len(joined) >= 130:
+                rs = joined["sec"] / joined["nifty"].replace(0, np.nan)
+                rs = rs.dropna()
+                if len(rs) >= 130:
+                    rs_ma_short = rs.rolling(20).mean()
+                    rs_ma_long = rs.rolling(100).mean()
+                    rs_ratio_series = 100.0 * (rs_ma_short / rs_ma_long.replace(0, np.nan))
+                    rs_ratio_series = rs_ratio_series.dropna()
+                    if len(rs_ratio_series) >= 21:
+                        rs_ratio_now = float(rs_ratio_series.iloc[-1])
+                        rs_ratio_prev = float(rs_ratio_series.iloc[-21])
+                        rs_mom_now = 100.0 * (rs_ratio_now / rs_ratio_prev) if rs_ratio_prev > 0 else 100.0
+                        if rs_ratio_now >= 100.0 and rs_mom_now >= 100.0:
+                            quad = "LEADING"
+                        elif rs_ratio_now >= 100.0 and rs_mom_now < 100.0:
+                            quad = "WEAKENING"
+                        elif rs_ratio_now < 100.0 and rs_mom_now >= 100.0:
+                            quad = "IMPROVING"
+                        else:
+                            quad = "LAGGING"
+                        rrg = {
+                            "quadrant": quad,
+                            "rs_ratio": round(rs_ratio_now, 2),
+                            "rs_momentum": round(rs_mom_now, 2),
+                        }
+
+        # 2. Volatility Squeeze (Bollinger inside Keltner)
+        try:
+            sma20 = c.rolling(20).mean()
+            std20 = c.rolling(20).std()
+            bb_upper = sma20 + 2.0 * std20
+            bb_lower = sma20 - 2.0 * std20
+            tr = pd.concat([(h - l), (h - c.shift(1)).abs(), (l - c.shift(1)).abs()], axis=1).max(axis=1)
+            atr20 = tr.rolling(20).mean()
+            kc_upper = sma20 + 1.5 * atr20
+            kc_lower = sma20 - 1.5 * atr20
+            last_sma = float(sma20.iloc[-1])
+            if last_sma > 0 and pd.notna(bb_upper.iloc[-1]) and pd.notna(kc_upper.iloc[-1]):
+                bb_w = ((float(bb_upper.iloc[-1]) - float(bb_lower.iloc[-1])) / last_sma) * 100.0
+                is_sqz = bool(float(bb_upper.iloc[-1]) < float(kc_upper.iloc[-1]) and float(bb_lower.iloc[-1]) > float(kc_lower.iloc[-1]))
+                sqz_label = "COILED SQUEEZE" if is_sqz else ("EXPANDING" if bb_w >= 12.0 else "NORMAL")
+                squeeze = {"active": is_sqz, "bb_width_pct": round(bb_w, 2), "label": sqz_label}
+        except Exception:
+            pass
+
+        # 3. Chart Patterns on Sectoral Index via QuantitativePatternEngine
+        try:
+            from tools.pattern_engine import QuantitativePatternEngine
+            tail_df = idx_df.tail(260).copy()
+            pat_df = pd.DataFrame({
+                "DATE": [pd.Timestamp(x).strftime("%Y-%m-%d") for x in tail_df.index],
+                "OPEN_PRICE": tail_df["Open"].astype(float).values if "Open" in tail_df.columns else tail_df["Close"].astype(float).values,
+                "HIGH_PRICE": tail_df["High"].astype(float).values if "High" in tail_df.columns else tail_df["Close"].astype(float).values,
+                "LOW_PRICE": tail_df["Low"].astype(float).values if "Low" in tail_df.columns else tail_df["Close"].astype(float).values,
+                "CLOSE_PRICE": tail_df["Close"].astype(float).values,
+                "VOLUME": tail_df["Volume"].fillna(0).astype(float).values if "Volume" in tail_df.columns else np.zeros(len(tail_df)),
+            })
+            detected = QuantitativePatternEngine.detect_all_patterns(pat_df) or []
+            for p in detected[:3]:
+                if isinstance(p, dict) and p.get("pattern_name"):
+                    index_patterns.append({
+                        "name": str(p.get("pattern_name")),
+                        "bias": str(p.get("bias") or p.get("direction") or "NEUTRAL").upper(),
+                        "confidence": p.get("confidence"),
+                    })
+        except Exception:
+            pass
+
+    return {
+        "rrg": rrg,
+        "squeeze": squeeze,
+        "breadth": breadth,
+        "index_patterns": index_patterns,
+    }
+
+
+def _extract_index_daily_snapshot(
+    df: Optional[pd.DataFrame],
+    ticker: str,
+    name: str,
+    sector_id: Optional[str] = None,
+    sector_name: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Extracts latest level, previous close, 1-day pts & % move, and date from index history."""
+    out: Dict[str, Any] = {
+        "id": sector_id or ticker,
+        "sector_name": sector_name or name,
+        "ticker": ticker,
+        "index_name": name,
+        "available": False,
+        "level": None,
+        "prev_close": None,
+        "day_change_pts": None,
+        "day_change_pct": None,
+        "date": None,
+        "nifty_weight_pct": _NIFTY50_SECTOR_WEIGHTS.get(sector_id or "", 0.0),
+        "nifty_contribution_pts": None,
+    }
+    if df is None or df.empty or "Close" not in df.columns:
+        return out
+    closes = df["Close"].dropna()
+    if closes.empty:
+        return out
+    last_val = float(closes.iloc[-1])
+    out["available"] = True
+    out["level"] = round(last_val, 2)
+    try:
+        out["date"] = pd.Timestamp(closes.index[-1]).strftime("%Y-%m-%d")
+    except Exception:
+        out["date"] = None
+    if len(closes) >= 2:
+        prev_val = float(closes.iloc[-2])
+        if prev_val > 0:
+            chg_pts = last_val - prev_val
+            chg_pct = (chg_pts / prev_val) * 100.0
+            out["prev_close"] = round(prev_val, 2)
+            out["day_change_pts"] = round(chg_pts, 2)
+            out["day_change_pct"] = round(chg_pct, 2)
+    return out
+
+
 def get_sector_cycles_report(force_refresh: bool = False) -> Dict[str, Any]:
     """
     Returns the complete Sector Quality, Trend, 100-Year Cycle & Fibonacci report.
@@ -906,8 +1079,21 @@ def get_sector_cycles_report(force_refresh: bool = False) -> Dict[str, Any]:
             if age < CACHE_TTL_SECONDS:
                 with open(_CACHE_PATH, "r", encoding="utf-8") as f:
                     cached = json.load(f)
-                if isinstance(cached, dict) and cached.get("sectors"):
-                    return cached
+                if (
+                    isinstance(cached, dict)
+                    and cached.get("sectors")
+                    and cached["sectors"][0].get("patterns")
+                    and cached.get("market_indices")
+                    and cached["market_indices"].get("sensex")
+                ):
+                    cached_dt_str = (cached["market_indices"].get("nifty_50") or {}).get("date")
+                    try:
+                        from tools import market_calendar
+                        expected_dt = market_calendar.last_completed_session().isoformat()
+                    except Exception:
+                        expected_dt = ""
+                    if not expected_dt or (cached_dt_str and str(cached_dt_str) >= expected_dt):
+                        return cached
         except Exception:
             pass
 
@@ -921,8 +1107,9 @@ def get_sector_cycles_report(force_refresh: bool = False) -> Dict[str, Any]:
     # 2. Load 100-year Kenneth French monthly industry dataset (cached / fallback)
     kf_df = _download_ken_french_100y(force_refresh=force_refresh)
 
-    # 3. Load Nifty 50 benchmark for Relative Strength
+    # 3. Load Nifty 50 & BSE Sensex benchmarks
     nifty_df = _load_index_history("^NSEI", force_refresh=force_refresh)
+    sensex_df = _load_index_history("^BSESN", force_refresh=force_refresh)
 
     # 4. Build per-sector analytics
     sectors_out: List[Dict[str, Any]] = []
@@ -937,6 +1124,7 @@ def get_sector_cycles_report(force_refresh: bool = False) -> Dict[str, Any]:
         cycle_100y = _compute_100y_cycle_stats(kf_df, sec["kf_col"], sec["prior_100y"])
         trend_fib = _compute_trend_and_fibonacci(idx_cache[idx_ticker], nifty_df, cycle_100y)
         readiness_score, outlook = _compute_run_readiness(quality, trend_fib)
+        patterns = _compute_sector_patterns(idx_cache[idx_ticker], nifty_df, quality)
 
         sectors_out.append(
             {
@@ -947,6 +1135,7 @@ def get_sector_cycles_report(force_refresh: bool = False) -> Dict[str, Any]:
                 "readiness_score": readiness_score,
                 "outlook": outlook,
                 "quality": quality,
+                "patterns": patterns,
                 "trend": {
                     "index_available": trend_fib["index_available"],
                     "index_level": trend_fib["index_level"],
@@ -979,6 +1168,43 @@ def get_sector_cycles_report(force_refresh: bool = False) -> Dict[str, Any]:
     # Sort by Readiness Score descending
     sectors_out.sort(key=lambda x: x["readiness_score"], reverse=True)
 
+    # 5. Build Today's Index Derivation snapshot (Nifty 50, Sensex, Bank Nifty, and all Sectoral Indices)
+    nifty_snap = _extract_index_daily_snapshot(nifty_df, "^NSEI", "Nifty 50")
+    sensex_snap = _extract_index_daily_snapshot(sensex_df, "^BSESN", "BSE Sensex")
+    nifty_prev = nifty_snap.get("prev_close") or nifty_snap.get("level") or 0.0
+    sector_indices_out: List[Dict[str, Any]] = []
+    seen_tickers = set()
+    for sec in SECTOR_DEFINITIONS:
+        idx_ticker = sec["nse_index"]
+        snap = _extract_index_daily_snapshot(
+            idx_cache.get(idx_ticker),
+            idx_ticker,
+            sec["nse_index_name"],
+            sector_id=sec["id"],
+            sector_name=sec["name"],
+        )
+        wt = snap["nifty_weight_pct"]
+        if nifty_prev > 0 and snap["day_change_pct"] is not None and wt > 0:
+            snap["nifty_contribution_pts"] = round(nifty_prev * (wt / 100.0) * (snap["day_change_pct"] / 100.0), 1)
+        if idx_ticker not in seen_tickers:
+            seen_tickers.add(idx_ticker)
+            sector_indices_out.append(snap)
+
+    sector_indices_out.sort(
+        key=lambda x: abs(x["nifty_contribution_pts"]) if x.get("nifty_contribution_pts") is not None else -1.0,
+        reverse=True,
+    )
+    bank_snap = next((x for x in sector_indices_out if x["ticker"] == "^NSEBANK"), None)
+    if bank_snap is None:
+        bank_snap = _extract_index_daily_snapshot(idx_cache.get("^NSEBANK"), "^NSEBANK", "Nifty Bank", sector_id="banking_fin")
+
+    net_derived_pts = round(
+        sum(float(x["nifty_contribution_pts"]) for x in sector_indices_out if x.get("nifty_contribution_pts") is not None),
+        1,
+    )
+    advancing = sum(1 for x in sector_indices_out if (x.get("day_change_pct") or 0) > 0)
+    declining = sum(1 for x in sector_indices_out if (x.get("day_change_pct") or 0) < 0)
+
     payload = {
         "generated_at": datetime.now().isoformat(),
         "data_sources": {
@@ -989,6 +1215,15 @@ def get_sector_cycles_report(force_refresh: bool = False) -> Dict[str, Any]:
                 if kf_df is not None
                 else "Calibrated 100-Year Secular Cycle Priors (Offline Fallback)"
             ),
+        },
+        "market_indices": {
+            "nifty_50": nifty_snap,
+            "sensex": sensex_snap,
+            "bank_nifty": bank_snap,
+            "net_derived_nifty_pts": net_derived_pts,
+            "advancing_sectors": advancing,
+            "declining_sectors": declining,
+            "sector_indices": sector_indices_out,
         },
         "sectors": sectors_out,
     }

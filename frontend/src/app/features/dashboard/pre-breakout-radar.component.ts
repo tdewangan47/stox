@@ -42,10 +42,10 @@ type StageFilter = 'ALL' | 'IMMINENT_BREAKOUT' | 'FORMING_PRE_BREAKOUT' | 'FRESH
               🎯 High-Conviction Only
             </button>
             <div class="pill-group">
-              <button class="pb-pill" [class.active]="scope() === 'universe'" (click)="setScope('universe')">
-                Active Universe
+              <button class="pb-pill" [class.active]="scope() === 'universe'" (click)="setScope('universe')" title="Show only pre-breakout setups matching your active sidebar filters (Tags, Sector, Verdict, Search)">
+                Current Filter
               </button>
-              <button class="pb-pill" [class.active]="scope() === 'monitored'" (click)="setScope('monitored')">
+              <button class="pb-pill" [class.active]="scope() === 'monitored'" (click)="setScope('monitored')" title="Show pre-breakout setups across all monitored NSE stocks">
                 All NSE Monitored
               </button>
             </div>
@@ -354,7 +354,15 @@ export class PreBreakoutRadarComponent implements OnInit {
   highRrOnly = signal<boolean>(false);
   volSurgeOnly = signal<boolean>(false);
   searchQuery = signal<string>('');
-  allPicks = signal<PatternPick[]>([]);
+  private rawPicks = signal<PatternPick[]>([]);
+  allPicks = computed<PatternPick[]>(() => {
+    const picks = this.rawPicks();
+    if (this.scope() === 'universe') {
+      const activeSyms = new Set(stocksStore.filteredStocks().map(s => s.symbol.toUpperCase()));
+      return picks.filter(p => activeSyms.has(p.symbol.toUpperCase()));
+    }
+    return picks;
+  });
   loading = signal<boolean>(false);
 
   @ViewChild('idxTpl', { static: true }) idxTpl!: TemplateRef<any>;
@@ -436,13 +444,12 @@ export class PreBreakoutRadarComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.loadData(this.scope() === 'monitored' ? 'monitored' : stocksStore.activeUniverse());
+    this.loadData('monitored');
   }
 
   setScope(mode: ScopeMode): void {
+    if (this.scope() === mode) return;
     this.scope.set(mode);
-    const univ = mode === 'monitored' ? 'monitored' : stocksStore.activeUniverse();
-    this.loadData(univ);
   }
 
   toggleHighConviction(): void {
@@ -451,17 +458,16 @@ export class PreBreakoutRadarComponent implements OnInit {
   }
 
   refresh(): void {
-    const univ = this.scope() === 'monitored' ? 'monitored' : stocksStore.activeUniverse();
-    this.loadData(univ);
+    this.loadData('monitored');
   }
 
   async loadData(universe: string): Promise<void> {
     this.loading.set(true);
     try {
       const resp = await ApiService.getPreBreakoutPicks(universe, 60, true, this.highConviction());
-      this.allPicks.set(resp.picks ?? []);
+      this.rawPicks.set(resp.picks ?? []);
     } catch {
-      this.allPicks.set([]);
+      this.rawPicks.set([]);
     } finally {
       this.loading.set(false);
     }

@@ -114,10 +114,10 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
 
           <div class="stox-banner-controls">
             <div class="stox-filter-pills">
-              <button type="button" class="stox-filter-pill pill-acc" [class.active]="scope() === 'universe'" (click)="setScope('universe')">
-                Active Universe
+              <button type="button" class="stox-filter-pill pill-acc" [class.active]="scope() === 'universe'" (click)="setScope('universe')" title="Show only alerts matching your active sidebar filters (Tags, Sector, Verdict, Search)">
+                Current Filter
               </button>
-              <button type="button" class="stox-filter-pill pill-acc" [class.active]="scope() === 'monitored'" (click)="setScope('monitored')">
+              <button type="button" class="stox-filter-pill pill-acc" [class.active]="scope() === 'monitored'" (click)="setScope('monitored')" title="Show alerts across all monitored stocks">
                 All Monitored
               </button>
             </div>
@@ -276,7 +276,14 @@ export class TriggerAlertsBannerComponent implements OnInit, OnDestroy {
   private pollHandle: any = null;
   private loadSeq = 0;
 
-  allAlerts = computed(() => this.data()?.alerts || []);
+  allAlerts = computed(() => {
+    const alerts = this.data()?.alerts || [];
+    if (this.scope() === 'universe') {
+      const activeSyms = new Set(stocksStore.filteredStocks().map(s => s.symbol.toUpperCase()));
+      return alerts.filter(a => activeSyms.has(a.symbol.toUpperCase()));
+    }
+    return alerts;
+  });
   confirmedCount = computed(() => this.allAlerts().filter(a => a.status === 'CONFIRMED_DAILY_CLOSE').length);
   intradayCount = computed(() => this.allAlerts().filter(a => a.status === 'INTRADAY_TRIGGER_CROSSED').length);
   highQualityCount = computed(() => this.allAlerts().filter(a => a.follow_through_score >= 75).length);
@@ -353,7 +360,6 @@ export class TriggerAlertsBannerComponent implements OnInit, OnDestroy {
   setScope(mode: 'universe' | 'monitored'): void {
     if (this.scope() === mode) return;
     this.scope.set(mode);
-    this.load();
   }
 
   actionPillClass(a: TriggerCrossAlert): string {
@@ -372,9 +378,8 @@ export class TriggerAlertsBannerComponent implements OnInit, OnDestroy {
   async load(silent: boolean = false): Promise<void> {
     const seq = ++this.loadSeq;
     if (!silent) this.loading.set(true);
-    const u = this.scope() === 'universe' ? stocksStore.activeUniverse() : 'monitored';
     try {
-      const res = await ApiService.getTriggeredBreakouts(u);
+      const res = await ApiService.getTriggeredBreakouts('monitored');
       if (seq === this.loadSeq) {
         this.data.set(res);
       }

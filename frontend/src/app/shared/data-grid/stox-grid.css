@@ -621,7 +621,9 @@ app-stox-grid {
 
 /* ---- Collapsible Dashboard Grid Banner Card ---- */
 .stox-banner-wrap {
-  padding: 12px 20px 0 20px;
+  padding: 0;
+  margin: 0;
+  width: 100%;
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -724,7 +726,7 @@ app-stox-grid {
 
 @media (max-width: 768px) {
   .stox-banner-wrap {
-    padding: 8px 12px 0 12px;
+    padding: 0;
   }
 }
 
@@ -1128,7 +1130,7 @@ app-stox-grid {
   padding-right: 112px;
 }
 
-.stox-filter-bar + app-stox-grid .stox-grid-toolbar {
+.stox-filter-bar+app-stox-grid .stox-grid-toolbar {
   position: absolute;
   top: -40px;
   right: 0;
@@ -1193,19 +1195,23 @@ app-stox-grid {
   border: 1px solid rgba(148, 163, 184, 0.28);
   white-space: nowrap;
 }
+
 .ml-prob-pill.ml-mod {
   background: rgba(56, 189, 248, 0.16);
   color: #38bdf8;
   border-color: rgba(56, 189, 248, 0.35);
 }
+
 .ml-prob-pill.ml-high {
   background: rgba(16, 185, 129, 0.18);
   color: #34d399;
   border-color: rgba(16, 185, 129, 0.42);
 }
+
 .ml-detail-card {
   margin-bottom: 12px;
 }
+
 .ml-gauge-bar {
   height: 7px;
   border-radius: 999px;
@@ -1213,28 +1219,34 @@ app-stox-grid {
   overflow: hidden;
   margin: 8px 0 12px;
 }
+
 .ml-gauge-fill {
   height: 100%;
   border-radius: 999px;
   background: #94a3b8;
   transition: width 0.3s ease;
 }
+
 .ml-gauge-fill.ml-mod {
   background: linear-gradient(90deg, #0284c7, #38bdf8);
 }
+
 .ml-gauge-fill.ml-high {
   background: linear-gradient(90deg, #059669, #34d399);
 }
+
 [data-theme='light'] .ml-prob-pill {
   background: rgba(100, 116, 139, 0.12);
   color: #475569;
   border-color: rgba(100, 116, 139, 0.25);
 }
+
 [data-theme='light'] .ml-prob-pill.ml-mod {
   background: rgba(2, 132, 199, 0.12);
   color: #0369a1;
   border-color: rgba(2, 132, 199, 0.3);
 }
+
 [data-theme='light'] .ml-prob-pill.ml-high {
   background: rgba(5, 150, 105, 0.12);
   color: #047857;

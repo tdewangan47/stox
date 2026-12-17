@@ -40,6 +40,27 @@ export interface SectorCycleItem {
   nse_index_name: string;
   readiness_score: number;
   outlook: string;
+  patterns?: {
+    rrg: {
+      quadrant: string;
+      rs_ratio: number | null;
+      rs_momentum: number | null;
+    };
+    squeeze: {
+      active: boolean;
+      bb_width_pct: number | null;
+      label: string;
+    };
+    breadth: {
+      pct_bullish_stocks: number;
+      label: string;
+    };
+    index_patterns: {
+      name: string;
+      bias: string;
+      confidence?: number | null;
+    }[];
+  };
   quality: {
     stock_count: number;
     analyzed_count: number;
@@ -109,6 +130,31 @@ export interface SectorCycleItem {
   };
 }
 
+export interface SectorIndexSnapshot {
+  id: string;
+  sector_name: string;
+  ticker: string;
+  index_name: string;
+  available: boolean;
+  level: number | null;
+  prev_close: number | null;
+  day_change_pts: number | null;
+  day_change_pct: number | null;
+  date: string | null;
+  nifty_weight_pct: number;
+  nifty_contribution_pts: number | null;
+}
+
+export interface MarketIndicesSummary {
+  nifty_50: SectorIndexSnapshot;
+  sensex?: SectorIndexSnapshot;
+  bank_nifty: SectorIndexSnapshot;
+  net_derived_nifty_pts: number;
+  advancing_sectors: number;
+  declining_sectors: number;
+  sector_indices: SectorIndexSnapshot[];
+}
+
 interface SectorCyclesResponse {
   generated_at: string;
   data_sources: {
@@ -116,6 +162,7 @@ interface SectorCyclesResponse {
     nse_indices: string;
     secular_100y: string;
   };
+  market_indices?: MarketIndicesSummary;
   sectors: SectorCycleItem[];
 }
 
@@ -142,6 +189,12 @@ interface SectorCyclesResponse {
     <ng-template #trendTpl let-row>
       <span class="stage-badge" [ngClass]="trendBadgeClass(row.trend.trend_regime)">
         {{ row.trend.trend_regime }}
+      </span>
+    </ng-template>
+
+    <ng-template #rrgTpl let-row>
+      <span class="stage-badge" [ngClass]="rrgBadgeClass(row.patterns?.rrg?.quadrant || 'NEUTRAL')">
+        {{ row.patterns?.rrg?.quadrant || 'NEUTRAL' }}
       </span>
     </ng-template>
 
@@ -221,6 +274,121 @@ interface SectorCyclesResponse {
       } @else if (loading() && sectors().length === 0) {
         <div class="status-box">⏳ Computing sector quality, 100-year cycles &amp; Fibonacci timing windows…</div>
       } @else {
+        <!-- Today's Index Derivation: Nifty 50, Bank Nifty & All Sectoral Indices -->
+        @if (marketIndices(); as mi) {
+          <div class="indices-panel">
+            <div class="indices-header">
+              <div>
+                <h3 class="indices-title">📊 Today's Index Derivation — Nifty 50, Sensex, Bank Nifty &amp; All Sectoral Indices</h3>
+                <div class="indices-sub">
+                  Shows how Nifty 50, BSE Sensex &amp; Bank Nifty are driven by each NSE sectoral index (click any index to inspect its cycle)
+                  @if (mi.nifty_50.date) {
+                    <span> &bull; As of <strong>{{ mi.nifty_50.date }}</strong></span>
+                  }
+                </div>
+              </div>
+              <div class="indices-breadth">
+                <span class="breadth-pill breadth-up">▲ {{ mi.advancing_sectors }} Up</span>
+                <span class="breadth-pill breadth-down">▼ {{ mi.declining_sectors }} Down</span>
+                <span class="breadth-pill breadth-net" [class.pos]="mi.net_derived_nifty_pts >= 0" [class.neg]="mi.net_derived_nifty_pts < 0">
+                  Derived Nifty: {{ mi.net_derived_nifty_pts >= 0 ? '+' : '' }}{{ mi.net_derived_nifty_pts | number:'1.1-1' }} pts
+                </span>
+              </div>
+            </div>
+
+            <!-- Headline Benchmarks: Nifty 50, BSE Sensex & Bank Nifty -->
+            <div class="bench-row">
+              <div class="bench-card bench-card--primary">
+                <div class="bench-top">
+                  <span class="bench-name">{{ mi.nifty_50.index_name }}</span>
+                  <span class="bench-ticker">{{ mi.nifty_50.ticker }}</span>
+                </div>
+                <div class="bench-val">
+                  {{ mi.nifty_50.level !== null ? (mi.nifty_50.level | number:'1.2-2') : '—' }}
+                </div>
+                <div class="bench-chg" [class.pos]="(mi.nifty_50.day_change_pct ?? 0) >= 0" [class.neg]="(mi.nifty_50.day_change_pct ?? 0) < 0">
+                  @if (mi.nifty_50.day_change_pts !== null && mi.nifty_50.day_change_pct !== null) {
+                    {{ mi.nifty_50.day_change_pts >= 0 ? '+' : '' }}{{ mi.nifty_50.day_change_pts | number:'1.1-1' }} pts ({{ formatPct(mi.nifty_50.day_change_pct) }})
+                  } @else {
+                    Offline / No daily change
+                  }
+                </div>
+              </div>
+
+              @if (mi.sensex; as sx) {
+                <div class="bench-card bench-card--sensex">
+                  <div class="bench-top">
+                    <span class="bench-name">{{ sx.index_name }}</span>
+                    <span class="bench-ticker">{{ sx.ticker }}</span>
+                  </div>
+                  <div class="bench-val">
+                    {{ sx.level !== null ? (sx.level | number:'1.2-2') : '—' }}
+                  </div>
+                  <div class="bench-chg" [class.pos]="(sx.day_change_pct ?? 0) >= 0" [class.neg]="(sx.day_change_pct ?? 0) < 0">
+                    @if (sx.day_change_pts !== null && sx.day_change_pct !== null) {
+                      {{ sx.day_change_pts >= 0 ? '+' : '' }}{{ sx.day_change_pts | number:'1.1-1' }} pts ({{ formatPct(sx.day_change_pct) }})
+                    } @else {
+                      Offline / No daily change
+                    }
+                  </div>
+                </div>
+              }
+
+              <div class="bench-card bench-card--bank" (click)="selectSectorById('banking_fin')">
+                <div class="bench-top">
+                  <span class="bench-name">{{ mi.bank_nifty.index_name }}</span>
+                  <span class="bench-ticker">{{ mi.bank_nifty.ticker }} &bull; ~{{ mi.bank_nifty.nifty_weight_pct }}% Nifty wt</span>
+                </div>
+                <div class="bench-val">
+                  {{ mi.bank_nifty.level !== null ? (mi.bank_nifty.level | number:'1.2-2') : '—' }}
+                </div>
+                <div class="bench-chg" [class.pos]="(mi.bank_nifty.day_change_pct ?? 0) >= 0" [class.neg]="(mi.bank_nifty.day_change_pct ?? 0) < 0">
+                  @if (mi.bank_nifty.day_change_pts !== null && mi.bank_nifty.day_change_pct !== null) {
+                    {{ mi.bank_nifty.day_change_pts >= 0 ? '+' : '' }}{{ mi.bank_nifty.day_change_pts | number:'1.1-1' }} pts ({{ formatPct(mi.bank_nifty.day_change_pct) }})
+                    @if (mi.bank_nifty.nifty_contribution_pts !== null) {
+                      <span class="contrib-tag">→ {{ mi.bank_nifty.nifty_contribution_pts >= 0 ? '+' : '' }}{{ mi.bank_nifty.nifty_contribution_pts | number:'1.1-1' }} Nifty pts</span>
+                    }
+                  } @else {
+                    Offline / No daily change
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- All Sectoral Indices Grid -->
+            <div class="sec-idx-grid">
+              @for (idx of mi.sector_indices; track idx.ticker) {
+                <button
+                  type="button"
+                  class="sec-idx-card"
+                  [class.sec-idx-card--active]="selectedId() === idx.id"
+                  (click)="selectSectorById(idx.id)"
+                  [title]="idx.sector_name + ' (' + idx.ticker + ')'"
+                >
+                  <div class="sic-top">
+                    <span class="sic-name">{{ idx.index_name }}</span>
+                    <span class="sic-wt">{{ idx.nifty_weight_pct }}%</span>
+                  </div>
+                  <div class="sic-mid">
+                    <span class="sic-lvl">{{ idx.level !== null ? (idx.level | number:'1.1-1') : '—' }}</span>
+                    <span class="sic-pct" [class.pos]="(idx.day_change_pct ?? 0) >= 0" [class.neg]="(idx.day_change_pct ?? 0) < 0">
+                      {{ formatPct(idx.day_change_pct) }}
+                    </span>
+                  </div>
+                  <div class="sic-bot">
+                    <span class="sic-ticker">{{ idx.ticker }}</span>
+                    @if (idx.nifty_contribution_pts !== null) {
+                      <span class="sic-contrib" [class.pos]="idx.nifty_contribution_pts >= 0" [class.neg]="idx.nifty_contribution_pts < 0">
+                        {{ idx.nifty_contribution_pts >= 0 ? '+' : '' }}{{ idx.nifty_contribution_pts | number:'1.1-1' }} pts
+                      </span>
+                    }
+                  </div>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
         <!-- Main Ranking Grid -->
         <div class="grid-section">
           <app-stox-grid
@@ -274,6 +442,31 @@ interface SectorCyclesResponse {
                   <div class="kv"><span>50 / 200 DMA</span><strong>{{ sec.trend.above_50dma ? 'Above' : 'Below' }} / {{ sec.trend.above_200dma ? 'Above' : 'Below' }}</strong></div>
                 </div>
               </div>
+
+              <!-- Card 2b: RRG Rotation, Index Chart Patterns & Volatility Squeeze -->
+              @if (sec.patterns; as pat) {
+                <div class="d-card">
+                  <div class="d-card-title">📐 Rotation, Index Patterns &amp; Squeeze</div>
+                  <div class="kv-grid">
+                    <div class="kv"><span>RRG Quadrant</span><strong [ngClass]="rrgBadgeClass(pat.rrg.quadrant)">{{ pat.rrg.quadrant }}</strong></div>
+                    <div class="kv"><span>RS-Ratio / Mom</span><strong>{{ pat.rrg.rs_ratio ?? '—' }} / {{ pat.rrg.rs_momentum ?? '—' }}</strong></div>
+                    <div class="kv"><span>Volatility Squeeze</span><strong>{{ pat.squeeze.label }} ({{ pat.squeeze.bb_width_pct !== null ? pat.squeeze.bb_width_pct + '%' : '—' }})</strong></div>
+                    <div class="kv"><span>Breadth Thrust</span><strong>{{ pat.breadth.label }} ({{ pat.breadth.pct_bullish_stocks }}% bullish)</strong></div>
+                    <div class="kv kv-wide">
+                      <span>Index Chart Patterns</span>
+                      <strong>
+                        @if (pat.index_patterns.length > 0) {
+                          @for (p of pat.index_patterns; track p.name) {
+                            <span class="micro-tag">{{ p.name }} ({{ p.bias }})</span>
+                          }
+                        } @else {
+                          No active breakout pattern
+                        }
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              }
 
               <!-- Card 3: 100-Year Secular Cycle -->
               <div class="d-card">
@@ -506,12 +699,99 @@ interface SectorCyclesResponse {
     :host-context([data-theme='light']) .d-card { background: #f8fafc; border-color: #e2e8f0; }
     :host-context([data-theme='light']) .d-card-title { color: #0369a1; }
     :host-context([data-theme='light']) .stock-chip { background: #e0f2fe; color: #0369a1; border-color: #7dd3fc; }
+
+    /* Today's Index Derivation Panel */
+    .indices-panel {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .indices-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .indices-title { margin: 0; font-size: 0.96rem; font-weight: 700; color: #f8fafc; }
+    .indices-sub { font-size: 0.74rem; color: #94a3b8; margin-top: 2px; }
+    .indices-breadth { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .breadth-pill {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .breadth-up { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .breadth-down { background: rgba(244, 63, 94, 0.16); color: #fb7185; }
+    .breadth-net { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; }
+    .bench-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .bench-card {
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .bench-card--primary { border-left: 3px solid #38bdf8; }
+    .bench-card--sensex { border-left: 3px solid #f59e0b; }
+    .bench-card--bank { border-left: 3px solid #a78bfa; cursor: pointer; }
+    .bench-card--bank:hover { border-color: rgba(167, 139, 250, 0.6); }
+    .bench-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .bench-name { font-weight: 700; font-size: 0.86rem; color: #f8fafc; }
+    .bench-ticker { font-size: 0.7rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace; }
+    .bench-val { font-size: 1.25rem; font-weight: 800; color: #f8fafc; font-family: 'JetBrains Mono', monospace; margin: 2px 0; }
+    .bench-chg { font-size: 0.78rem; font-weight: 600; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .contrib-tag { font-size: 0.7rem; padding: 1px 6px; border-radius: 6px; background: rgba(15, 23, 42, 0.6); }
+    .sec-idx-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 8px;
+    }
+    .sec-idx-card {
+      text-align: left;
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 9px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .sec-idx-card:hover { background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.4); }
+    .sec-idx-card--active { border-color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
+    .sic-top, .sic-mid, .sic-bot { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .sic-name { font-size: 0.76rem; font-weight: 700; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sic-wt { font-size: 0.66rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace; }
+    .sic-mid { margin: 4px 0 2px; }
+    .sic-lvl { font-size: 0.82rem; font-weight: 700; color: #f8fafc; font-family: 'JetBrains Mono', monospace; }
+    .sic-pct { font-size: 0.76rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+    .sic-ticker { font-size: 0.64rem; color: #64748b; font-family: 'JetBrains Mono', monospace; }
+    .sic-contrib { font-size: 0.68rem; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
+    .pos { color: #34d399 !important; }
+    .neg { color: #fb7185 !important; }
+    :host-context([data-theme='light']) .indices-panel { background: #ffffff; border-color: #cbd5e1; }
+    :host-context([data-theme='light']) .indices-title,
+    :host-context([data-theme='light']) .bench-name,
+    :host-context([data-theme='light']) .bench-val,
+    :host-context([data-theme='light']) .sic-name,
+    :host-context([data-theme='light']) .sic-lvl { color: #0f172a; }
+    :host-context([data-theme='light']) .bench-card,
+    :host-context([data-theme='light']) .sec-idx-card { background: #f8fafc; border-color: #e2e8f0; }
   `],
 })
 export class SectorCyclesComponent implements OnInit {
   @ViewChild('sectorNameTpl', { static: true }) sectorNameTpl!: TemplateRef<any>;
   @ViewChild('qualityTpl', { static: true }) qualityTpl!: TemplateRef<any>;
   @ViewChild('trendTpl', { static: true }) trendTpl!: TemplateRef<any>;
+  @ViewChild('rrgTpl', { static: true }) rrgTpl!: TemplateRef<any>;
   @ViewChild('ret3mTpl', { static: true }) ret3mTpl!: TemplateRef<any>;
   @ViewChild('rs3mTpl', { static: true }) rs3mTpl!: TemplateRef<any>;
   @ViewChild('cyclePhaseTpl', { static: true }) cyclePhaseTpl!: TemplateRef<any>;
@@ -522,6 +802,7 @@ export class SectorCyclesComponent implements OnInit {
   loading = signal<boolean>(false);
   error = signal<string | null>(null);
   sectors = signal<SectorCycleItem[]>([]);
+  marketIndices = signal<MarketIndicesSummary | null>(null);
   dataSources = signal<SectorCyclesResponse['data_sources'] | null>(null);
   selectedId = signal<string | null>(null);
 
@@ -557,6 +838,14 @@ export class SectorCyclesComponent implements OnInit {
         header: 'Trend Regime',
         accessorFn: (r) => r.trend.trend_regime,
         cellTemplate: this.trendTpl,
+        sortable: true,
+        align: 'center',
+      },
+      {
+        id: 'rrg',
+        header: 'RRG Rotation',
+        accessorFn: (r) => r.patterns?.rrg?.quadrant || 'NEUTRAL',
+        cellTemplate: this.rrgTpl,
         sortable: true,
         align: 'center',
       },
@@ -621,6 +910,7 @@ export class SectorCyclesComponent implements OnInit {
       }
       const data = (await resp.json()) as SectorCyclesResponse;
       this.sectors.set(data.sectors ?? []);
+      this.marketIndices.set(data.market_indices ?? null);
       this.dataSources.set(data.data_sources ?? null);
       if (!this.selectedId() && data.sectors?.length) {
         this.selectedId.set(data.sectors[0].id);
@@ -636,6 +926,12 @@ export class SectorCyclesComponent implements OnInit {
     this.selectedId.set(row.id);
   }
 
+  selectSectorById(id: string): void {
+    if (this.sectors().some((s) => s.id === id)) {
+      this.selectedId.set(id);
+    }
+  }
+
   openStock(symbol: string): void {
     stocksStore.selectSymbol(symbol);
   }
@@ -648,6 +944,12 @@ export class SectorCyclesComponent implements OnInit {
   trendBadgeClass(regime: string): string {
     if (regime.includes('UPTREND') || regime.includes('REVERSAL')) return 'trend-up';
     if (regime.includes('DOWNTREND')) return 'trend-down';
+    return 'trend-mid';
+  }
+
+  rrgBadgeClass(quadrant: string): string {
+    if (quadrant === 'LEADING' || quadrant === 'IMPROVING') return 'trend-up';
+    if (quadrant === 'LAGGING') return 'trend-down';
     return 'trend-mid';
   }
 

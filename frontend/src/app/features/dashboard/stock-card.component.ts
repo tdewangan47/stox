@@ -17,7 +17,7 @@ import { SparklineComponent } from './sparkline.component';
   imports: [CommonModule, SparklineComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="stock-card" [class.stale]="stock.is_stale" (click)="onCardClick()" [attr.data-symbol]="stock.symbol">
+    <div class="stock-card" [class.stale]="stock.is_stale" [class.stale-price]="isPriceStale" (click)="onCardClick()" [attr.data-symbol]="stock.symbol">
 
       <!-- Header: Symbol + Verdict -->
       <div class="card-header">
@@ -40,7 +40,8 @@ import { SparklineComponent } from './sparkline.component';
       <div class="price-section">
         <span class="price">{{ formattedPrice }}</span>
         <span class="change" [ngClass]="changeClass">{{ formattedChange }}</span>
-        <span class="live-dot" *ngIf="isLive">● live</span>
+        <span class="live-dot" *ngIf="isLive && !isPriceStale">● live</span>
+        <span class="stale-pill" *ngIf="isPriceStale" [title]="staleTooltip">⚠ STALE</span>
       </div>
 
       <!-- Price drift / calculation note -->
@@ -173,7 +174,20 @@ import { SparklineComponent } from './sparkline.component';
       box-shadow: 0 8px 28px rgba(56, 189, 248, 0.22);
       transform: translateY(-3px);
     }
-    .stock-card.stale { opacity: 0.65; border-color: rgba(239, 68, 68, 0.25); }
+    .stock-card.stale { border-color: rgba(245, 158, 11, 0.75); box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.35); }
+    .stock-card.stale-price { border: 1.5px solid #f59e0b !important; box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25); }
+    .stale-pill {
+      margin-left: auto;
+      font-size: 0.65rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 999px;
+      padding: 1px 7px;
+      white-space: nowrap;
+    }
 
     /* Header */
     .card-header {
@@ -620,6 +634,32 @@ export class StockCardComponent {
   get isLive(): boolean {
     const info = this.stock.price_info;
     return (info?.kind || info?.source) === 'quote';
+  }
+
+  get isPriceStale(): boolean {
+    if (this.stock.is_stale) return true;
+    const pi: any = this.stock.price_info;
+    const tsRaw = pi?.quote_ts || pi?.fetched_at || pi?.as_of || this.stock.synth_output?.as_of_date;
+    if (!tsRaw) return !this.isLive;
+    const parsed = new Date(tsRaw);
+    if (isNaN(parsed.getTime())) return !this.isLive;
+    const ageMs = Date.now() - parsed.getTime();
+    // During NSE market hours (09:15–15:30 IST Mon-Fri), flag if quote is >30m old or not live
+    const nowIst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+    const day = nowIst.getDay();
+    const mins = nowIst.getHours() * 60 + nowIst.getMinutes();
+    const isMarketHours = day >= 1 && day <= 5 && mins >= 555 && mins <= 930;
+    if (isMarketHours) {
+      return !this.isLive || ageMs > 30 * 60 * 1000;
+    }
+    // Outside market hours, flag if data is >24h old
+    return ageMs > 24 * 60 * 60 * 1000;
+  }
+
+  get staleTooltip(): string {
+    const pi: any = this.stock.price_info;
+    const asOf = pi?.quote_ts || pi?.fetched_at || pi?.as_of || this.stock.synth_output?.as_of_date || 'unknown time';
+    return `Stale price data (last updated: ${asOf}) — may differ from live market price`;
   }
 
   /* ── Price Drift Subtitle (Levels computed at ...) ── */

@@ -8,7 +8,7 @@ import { CommonModule } from '@angular/common';
 import { AppStore } from '../../core/stores/app.store';
 import { stocksStore, StockUniverse } from '../../core/stores/stocks.store';
 
-export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'sector-cycles' | 'catalysts' | 'tags' | 'history' | 'stats' | 'manage-stocks';
+export type AppView = 'command-center' | 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'sector-cycles' | 'catalysts' | 'tags' | 'history' | 'stats' | 'manage-stocks';
 
 @Component({
   selector: 'app-header',
@@ -36,6 +36,10 @@ export type AppView = 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'sector-
           </button>
           <div class="dropdown-panel dropdown-panel-left" *ngIf="openMenu() === 'views'">
             <div class="dropdown-group-label">Views</div>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'command-center'" (click)="switchView('command-center'); closeMenu()">
+              <span>🧭</span> Today's Command Center
+              <span class="nav-badge">BRIEFING</span>
+            </button>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'watchlist'" (click)="selectUniverse('catalog'); closeMenu()">
               <span>📋</span> All Stocks
               <span class="nav-badge" *ngIf="totalStocksCount() > 0">{{ totalStocksCount() }}</span>
@@ -540,6 +544,8 @@ export class HeaderComponent implements OnInit {
     switch (this.activeView) {
       case 'swing5d':
         return '🎯 Picks & Triggers';
+      case 'command-center':
+        return '🧭 Today';
       case 'sector-cycles':
         return '🌀 Sector Cycles & Quality';
       case 'sector':

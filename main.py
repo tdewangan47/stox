@@ -714,11 +714,15 @@ def main():
             print(f"\n✨ All {total_symbols} queued stock tasks are already completed!")
 
         # Always format and save full report from cache/Parquet
+        safe_print("📋 Building final report sections (Quick Picks, Pre-Breakout, Fundamentals, Macro Shield)...")
+        _t_rep = time.time()
         # --- Build Quick Picks section first (top of report, after header) ---
         quick_picks_md = build_quick_picks_section(symbols_list, results_dict, cache_mgr)
         report_markdown.append(quick_picks_md)
+        safe_print(f"   ✓ Quick Picks ready ({time.time() - _t_rep:.1f}s)")
 
         # --- Build Pre-Breakout Bullish Radar section (forming patterns + 4W projections) ---
+        _t_step = time.time()
         from tools.historical_data_tools import HistoricalDataEngine
         from tools.tech_tools import TechnicalAnalysisEngine
         _report_tech_engine = TechnicalAnalysisEngine(
@@ -728,13 +732,17 @@ def main():
         pre_breakout_md = build_pre_breakout_section(symbols_list, cache_mgr, _report_tech_engine)
         if pre_breakout_md:
             report_markdown.append(pre_breakout_md)
+        safe_print(f"   ✓ Pre-Breakout Radar ready ({time.time() - _t_step:.1f}s)")
 
         # --- Build Top 10 Fundamental Picks section ---
+        _t_step = time.time()
         from tools.fundamental_picks import build_fundamental_picks_section
         fundamental_picks_md = build_fundamental_picks_section(symbols_list, results_dict, cache_mgr)
         report_markdown.append(fundamental_picks_md)
+        safe_print(f"   ✓ Fundamental Picks ready ({time.time() - _t_step:.1f}s)")
 
         # --- Build Macro Risk Shield & Safeguarding Playbook section ---
+        _t_step = time.time()
         try:
             from tools.macro_tools import GlobalMacroEngine, compute_macro_sentiment
             from tools.macro_risk_shield import build_macro_risk_shield, build_macro_risk_shield_markdown
@@ -756,8 +764,12 @@ def main():
             shield_data = build_macro_risk_shield(sentiment, holdings)
             shield_md = build_macro_risk_shield_markdown(shield_data)
             report_markdown.append(shield_md)
+            safe_print(f"   ✓ Macro Risk Shield ready ({time.time() - _t_step:.1f}s)")
         except Exception as e:
             safe_print(f"⚠️ [Macro Risk Shield Notice] Could not build shield section: {e}")
+
+        _t_step = time.time()
+        safe_print(f"📝 Assembling full markdown report for {len(symbols_list)} symbols...")
 
         for item in symbols_list:
             sym = item.get("symbol", "").upper()
@@ -802,13 +814,17 @@ def main():
             f.write(full_report_content)
         with open(latest_report_filepath, "w", encoding="utf-8") as f:
             f.write(full_report_content)
+        safe_print(f"   ✓ Markdown report written ({time.time() - _t_step:.1f}s)")
 
         # Generate multi-source news markdown reports in date-named folder (2 files: general and stock-specific)
+        _t_step = time.time()
+        safe_print("📰 Generating multi-source news reports...")
         try:
             from tools.news_tools import NewsSentimentEngine
             news_engine = NewsSentimentEngine(cache_manager=cache_mgr)
             news_res = news_engine.generate_both_reports(symbols=symbols_list)
             news_path = f"{news_res.get('general_market_news')} & {news_res.get('stock_specific_news')}"
+            safe_print(f"   ✓ News reports written ({time.time() - _t_step:.1f}s)")
         except Exception as e:
             news_path = "N/A"
             print(f"⚠️ [News Report Notice] Could not generate news markdown reports: {e}")

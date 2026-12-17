@@ -56,7 +56,7 @@ python stox.py --portfolio                # Portfolio holdings diagnostics
 - **ML Prediction Engine (`v3.0.0`):** Walk-forward validated, calibrated LightGBM + HistGradientBoosting ensemble (`ml/train.py`, `ml/predictor.py`) providing calibrated **ML Win Probability %**, conviction tier, and **top 3 bullish/bearish feature drivers** on Stock Cards, Picks & Triggers, and the Detail Modal.
 - **Live Quotes & Scheduler:** Batched quote polling during NSE hours (`09:15–15:30 IST`) via Yahoo Finance (default) or optional Zerodha Kite Connect. Enable `AUTO_SCHEDULE=1` for automated pre-market (`08:45 IST`) and post-close (`16:15 IST`) runs.
 - **Accuracy & Drift Tracking:** Logs every verdict and scores it against actual daily candles (15-session triple-barrier), breaking down live win rates by model version (`v3.0.0` vs legacy) in the Stats view.
-- **Incremental Storage & Security:** Cached in `storage/cache.db` (12h analysis cache, incremental candle sync). Binds to `127.0.0.1` only with `X-Stox-Request` CSRF protection on POSTs.
+- **Incremental Storage & Security:** Master symbols and historical candles are persisted in Parquet (`storage/symbols.parquet`, `storage/candles.parquet`), while ephemeral analysis runs, quotes, and news are cached in SQLite (`storage/cache.db`, 12h analysis cache). Binds to `127.0.0.1` only with `X-Stox-Request` CSRF protection on POSTs.
 
 ---
 
@@ -84,7 +84,7 @@ docker run -d --name stox-valkey --restart unless-stopped -p 127.0.0.1:6379:6379
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `AUTO_SCHEDULE` | `0` | Set to `1` for background pre-market & post-close runs |
+| `AUTO_SCHEDULE` | `1` | Background pre-market & post-close runs (`0` to disable) |
 | `CATALYST_AUTO_SCAN` | `0` | Set to `1` for scheduled NSE/BSE/PIB catalyst scanning |
 | `QUOTE_SOURCES` | `kite,yahoo` | Quote provider priority (`yahoo` is final fallback) |
 | `QUOTE_POLL_SECONDS` | `300` | Live quote polling interval during market hours |

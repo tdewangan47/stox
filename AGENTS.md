@@ -29,18 +29,20 @@
 
 ## Project Quick-Reference
 - **Context File**: Read `CONTEXT.md` in the repo root first before exploring or grepping broadly across the codebase.
+- **Cross-Platform Launcher**: `stox.py` replaces all legacy `.ps1`/`.sh`/`.bat` scripts (`python stox.py` for interactive menu, or CLI flags `--all`, `--servers`, `--restart-backend`, `--retrain-ml`, `--symbol`, `--portfolio`, `--install`).
 - **Runtime Ports**:
-  - Backend HTTP API (`dashboard_server.py`): `http://127.0.0.1:8765` (no hot-reload; run `.\cleanup_server.ps1 -Restart` after Python edits)
+  - Backend HTTP API (`dashboard_server.py`): `http://127.0.0.1:8765` (no hot-reload; run `.\.venv\Scripts\python.exe stox.py --restart-backend` after Python edits)
   - Angular 22 dev server (`frontend/` `npm start`): `http://localhost:4200` (proxies `/api`, `/ws`, `/news_reports`, `/reports` -> `:8765`)
 - **Key Paths**:
-  - Universes & Config: `config.py`, `symbols.json` (curated), `symbols_midcap_250.json` (250 midcap), `symbols_nse_all.json` (all NSE)
-  - Backend API: `dashboard_server.py`, `api/routes.py`, `api/services.py` (`get_stocks_response_body`, `get_all_stock_data`)
+  - Config & Storage: `config.py`, `storage/symbols.parquet` (`storage/symbol_store.py`), `storage/candles.parquet`, `storage/cache.db`
+  - Backend API & ML: `dashboard_server.py`, `api/routes.py`, `api/services.py` (`get_stocks_response_body`, `get_all_stock_data`), `ml/` (`train.py`, `predictor.py`, `features.py`)
   - Frontend Root & State: `frontend/src/app.ts`, `frontend/src/app/core/stores/stocks.store.ts`, `frontend/src/app/core/services/api.service.ts`
   - Frontend Dashboard UI: `frontend/src/app/features/shell/header.component.ts`, `frontend/src/app/features/dashboard/`
 - **Commands**:
-  - Restart backend: `.\cleanup_server.ps1 -Restart`
+  - Interactive launcher: `.\.venv\Scripts\python.exe stox.py`
+  - Restart backend: `.\.venv\Scripts\python.exe stox.py --restart-backend`
   - Backend tests: `.\.venv\Scripts\python.exe -m unittest discover tests`
-  - Frontend build: `cd frontend; npm run build`
+  - Frontend build & tests: `cd frontend; npm run build` and `cd frontend; npm test`
 
 ## Frontend Grid & Centralized Styling Context
 - **Shared Data Grid**: Use `<app-stox-grid>` (`frontend/src/app/shared/data-grid/stox-grid.component.ts`, powered by `@tanstack/angular-table`) for all tabular views instead of raw `<table>` elements.

@@ -8,6 +8,11 @@ export const APP_ROUTES: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'watchlist' },
       {
+        path: 'command-center',
+        loadComponent: () =>
+          import('./features/command-center/command-center.component').then(m => m.CommandCenterComponent),
+      },
+      {
         path: 'watchlist',
         loadComponent: () =>
           import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent),

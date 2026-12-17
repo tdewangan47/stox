@@ -151,10 +151,10 @@ interface SystemStats {
           <div class="panel">
             <h3 class="panel-title">⌨️ Quick Commands</h3>
             <div class="path-list">
-              <div class="path-row"><span>Retrain ML Engine (v3.0)</span><code>python -m ml.train --evaluate</code></div>
-              <div class="path-row"><span>One-Click WSL Analysis</span><code>.\\start_wsl_analysis.ps1</code></div>
-              <div class="path-row"><span>Restart Backend (:8765)</span><code>.\\cleanup_server.ps1 -Restart</code></div>
-              <div class="path-row"><span>Start Angular UI (:4200)</span><code>cd frontend; npm start</code></div>
+              <div class="path-row"><span>Interactive Launcher</span><code>python stox.py</code></div>
+              <div class="path-row"><span>Retrain ML Engine (v3.0)</span><code>python stox.py --retrain-ml</code></div>
+              <div class="path-row"><span>Restart Backend (:8765)</span><code>python stox.py --restart-backend</code></div>
+              <div class="path-row"><span>Start Backend &amp; UI</span><code>python stox.py --servers</code></div>
             </div>
           </div>
         </div>
@@ -275,7 +275,7 @@ export class StatsComponent implements OnInit, OnDestroy {
       if (target) {
         await this.loadLog(target);
       } else {
-        this.logContent.set('No daily analysis logs generated yet. Run .\\start_wsl_analysis.ps1 to create today’s log.');
+        this.logContent.set('No daily analysis logs generated yet. Run python stox.py to create today’s log.');
         this.logMeta.set('');
       }
     } catch (e: unknown) {

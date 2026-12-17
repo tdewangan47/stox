@@ -67,28 +67,10 @@ This ensures:
 - Long-lived cache for hashed assets
 - No-cache for `index.html`
 
-## Phases
-
-### Phase 2 (Current) ✅
-- [x] Models and type definitions
-- [x] API and WebSocket services
-- [x] Signals-based state store
-- [x] Utility functions (unified price, verdict logic)
-- [x] Angular configuration and bootstrap
-
-### Phase 3 (Next)
-- [ ] Shell components (header, sidebar, bulletin)
-- [ ] Stock grid + cards with live prices
-- [ ] Detail modal with candle chart
-- [ ] Target/SL calculator (CDK drag)
-- [ ] Add/remove symbol, accuracy, workflow modals
-- [ ] End-to-end integration tests
-
-### Phase 4 (Later)
-- [ ] Starlette static file serving
-- [ ] Production build optimization
-- [ ] Heroku deployment
-- [ ] Legacy `static/index.html` retirement (after sign-off)
+## Status
+- Core models, API/WebSocket services, signals-based stores, and utility functions are implemented.
+- Full feature views are live: Dashboard, Stock Grid/Cards, Detail Modal with candle chart, Pattern Screener, Swing 5D, Catalyst Radar, Sector Cycles, Sector Research, Signal History, Manage Stocks, Tag Manager, and Stats/Operations.
+- Legacy `static/index.html` is retired; `dashboard_server.py` serves API/reports on `:8765` and `api/main.py` serves the built SPA from `dist/stox/browser/`.
 
 ## Styling
 

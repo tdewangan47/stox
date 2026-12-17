@@ -123,7 +123,7 @@
 **so that** the model stays fresh as market regimes evolve and I can verify real-world performance.
 
 ### Tasks
-- [x] **5.1** Add CLI entry point `python -m ml.train --evaluate` and optional menu option in `run_analysis.ps1` to retrain monthly/quarterly.
+- [x] **5.1** Add CLI entry point `python -m ml.train --evaluate` and menu option in `stox.py` (`--retrain-ml`) to retrain monthly/quarterly.
 - [x] **5.2** Add model-version breakdown (`2.1.0` vs `2.2.0` vs `3.0.0`) to `/api/accuracy` and the Stats / Signal History view so live realized win rate can be compared directly against predicted `ml_win_prob`.
 - [x] **5.3** Add drift warning in Stats view if model artifact is older than 45 days or live realized win rate drops > 15% below predicted probability.
 

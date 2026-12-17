@@ -744,8 +744,17 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self._send_json(200, {"events": events, "latest_id": latest_id})
             return
 
+        elif path == "/api/command-center":
+            try:
+                from api.services import get_command_center_summary
+                self._send_json(200, get_command_center_summary(cache_mgr))
+            except Exception as e:
+                self._send_json(500, {"error": str(e)})
+            return
+
         elif path == "/api/sector-cycles":
             try:
+                query = urllib.parse.parse_qs(parsed_path.query)
                 refresh = str(query.get("refresh", ["0"])[0]).strip().lower() in ("1", "true", "yes")
                 from tools.sector_cycle_engine import get_sector_cycles_report
                 payload = get_sector_cycles_report(force_refresh=refresh)
@@ -1356,8 +1365,8 @@ def start_dashboard_server(port=None, open_browser=True):
         try:
             with ThreadedTCPServer((DASHBOARD_HOST, p), DashboardHandler) as httpd:
                 server_url = f"http://localhost:{p}"
-                frontend_url = os.getenv("FRONTEND_URL", "http://localhost:4200")
-                print(f"🌐 [Realtime Dashboard Server] API running live at {server_url} | Angular UI: {frontend_url}", flush=True)
+                frontend_url = os.getenv("FRONTEND_URL", server_url)
+                print(f"🌐 [Realtime Dashboard Server] API & UI running live at {frontend_url}", flush=True)
                 _start_background_workers_staggered()
                 if open_browser:
                     open_browser_delayed(frontend_url, delay=0.5)

@@ -196,6 +196,14 @@ interface RecHistorySummary {
           </div>
         </header>
 
+        <!-- Stale Data Warning Banner -->
+        <div class="stale-data-banner" *ngIf="staleDataMessage as staleMsg">
+          <span>⚠️ <strong>Stale Data:</strong> {{ staleMsg }}</span>
+          <button type="button" class="stale-reanalyze-btn" (click)="reAnalyze()" [disabled]="isAnalyzing()">
+            {{ isAnalyzing() ? 'Refreshing…' : '⚡ Refresh Now' }}
+          </button>
+        </div>
+
         <!-- 2-Column Body: Left = Main Deep-Dive, Right = Bullish/Bearish Confirmation Scorecard -->
         <div class="modal-two-col">
           <div class="modal-main-col">
@@ -1257,6 +1265,34 @@ interface RecHistorySummary {
 
     .modal-card::-webkit-scrollbar { width: 6px; }
     .modal-card::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 4px; }
+
+    .stale-data-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      margin: 0 20px 14px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1.5px solid #f59e0b;
+      color: #fde68a;
+      font-size: 0.82rem;
+    }
+    .stale-reanalyze-btn {
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid #f59e0b;
+      color: #fef3c7;
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .stale-reanalyze-btn:hover:not(:disabled) { background: rgba(245, 158, 11, 0.35); }
+    :host-context([data-theme='light']) .stale-data-banner { background: #fffbeb; color: #92400e; }
+    :host-context([data-theme='light']) .stale-reanalyze-btn { background: #fef3c7; color: #92400e; }
 
     .modal-header-row {
       display: flex;
@@ -3030,6 +3066,32 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
 
   toggleAbout(): void {
     this.aboutExpanded.update(v => !v);
+  }
+
+  get staleDataMessage(): string | null {
+    const s = this.selectedStock;
+    if (!s) return null;
+    const pi: any = s.price_info;
+    const isLive = (pi?.kind || pi?.source) === 'quote';
+    const tsRaw = pi?.quote_ts || pi?.fetched_at || pi?.as_of || s.synth_output?.as_of_date;
+    const nowIst = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+    const day = nowIst.getDay();
+    const mins = nowIst.getHours() * 60 + nowIst.getMinutes();
+    const isMarketHours = day >= 1 && day <= 5 && mins >= 555 && mins <= 930;
+
+    let stale = !!s.is_stale;
+    if (!stale) {
+      if (!tsRaw) {
+        stale = !isLive;
+      } else {
+        const parsed = new Date(tsRaw);
+        const ageMs = isNaN(parsed.getTime()) ? Infinity : (Date.now() - parsed.getTime());
+        stale = isMarketHours ? (!isLive || ageMs > 30 * 60 * 1000) : (ageMs > 24 * 60 * 60 * 1000);
+      }
+    }
+    if (!stale) return null;
+    const asOfLabel = tsRaw ? `as of ${String(tsRaw).replace('T', ' ').slice(0, 16)}` : 'cached EOD snapshot';
+    return `Displayed price (${asOfLabel}) is not live and may differ from current market LTP.`;
   }
 
   get heroPriceInfo(): { price: number | null; priceFmt: string; chg: number | null; chgFmt: string } | null {

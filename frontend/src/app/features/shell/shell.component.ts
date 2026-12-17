@@ -141,6 +141,8 @@ import { AppStore } from '../../core/stores/app.store';
 
     .main-content > app-pattern-screener,
     .main-content > app-sector-research,
+    .main-content > app-swing-5d,
+    .main-content > app-command-center,
     .main-content > app-sector-cycles,
     .main-content > app-catalyst-radar,
     .main-content > app-tag-manager,
@@ -338,6 +340,7 @@ export class ShellComponent implements OnInit, OnDestroy {
     'screener',
     'swing5d',
     'sector',
+    'command-center',
     'sector-cycles',
     'catalysts',
     'tags',

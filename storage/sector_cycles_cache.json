@@ -1,9 +1,212 @@
 {
-  "generated_at": "2026-12-17T01:00:37.396016",
+  "generated_at": "2026-12-17T17:56:37.977150",
   "data_sources": {
     "stock_quality": "Local NSE Stock Summaries (Deterministic Scores)",
     "nse_indices": "NSE Sectoral Indices via Yahoo Finance (Max History)",
-    "secular_100y": "Calibrated 100-Year Secular Cycle Priors (Offline Fallback)"
+    "secular_100y": "Kenneth French 12-Industry Portfolios (1926\u2013Present, ~100 Years)"
+  },
+  "market_indices": {
+    "nifty_50": {
+      "id": "^NSEI",
+      "sector_name": "Nifty 50",
+      "ticker": "^NSEI",
+      "index_name": "Nifty 50",
+      "available": true,
+      "level": 25495.75,
+      "prev_close": 25666.7,
+      "day_change_pts": -170.95,
+      "day_change_pct": -0.67,
+      "date": "2026-12-17",
+      "nifty_weight_pct": 0.0,
+      "nifty_contribution_pts": null
+    },
+    "sensex": {
+      "id": "^BSESN",
+      "sector_name": "BSE Sensex",
+      "ticker": "^BSESN",
+      "index_name": "BSE Sensex",
+      "available": true,
+      "level": 83136.52,
+      "prev_close": 83537.32,
+      "day_change_pts": -400.8,
+      "day_change_pct": -0.48,
+      "date": "2026-12-17",
+      "nifty_weight_pct": 0.0,
+      "nifty_contribution_pts": null
+    },
+    "bank_nifty": {
+      "id": "banking_fin",
+      "sector_name": "Banking & Financial Services",
+      "ticker": "^NSEBANK",
+      "index_name": "Nifty Bank",
+      "available": true,
+      "level": 62963.8,
+      "prev_close": 63250.95,
+      "day_change_pts": -287.15,
+      "day_change_pct": -0.45,
+      "date": "2026-12-17",
+      "nifty_weight_pct": 34.0,
+      "nifty_contribution_pts": -39.3
+    },
+    "net_derived_nifty_pts": -121.7,
+    "advancing_sectors": 1,
+    "declining_sectors": 8,
+    "sector_indices": [
+      {
+        "id": "banking_fin",
+        "sector_name": "Banking & Financial Services",
+        "ticker": "^NSEBANK",
+        "index_name": "Nifty Bank",
+        "available": true,
+        "level": 62963.8,
+        "prev_close": 63250.95,
+        "day_change_pts": -287.15,
+        "day_change_pct": -0.45,
+        "date": "2026-12-17",
+        "nifty_weight_pct": 34.0,
+        "nifty_contribution_pts": -39.3
+      },
+      {
+        "id": "it_digital",
+        "sector_name": "Information Technology",
+        "ticker": "^CNXIT",
+        "index_name": "Nifty IT",
+        "available": true,
+        "level": 32665.4,
+        "prev_close": 32949.8,
+        "day_change_pts": -284.4,
+        "day_change_pct": -0.86,
+        "date": "2026-12-17",
+        "nifty_weight_pct": 13.5,
+        "nifty_contribution_pts": -29.8
+      },
+      {
+        "id": "fmcg_consumer",
+        "sector_name": "FMCG & Consumer",
+        "ticker": "^CNXFMCG",
+        "index_name": "Nifty FMCG",
+        "available": true,
+        "level": 48214.1,
+        "prev_close": 48712.3,
+        "day_change_pts": -498.2,
+        "day_change_pct": -1.02,
+        "date": "2026-12-17",
+        "nifty_weight_pct": 8.5,
+        "nifty_contribution_pts": -22.3
+      },
+      {
+        "id": "auto_mobility",
+        "sector_name": "Automotive & Mobility",
+        "ticker": "^CNXAUTO",
+        "index_name": "Nifty Auto",
+        "available": true,
+        "level": 28268.2,
+        "prev_close": 28539.8,
+        "day_change_pts": -271.6,
+        "day_change_pct": -0.95,
+        "date": "2026-12-17",
+        "nifty_weight_pct": 7.5,
+        "nifty_contribution_pts": -18.3
+      },
+      {
+        "id": "infra_capgoods",
+        "sector_name": "Infrastructure & Capital Goods",
+        "ticker": "^CNXINFRA",
+        "index_name": "Nifty Infra",
+        "available": true,
+        "level": 9274.4,
+        "prev_close": 9315.15,
+        "day_change_pts": -40.75,
+        "day_change_pct": -0.44,
+        "date": "2026-12-17",
+        "nifty_weight_pct": 6.5,
+        "nifty_contribution_pts": -7.3
+      },
+      {
+        "id": "pharma_health",
+        "sector_name": "Pharmaceuticals & Healthcare",
+        "ticker": "^CNXPHARMA",
+        "index_name": "Nifty Pharma",
+        "available": true,
+        "level": 30708.85,
+        "prev_close": 30808.05,
+        "day_change_pts": -99.2,
+        "day_change_pct": -0.32,
+        "date": "2026-12-17",
+        "nifty_weight_pct": 4.5,
+        "nifty_contribution_pts": -3.7
+      },
+      {
+        "id": "metals_mining",
+        "sector_name": "Metals & Mining",
+        "ticker": "^CNXMETAL",
+        "index_name": "Nifty Metal",
+        "available": true,
+        "level": 11635.0,
+        "prev_close": 11647.0,
+        "day_change_pts": -12.0,
+        "day_change_pct": -0.1,
+        "date": "2026-12-17",
+        "nifty_weight_pct": 4.0,
+        "nifty_contribution_pts": -1.0
+      },
+      {
+        "id": "energy_power",
+        "sector_name": "Energy, Oil & Power",
+        "ticker": "^CNXENERGY",
+        "index_name": "Nifty Energy",
+        "available": true,
+        "level": 36415.85,
+        "prev_close": 36170.15,
+        "day_change_pts": 245.7,
+        "day_change_pct": 0.68,
+        "date": "2026-12-17",
+        "nifty_weight_pct": 0.0,
+        "nifty_contribution_pts": null
+      },
+      {
+        "id": "realty",
+        "sector_name": "Real Estate & Realty",
+        "ticker": "^CNXREALTY",
+        "index_name": "Nifty Realty",
+        "available": true,
+        "level": 942.8,
+        "prev_close": 949.7,
+        "day_change_pts": -6.9,
+        "day_change_pct": -0.73,
+        "date": "2026-12-17",
+        "nifty_weight_pct": 0.0,
+        "nifty_contribution_pts": null
+      },
+      {
+        "id": "chemicals",
+        "sector_name": "Chemicals & Materials",
+        "ticker": "^CNXCOMMODITIES",
+        "index_name": "Nifty Commodities",
+        "available": false,
+        "level": null,
+        "prev_close": null,
+        "day_change_pts": null,
+        "day_change_pct": null,
+        "date": null,
+        "nifty_weight_pct": 0.0,
+        "nifty_contribution_pts": null
+      },
+      {
+        "id": "media_telecom",
+        "sector_name": "Media & Telecommunications",
+        "ticker": "^CNXMEDIA",
+        "index_name": "Nifty Media",
+        "available": false,
+        "level": null,
+        "prev_close": null,
+        "day_change_pts": null,
+        "day_change_pct": null,
+        "date": null,
+        "nifty_weight_pct": 0.0,
+        "nifty_contribution_pts": null
+      }
+    ]
   },
   "sectors": [
     {
@@ -11,8 +214,8 @@
       "name": "Real Estate & Realty",
       "nse_index": "^CNXREALTY",
       "nse_index_name": "Nifty Realty",
-      "readiness_score": 50.0,
-      "outlook": "BASE BUILDING \u2014 WATCH",
+      "readiness_score": 80.0,
+      "outlook": "RUNNING NOW \u2014 LEADER",
       "quality": {
         "stock_count": 1,
         "analyzed_count": 1,
@@ -29,596 +232,123 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 388.1
+            "last_price": 395.7
           }
         ]
       },
+      "patterns": {
+        "rrg": {
+          "quadrant": "LEADING",
+          "rs_ratio": 100.63,
+          "rs_momentum": 103.37
+        },
+        "squeeze": {
+          "active": true,
+          "bb_width_pct": 6.06,
+          "label": "COILED SQUEEZE"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 100.0,
+          "label": "THRUST"
+        },
+        "index_patterns": []
+      },
       "trend": {
-        "index_available": false,
-        "index_level": null,
-        "nse_start_year": null,
-        "ret_1m": null,
-        "ret_3m": null,
-        "ret_6m": null,
-        "ret_1y": null,
-        "ret_3y": null,
-        "rs_3m_vs_nifty": null,
-        "rs_6m_vs_nifty": null,
-        "above_50dma": null,
-        "above_200dma": null,
-        "rsi_14": null,
-        "trend_regime": "NO INDEX DATA"
+        "index_available": true,
+        "index_level": 942.8,
+        "nse_start_year": 2010,
+        "ret_1m": 1.76,
+        "ret_3m": 15.79,
+        "ret_6m": 15.24,
+        "ret_1y": 5.56,
+        "ret_3y": 38.03,
+        "rs_3m_vs_nifty": 5.51,
+        "rs_6m_vs_nifty": 8.96,
+        "above_50dma": true,
+        "above_200dma": true,
+        "rsi_14": 44.9,
+        "trend_regime": "STRONG UPTREND"
       },
       "cycle": {
-        "phase": "Unknown",
-        "months_from_trough": null,
-        "months_from_peak": null,
+        "phase": "Mid-Cycle Pullback",
+        "months_from_trough": 54,
+        "months_from_peak": 30,
         "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
           "years_covered": 100,
           "start_year": 1926,
           "end_year": 2026,
-          "avg_cycle_years": 7.5,
-          "avg_expansion_months": 56,
-          "avg_contraction_months": 34,
-          "avg_bull_gain_pct": 210.0,
-          "cagr_100y_pct": 9.2,
+          "avg_cycle_years": 4.7,
+          "avg_expansion_months": 43,
+          "avg_contraction_months": 13,
+          "avg_bull_gain_pct": 120.4,
+          "cagr_100y_pct": 8.13,
           "best_months": [
-            "Apr",
-            "Oct",
+            "Jan",
             "Nov",
-            "Dec"
-          ],
-          "live_100y_loaded": false
-        }
-      },
-      "fibonacci": {
-        "price": null,
-        "time": {
-          "next_run_window": "~Apr\u2013Dec (Seasonal)",
-          "fib_time_ratio": null,
-          "in_fib_turn_window": false,
-          "projected_windows": []
-        }
-      }
-    },
-    {
-      "id": "defence_aero",
-      "name": "Aerospace & Defence",
-      "nse_index": "^CNXINFRA",
-      "nse_index_name": "Nifty Infra (Proxy)",
-      "readiness_score": 45.2,
-      "outlook": "BASE BUILDING \u2014 WATCH",
-      "quality": {
-        "stock_count": 19,
-        "analyzed_count": 19,
-        "avg_fundamental": null,
-        "avg_technical": null,
-        "avg_composite": null,
-        "bullish_pct": 31.6,
-        "quality_score": 46.3,
-        "quality_grade": "B",
-        "top_stocks": [
-          {
-            "symbol": "AEROENTER",
-            "name": "Aeroflex Enterprises Limited",
-            "verdict": "ACCUMULATE",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 126.63
-          },
-          {
-            "symbol": "AEROFLEX",
-            "name": "Aeroflex Industries Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 460.85
-          },
-          {
-            "symbol": "AERONEU",
-            "name": "Aeroflex Neu Limited",
-            "verdict": "ACCUMULATE",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 101.62
-          },
-          {
-            "symbol": "AEROPLANE",
-            "name": "Amir Chand Jagdish Kumar (Exports) Limited",
-            "verdict": "ACCUMULATE",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 275.53
-          },
-          {
-            "symbol": "APOLLO",
-            "name": "Apollo Micro Systems Limited",
-            "verdict": "ACCUMULATE",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 443.05
-          }
-        ]
-      },
-      "trend": {
-        "index_available": false,
-        "index_level": null,
-        "nse_start_year": null,
-        "ret_1m": null,
-        "ret_3m": null,
-        "ret_6m": null,
-        "ret_1y": null,
-        "ret_3y": null,
-        "rs_3m_vs_nifty": null,
-        "rs_6m_vs_nifty": null,
-        "above_50dma": null,
-        "above_200dma": null,
-        "rsi_14": null,
-        "trend_regime": "NO INDEX DATA"
-      },
-      "cycle": {
-        "phase": "Unknown",
-        "months_from_trough": null,
-        "months_from_peak": null,
-        "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
-          "years_covered": 100,
-          "start_year": 1926,
-          "end_year": 2026,
-          "avg_cycle_years": 7.2,
-          "avg_expansion_months": 58,
-          "avg_contraction_months": 28,
-          "avg_bull_gain_pct": 190.0,
-          "cagr_100y_pct": 11.2,
-          "best_months": [
-            "Apr",
-            "May",
-            "Nov",
-            "Dec"
-          ],
-          "live_100y_loaded": false
-        }
-      },
-      "fibonacci": {
-        "price": null,
-        "time": {
-          "next_run_window": "~Apr\u2013Dec (Seasonal)",
-          "fib_time_ratio": null,
-          "in_fib_turn_window": false,
-          "projected_windows": []
-        }
-      }
-    },
-    {
-      "id": "banking_fin",
-      "name": "Banking & Financial Services",
-      "nse_index": "^NSEBANK",
-      "nse_index_name": "Nifty Bank",
-      "readiness_score": 43.7,
-      "outlook": "BASE BUILDING \u2014 WATCH",
-      "quality": {
-        "stock_count": 166,
-        "analyzed_count": 166,
-        "avg_fundamental": null,
-        "avg_technical": null,
-        "avg_composite": null,
-        "bullish_pct": 10.2,
-        "quality_score": 42.0,
-        "quality_grade": "C",
-        "top_stocks": [
-          {
-            "symbol": "360ONE",
-            "name": "360 ONE WAM Ltd.",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 1243.4
-          },
-          {
-            "symbol": "AADHARHFC",
-            "name": "Aadhar Housing Finance Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 399.8
-          },
-          {
-            "symbol": "AAVAS",
-            "name": "Aavas Financiers Limited",
-            "verdict": "SELL",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 1081.3
-          },
-          {
-            "symbol": "ABCAPITAL",
-            "name": "Aditya Birla Capital Ltd.",
-            "verdict": "ACCUMULATE",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 409.05
-          },
-          {
-            "symbol": "AFIL",
-            "name": "Akme Fintrade (India) Limited",
-            "verdict": "BUY",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 9.4
-          }
-        ]
-      },
-      "trend": {
-        "index_available": false,
-        "index_level": null,
-        "nse_start_year": null,
-        "ret_1m": null,
-        "ret_3m": null,
-        "ret_6m": null,
-        "ret_1y": null,
-        "ret_3y": null,
-        "rs_3m_vs_nifty": null,
-        "rs_6m_vs_nifty": null,
-        "above_50dma": null,
-        "above_200dma": null,
-        "rsi_14": null,
-        "trend_regime": "NO INDEX DATA"
-      },
-      "cycle": {
-        "phase": "Unknown",
-        "months_from_trough": null,
-        "months_from_peak": null,
-        "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
-          "years_covered": 100,
-          "start_year": 1926,
-          "end_year": 2026,
-          "avg_cycle_years": 6.5,
-          "avg_expansion_months": 52,
-          "avg_contraction_months": 26,
-          "avg_bull_gain_pct": 148.0,
-          "cagr_100y_pct": 10.6,
-          "best_months": [
-            "Oct",
-            "Nov",
-            "Dec",
-            "Apr"
-          ],
-          "live_100y_loaded": false
-        }
-      },
-      "fibonacci": {
-        "price": null,
-        "time": {
-          "next_run_window": "~Oct\u2013Apr (Seasonal)",
-          "fib_time_ratio": null,
-          "in_fib_turn_window": false,
-          "projected_windows": []
-        }
-      }
-    },
-    {
-      "id": "pharma_health",
-      "name": "Pharmaceuticals & Healthcare",
-      "nse_index": "^CNXPHARMA",
-      "nse_index_name": "Nifty Pharma",
-      "readiness_score": 43.5,
-      "outlook": "BASE BUILDING \u2014 WATCH",
-      "quality": {
-        "stock_count": 82,
-        "analyzed_count": 82,
-        "avg_fundamental": null,
-        "avg_technical": null,
-        "avg_composite": null,
-        "bullish_pct": 7.3,
-        "quality_score": 41.5,
-        "quality_grade": "C",
-        "top_stocks": [
-          {
-            "symbol": "3BBLACKBIO",
-            "name": "3B Blackbio Dx Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 1291.5
-          },
-          {
-            "symbol": "AAREYDRUGS",
-            "name": "Aarey Drugs & Pharmaceuticals Limited",
-            "verdict": "ACCUMULATE",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 117.09
-          },
-          {
-            "symbol": "AARTIPHARM",
-            "name": "Aarti Pharmalabs Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 1139.2
-          },
-          {
-            "symbol": "AGARWALEYE",
-            "name": "Dr. Agarwal's Health Care Limited",
-            "verdict": "ACCUMULATE",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 582.35
-          },
-          {
-            "symbol": "AHCL",
-            "name": "Anlon Healthcare Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 26.04
-          }
-        ]
-      },
-      "trend": {
-        "index_available": false,
-        "index_level": null,
-        "nse_start_year": null,
-        "ret_1m": null,
-        "ret_3m": null,
-        "ret_6m": null,
-        "ret_1y": null,
-        "ret_3y": null,
-        "rs_3m_vs_nifty": null,
-        "rs_6m_vs_nifty": null,
-        "above_50dma": null,
-        "above_200dma": null,
-        "rsi_14": null,
-        "trend_regime": "NO INDEX DATA"
-      },
-      "cycle": {
-        "phase": "Unknown",
-        "months_from_trough": null,
-        "months_from_peak": null,
-        "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
-          "years_covered": 100,
-          "start_year": 1926,
-          "end_year": 2026,
-          "avg_cycle_years": 6.0,
-          "avg_expansion_months": 50,
-          "avg_contraction_months": 22,
-          "avg_bull_gain_pct": 135.0,
-          "cagr_100y_pct": 11.8,
-          "best_months": [
-            "Apr",
             "Jul",
-            "Nov",
             "Dec"
           ],
-          "live_100y_loaded": false
+          "live_100y_loaded": true
         }
       },
       "fibonacci": {
-        "price": null,
+        "price": {
+          "swing_low": 385.3,
+          "swing_low_date": "Jun 2022",
+          "swing_high": 1104.8,
+          "swing_high_date": "Jun 2024",
+          "retrace_from_high_pct": 22.5,
+          "fib_236": 935.0,
+          "fib_382": 829.9,
+          "fib_500": 745.0,
+          "fib_618": 660.1,
+          "fib_ext_1272": 1300.4,
+          "fib_ext_1618": 1549.4,
+          "zone": "Shallow Pullback (0\u201323.6%)"
+        },
         "time": {
-          "next_run_window": "~Apr\u2013Dec (Seasonal)",
-          "fib_time_ratio": null,
-          "in_fib_turn_window": false,
-          "projected_windows": []
-        }
-      }
-    },
-    {
-      "id": "fmcg_consumer",
-      "name": "FMCG & Consumer",
-      "nse_index": "^CNXFMCG",
-      "nse_index_name": "Nifty FMCG",
-      "readiness_score": 43.5,
-      "outlook": "BASE BUILDING \u2014 WATCH",
-      "quality": {
-        "stock_count": 66,
-        "analyzed_count": 66,
-        "avg_fundamental": null,
-        "avg_technical": null,
-        "avg_composite": null,
-        "bullish_pct": 7.6,
-        "quality_score": 41.5,
-        "quality_grade": "C",
-        "top_stocks": [
-          {
-            "symbol": "ADFFOODS",
-            "name": "ADF Foods Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 258.45
-          },
-          {
-            "symbol": "APEX",
-            "name": "Apex Frozen Foods Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 373.6
-          },
-          {
-            "symbol": "ASIANPAINT",
-            "name": "Asian Paints Ltd.",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 2616.6
-          },
-          {
-            "symbol": "BECTORFOOD",
-            "name": "Mrs. Bectors Food Specialities Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 218.56
-          },
-          {
-            "symbol": "BIKAJI",
-            "name": "Bikaji Foods International Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 498.6
-          }
-        ]
-      },
-      "trend": {
-        "index_available": false,
-        "index_level": null,
-        "nse_start_year": null,
-        "ret_1m": null,
-        "ret_3m": null,
-        "ret_6m": null,
-        "ret_1y": null,
-        "ret_3y": null,
-        "rs_3m_vs_nifty": null,
-        "rs_6m_vs_nifty": null,
-        "above_50dma": null,
-        "above_200dma": null,
-        "rsi_14": null,
-        "trend_regime": "NO INDEX DATA"
-      },
-      "cycle": {
-        "phase": "Unknown",
-        "months_from_trough": null,
-        "months_from_peak": null,
-        "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
-          "years_covered": 100,
-          "start_year": 1926,
-          "end_year": 2026,
-          "avg_cycle_years": 7.0,
-          "avg_expansion_months": 62,
-          "avg_contraction_months": 22,
-          "avg_bull_gain_pct": 118.0,
-          "cagr_100y_pct": 11.1,
-          "best_months": [
-            "Apr",
-            "Jul",
-            "Nov",
-            "Dec"
-          ],
-          "live_100y_loaded": false
-        }
-      },
-      "fibonacci": {
-        "price": null,
-        "time": {
-          "next_run_window": "~Apr\u2013Dec (Seasonal)",
-          "fib_time_ratio": null,
-          "in_fib_turn_window": false,
-          "projected_windows": []
-        }
-      }
-    },
-    {
-      "id": "metals_mining",
-      "name": "Metals & Mining",
-      "nse_index": "^CNXMETAL",
-      "nse_index_name": "Nifty Metal",
-      "readiness_score": 43.5,
-      "outlook": "BASE BUILDING \u2014 WATCH",
-      "quality": {
-        "stock_count": 75,
-        "analyzed_count": 75,
-        "avg_fundamental": null,
-        "avg_technical": null,
-        "avg_composite": null,
-        "bullish_pct": 6.7,
-        "quality_score": 41.3,
-        "quality_grade": "C",
-        "top_stocks": [
-          {
-            "symbol": "3MINDIA",
-            "name": "3M India Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 27435.0
-          },
-          {
-            "symbol": "AEGISVOPAK",
-            "name": "Aegis Vopak Terminals Limited",
-            "verdict": "ACCUMULATE",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 309.1
-          },
-          {
-            "symbol": "AMNPLST",
-            "name": "Amines & Plasticizers Limited",
-            "verdict": "SELL",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 143.61
-          },
-          {
-            "symbol": "AONESTEELS",
-            "name": "A-One Steels India Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 550.9
-          },
-          {
-            "symbol": "APLAPOLLO",
-            "name": "APL Apollo Tubes Ltd.",
-            "verdict": "SELL",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 1613.0
-          }
-        ]
-      },
-      "trend": {
-        "index_available": false,
-        "index_level": null,
-        "nse_start_year": null,
-        "ret_1m": null,
-        "ret_3m": null,
-        "ret_6m": null,
-        "ret_1y": null,
-        "ret_3y": null,
-        "rs_3m_vs_nifty": null,
-        "rs_6m_vs_nifty": null,
-        "above_50dma": null,
-        "above_200dma": null,
-        "rsi_14": null,
-        "trend_regime": "NO INDEX DATA"
-      },
-      "cycle": {
-        "phase": "Unknown",
-        "months_from_trough": null,
-        "months_from_peak": null,
-        "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
-          "years_covered": 100,
-          "start_year": 1926,
-          "end_year": 2026,
-          "avg_cycle_years": 4.8,
-          "avg_expansion_months": 34,
-          "avg_contraction_months": 24,
-          "avg_bull_gain_pct": 195.0,
-          "cagr_100y_pct": 9.4,
-          "best_months": [
-            "Apr",
-            "Oct",
-            "Nov",
-            "Dec"
-          ],
-          "live_100y_loaded": false
-        }
-      },
-      "fibonacci": {
-        "price": null,
-        "time": {
-          "next_run_window": "~Apr\u2013Dec (Seasonal)",
-          "fib_time_ratio": null,
-          "in_fib_turn_window": false,
-          "projected_windows": []
+          "next_run_window": "INFLECTION NOW (Fib 1.272)",
+          "fib_time_ratio": 1.272,
+          "in_fib_turn_window": true,
+          "projected_windows": [
+            {
+              "ratio": 0.382,
+              "label": "Fib 0.382",
+              "date": "Mar 2025",
+              "months_away": -21
+            },
+            {
+              "ratio": 0.5,
+              "label": "Fib 0.500",
+              "date": "Jun 2025",
+              "months_away": -18
+            },
+            {
+              "ratio": 0.618,
+              "label": "Fib 0.618",
+              "date": "Sep 2025",
+              "months_away": -15
+            },
+            {
+              "ratio": 1.0,
+              "label": "Fib 1.000",
+              "date": "Jun 2026",
+              "months_away": -6
+            },
+            {
+              "ratio": 1.272,
+              "label": "Fib 1.272",
+              "date": "Jan 2027",
+              "months_away": 1
+            },
+            {
+              "ratio": 1.618,
+              "label": "Fib 1.618",
+              "date": "Sep 2027",
+              "months_away": 9
+            }
+          ]
         }
       }
     },
@@ -627,16 +357,16 @@
       "name": "Information Technology",
       "nse_index": "^CNXIT",
       "nse_index_name": "Nifty IT",
-      "readiness_score": 43.4,
-      "outlook": "BASE BUILDING \u2014 WATCH",
+      "readiness_score": 72.3,
+      "outlook": "RUNNING NOW \u2014 LEADER",
       "quality": {
-        "stock_count": 164,
-        "analyzed_count": 164,
+        "stock_count": 165,
+        "analyzed_count": 165,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 4.9,
-        "quality_score": 41.0,
+        "bullish_pct": 18.2,
+        "quality_score": 43.6,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -645,7 +375,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 16.61
+            "last_price": 16.26
           },
           {
             "symbol": "63MOONS",
@@ -653,7 +383,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 912.4
+            "last_price": 906.9
           },
           {
             "symbol": "AAATECH",
@@ -661,15 +391,15 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 86.13
+            "last_price": 86.75
           },
           {
             "symbol": "AARTECH",
             "name": "Aartech Solonics Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 42.08
+            "last_price": 43.33
           },
           {
             "symbol": "ADVENZYMES",
@@ -677,56 +407,648 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 288.85
+            "last_price": 289.05
           }
         ]
       },
+      "patterns": {
+        "rrg": {
+          "quadrant": "WEAKENING",
+          "rs_ratio": 100.03,
+          "rs_momentum": 93.79
+        },
+        "squeeze": {
+          "active": false,
+          "bb_width_pct": 13.71,
+          "label": "EXPANDING"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 18.2,
+          "label": "WEAK"
+        },
+        "index_patterns": []
+      },
       "trend": {
-        "index_available": false,
-        "index_level": null,
-        "nse_start_year": null,
-        "ret_1m": null,
-        "ret_3m": null,
-        "ret_6m": null,
-        "ret_1y": null,
-        "ret_3y": null,
-        "rs_3m_vs_nifty": null,
-        "rs_6m_vs_nifty": null,
-        "above_50dma": null,
-        "above_200dma": null,
-        "rsi_14": null,
-        "trend_regime": "NO INDEX DATA"
+        "index_available": true,
+        "index_level": 32665.4,
+        "nse_start_year": 2007,
+        "ret_1m": 3.19,
+        "ret_3m": 10.52,
+        "ret_6m": 14.34,
+        "ret_1y": -15.35,
+        "ret_3y": 1.05,
+        "rs_3m_vs_nifty": 0.24,
+        "rs_6m_vs_nifty": 8.06,
+        "above_50dma": true,
+        "above_200dma": true,
+        "rsi_14": 49.4,
+        "trend_regime": "STRONG UPTREND"
       },
       "cycle": {
-        "phase": "Unknown",
-        "months_from_trough": null,
-        "months_from_peak": null,
+        "phase": "Trough / Accumulation",
+        "months_from_trough": 6,
+        "months_from_peak": 24,
         "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
           "years_covered": 100,
           "start_year": 1926,
           "end_year": 2026,
-          "avg_cycle_years": 5.5,
-          "avg_expansion_months": 46,
-          "avg_contraction_months": 20,
-          "avg_bull_gain_pct": 185.0,
-          "cagr_100y_pct": 11.4,
+          "avg_cycle_years": 6.1,
+          "avg_expansion_months": 60,
+          "avg_contraction_months": 13,
+          "avg_bull_gain_pct": 212.4,
+          "cagr_100y_pct": 11.55,
           "best_months": [
-            "Jul",
             "Nov",
+            "Jan",
             "Dec",
-            "Jan"
+            "Aug"
           ],
-          "live_100y_loaded": false
+          "live_100y_loaded": true
         }
       },
       "fibonacci": {
-        "price": null,
+        "price": {
+          "swing_low": 26299.1,
+          "swing_low_date": "Jun 2026",
+          "swing_high": 43337.8,
+          "swing_high_date": "Dec 2024",
+          "retrace_from_high_pct": 62.6,
+          "fib_236": 39316.7,
+          "fib_382": 36829.0,
+          "fib_500": 34818.4,
+          "fib_618": 32807.9,
+          "fib_ext_1272": 47972.3,
+          "fib_ext_1618": 53867.7,
+          "zone": "Deep Value Fib Zone (61.8\u201378.6%)"
+        },
         "time": {
-          "next_run_window": "~Jul\u2013Jan (Seasonal)",
+          "next_run_window": "INFLECTION NOW (Fib 1.272)",
+          "fib_time_ratio": 1.272,
+          "in_fib_turn_window": true,
+          "projected_windows": [
+            {
+              "ratio": 0.382,
+              "label": "Fib 0.382",
+              "date": "Aug 2025",
+              "months_away": -17
+            },
+            {
+              "ratio": 0.5,
+              "label": "Fib 0.500",
+              "date": "Sep 2025",
+              "months_away": -15
+            },
+            {
+              "ratio": 0.618,
+              "label": "Fib 0.618",
+              "date": "Nov 2025",
+              "months_away": -13
+            },
+            {
+              "ratio": 1.0,
+              "label": "Fib 1.000",
+              "date": "Jul 2026",
+              "months_away": -6
+            },
+            {
+              "ratio": 1.272,
+              "label": "Fib 1.272",
+              "date": "Dec 2026",
+              "months_away": -1
+            },
+            {
+              "ratio": 1.618,
+              "label": "Fib 1.618",
+              "date": "Jun 2027",
+              "months_away": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "fmcg_consumer",
+      "name": "FMCG & Consumer",
+      "nse_index": "^CNXFMCG",
+      "nse_index_name": "Nifty FMCG",
+      "readiness_score": 69.1,
+      "outlook": "RUNNING NOW \u2014 LEADER",
+      "quality": {
+        "stock_count": 69,
+        "analyzed_count": 69,
+        "avg_fundamental": null,
+        "avg_technical": null,
+        "avg_composite": null,
+        "bullish_pct": 30.4,
+        "quality_score": 46.1,
+        "quality_grade": "B",
+        "top_stocks": [
+          {
+            "symbol": "ADFFOODS",
+            "name": "ADF Foods Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 262.46
+          },
+          {
+            "symbol": "APEX",
+            "name": "Apex Frozen Foods Limited",
+            "verdict": "ACCUMULATE",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 380.05
+          },
+          {
+            "symbol": "ASIANPAINT",
+            "name": "Asian Paints Ltd.",
+            "verdict": "ACCUMULATE",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 2559.4
+          },
+          {
+            "symbol": "ATHERENERG",
+            "name": "Ather Energy Limited",
+            "verdict": "ACCUMULATE",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 2175.0
+          },
+          {
+            "symbol": "BECTORFOOD",
+            "name": "Mrs. Bectors Food Specialities Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 220.05
+          }
+        ]
+      },
+      "patterns": {
+        "rrg": {
+          "quadrant": "IMPROVING",
+          "rs_ratio": 98.05,
+          "rs_momentum": 102.31
+        },
+        "squeeze": {
+          "active": true,
+          "bb_width_pct": 4.3,
+          "label": "COILED SQUEEZE"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 30.4,
+          "label": "WEAK"
+        },
+        "index_patterns": []
+      },
+      "trend": {
+        "index_available": true,
+        "index_level": 48214.1,
+        "nse_start_year": 2011,
+        "ret_1m": 1.27,
+        "ret_3m": 7.55,
+        "ret_6m": -2.88,
+        "ret_1y": -12.66,
+        "ret_3y": -7.96,
+        "rs_3m_vs_nifty": -2.73,
+        "rs_6m_vs_nifty": -9.16,
+        "above_50dma": true,
+        "above_200dma": true,
+        "rsi_14": 37.8,
+        "trend_regime": "UPTREND"
+      },
+      "cycle": {
+        "phase": "Trough / Accumulation",
+        "months_from_trough": 58,
+        "months_from_peak": 27,
+        "history_100y": {
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
+          "years_covered": 100,
+          "start_year": 1926,
+          "end_year": 2026,
+          "avg_cycle_years": 7.5,
+          "avg_expansion_months": 74,
+          "avg_contraction_months": 16,
+          "avg_bull_gain_pct": 161.9,
+          "cagr_100y_pct": 10.53,
+          "best_months": [
+            "Nov",
+            "Jan",
+            "Jul",
+            "Dec"
+          ],
+          "live_100y_loaded": true
+        }
+      },
+      "fibonacci": {
+        "price": {
+          "swing_low": 35515.4,
+          "swing_low_date": "Feb 2022",
+          "swing_high": 65540.4,
+          "swing_high_date": "Sep 2024",
+          "retrace_from_high_pct": 57.7,
+          "fib_236": 58454.5,
+          "fib_382": 54070.8,
+          "fib_500": 50527.9,
+          "fib_618": 46984.9,
+          "fib_ext_1272": 73707.1,
+          "fib_ext_1618": 84095.8,
+          "zone": "Golden Pocket (38.2\u201361.8%)"
+        },
+        "time": {
+          "next_run_window": "May 2027 \u2013 Dec 2027",
           "fib_time_ratio": null,
           "in_fib_turn_window": false,
-          "projected_windows": []
+          "projected_windows": [
+            {
+              "ratio": 0.382,
+              "label": "Fib 0.382",
+              "date": "Sep 2025",
+              "months_away": -15
+            },
+            {
+              "ratio": 0.5,
+              "label": "Fib 0.500",
+              "date": "Jan 2026",
+              "months_away": -11
+            },
+            {
+              "ratio": 0.618,
+              "label": "Fib 0.618",
+              "date": "May 2026",
+              "months_away": -8
+            },
+            {
+              "ratio": 1.0,
+              "label": "Fib 1.000",
+              "date": "May 2027",
+              "months_away": 4
+            },
+            {
+              "ratio": 1.272,
+              "label": "Fib 1.272",
+              "date": "Dec 2027",
+              "months_away": 12
+            },
+            {
+              "ratio": 1.618,
+              "label": "Fib 1.618",
+              "date": "Nov 2028",
+              "months_away": 23
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "pharma_health",
+      "name": "Pharmaceuticals & Healthcare",
+      "nse_index": "^CNXPHARMA",
+      "nse_index_name": "Nifty Pharma",
+      "readiness_score": 64.5,
+      "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
+      "quality": {
+        "stock_count": 81,
+        "analyzed_count": 81,
+        "avg_fundamental": null,
+        "avg_technical": null,
+        "avg_composite": null,
+        "bullish_pct": 35.8,
+        "quality_score": 47.2,
+        "quality_grade": "B",
+        "top_stocks": [
+          {
+            "symbol": "3BBLACKBIO",
+            "name": "3B Blackbio Dx Limited",
+            "verdict": "SELL",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 1339.5
+          },
+          {
+            "symbol": "AAREYDRUGS",
+            "name": "Aarey Drugs & Pharmaceuticals Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 119.26
+          },
+          {
+            "symbol": "AARTIPHARM",
+            "name": "Aarti Pharmalabs Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 1192.6
+          },
+          {
+            "symbol": "AGARWALEYE",
+            "name": "Dr. Agarwal's Health Care Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 572.4
+          },
+          {
+            "symbol": "AHCL",
+            "name": "Anlon Healthcare Limited",
+            "verdict": "SELL",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 25.67
+          }
+        ]
+      },
+      "patterns": {
+        "rrg": {
+          "quadrant": "WEAKENING",
+          "rs_ratio": 102.16,
+          "rs_momentum": 99.9
+        },
+        "squeeze": {
+          "active": false,
+          "bb_width_pct": 11.34,
+          "label": "NORMAL"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 35.8,
+          "label": "WEAK"
+        },
+        "index_patterns": []
+      },
+      "trend": {
+        "index_available": true,
+        "index_level": 30708.8,
+        "nse_start_year": 2011,
+        "ret_1m": 9.06,
+        "ret_3m": 17.26,
+        "ret_6m": 27.12,
+        "ret_1y": 33.82,
+        "ret_3y": 94.28,
+        "rs_3m_vs_nifty": 6.98,
+        "rs_6m_vs_nifty": 20.84,
+        "above_50dma": true,
+        "above_200dma": true,
+        "rsi_14": 78.6,
+        "trend_regime": "STRONG UPTREND"
+      },
+      "cycle": {
+        "phase": "Late Expansion",
+        "months_from_trough": 46,
+        "months_from_peak": 0,
+        "history_100y": {
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
+          "years_covered": 100,
+          "start_year": 1926,
+          "end_year": 2026,
+          "avg_cycle_years": 5.7,
+          "avg_expansion_months": 52,
+          "avg_contraction_months": 16,
+          "avg_bull_gain_pct": 161.2,
+          "cagr_100y_pct": 11.68,
+          "best_months": [
+            "Nov",
+            "Dec",
+            "Jul",
+            "Apr"
+          ],
+          "live_100y_loaded": true
+        }
+      },
+      "fibonacci": {
+        "price": {
+          "swing_low": 11747.1,
+          "swing_low_date": "Feb 2023",
+          "swing_high": 30708.8,
+          "swing_high_date": "Dec 2026",
+          "retrace_from_high_pct": 0.0,
+          "fib_236": 26233.9,
+          "fib_382": 23465.5,
+          "fib_500": 21228.0,
+          "fib_618": 18990.5,
+          "fib_ext_1272": 35866.4,
+          "fib_ext_1618": 42427.2,
+          "zone": "Near Cycle High (Breakout Zone)"
+        },
+        "time": {
+          "next_run_window": "Jan 2028 \u2013 Apr 2029",
+          "fib_time_ratio": 1.0,
+          "in_fib_turn_window": true,
+          "projected_windows": [
+            {
+              "ratio": 0.382,
+              "label": "Fib 0.382",
+              "date": "Aug 2024",
+              "months_away": -28
+            },
+            {
+              "ratio": 0.5,
+              "label": "Fib 0.500",
+              "date": "Jan 2025",
+              "months_away": -23
+            },
+            {
+              "ratio": 0.618,
+              "label": "Fib 0.618",
+              "date": "Jun 2025",
+              "months_away": -18
+            },
+            {
+              "ratio": 1.0,
+              "label": "Fib 1.000",
+              "date": "Dec 2026",
+              "months_away": 0
+            },
+            {
+              "ratio": 1.272,
+              "label": "Fib 1.272",
+              "date": "Jan 2028",
+              "months_away": 13
+            },
+            {
+              "ratio": 1.618,
+              "label": "Fib 1.618",
+              "date": "Apr 2029",
+              "months_away": 28
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "banking_fin",
+      "name": "Banking & Financial Services",
+      "nse_index": "^NSEBANK",
+      "nse_index_name": "Nifty Bank",
+      "readiness_score": 63.3,
+      "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
+      "quality": {
+        "stock_count": 166,
+        "analyzed_count": 166,
+        "avg_fundamental": null,
+        "avg_technical": null,
+        "avg_composite": null,
+        "bullish_pct": 18.1,
+        "quality_score": 43.6,
+        "quality_grade": "C",
+        "top_stocks": [
+          {
+            "symbol": "360ONE",
+            "name": "360 ONE WAM Ltd.",
+            "verdict": "ACCUMULATE",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 1263.0
+          },
+          {
+            "symbol": "AADHARHFC",
+            "name": "Aadhar Housing Finance Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 401.2
+          },
+          {
+            "symbol": "AAVAS",
+            "name": "Aavas Financiers Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 1082.0
+          },
+          {
+            "symbol": "ABCAPITAL",
+            "name": "Aditya Birla Capital Ltd.",
+            "verdict": "ACCUMULATE",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 406.7
+          },
+          {
+            "symbol": "AFIL",
+            "name": "Akme Fintrade (India) Limited",
+            "verdict": "ACCUMULATE",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 8.49
+          }
+        ]
+      },
+      "patterns": {
+        "rrg": {
+          "quadrant": "LEADING",
+          "rs_ratio": 102.74,
+          "rs_momentum": 102.74
+        },
+        "squeeze": {
+          "active": true,
+          "bb_width_pct": 3.92,
+          "label": "COILED SQUEEZE"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 18.1,
+          "label": "WEAK"
+        },
+        "index_patterns": []
+      },
+      "trend": {
+        "index_available": true,
+        "index_level": 62963.8,
+        "nse_start_year": 2007,
+        "ret_1m": 1.11,
+        "ret_3m": 12.85,
+        "ret_6m": 9.89,
+        "ret_1y": 6.29,
+        "ret_3y": 44.12,
+        "rs_3m_vs_nifty": 2.57,
+        "rs_6m_vs_nifty": 3.61,
+        "above_50dma": true,
+        "above_200dma": true,
+        "rsi_14": 49.5,
+        "trend_regime": "STRONG UPTREND"
+      },
+      "cycle": {
+        "phase": "Late Expansion",
+        "months_from_trough": 54,
+        "months_from_peak": 1,
+        "history_100y": {
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
+          "years_covered": 100,
+          "start_year": 1926,
+          "end_year": 2026,
+          "avg_cycle_years": 5.4,
+          "avg_expansion_months": 52,
+          "avg_contraction_months": 13,
+          "avg_bull_gain_pct": 109.2,
+          "cagr_100y_pct": 9.82,
+          "best_months": [
+            "Nov",
+            "Jul",
+            "Jan",
+            "Dec"
+          ],
+          "live_100y_loaded": true
+        }
+      },
+      "fibonacci": {
+        "price": {
+          "swing_low": 33424.7,
+          "swing_low_date": "Jun 2022",
+          "swing_high": 64787.1,
+          "swing_high_date": "Nov 2026",
+          "retrace_from_high_pct": 5.8,
+          "fib_236": 57385.6,
+          "fib_382": 52806.7,
+          "fib_500": 49105.9,
+          "fib_618": 45405.2,
+          "fib_ext_1272": 73317.7,
+          "fib_ext_1618": 84169.1,
+          "zone": "Shallow Pullback (0\u201323.6%)"
+        },
+        "time": {
+          "next_run_window": "Jan 2028 \u2013 Aug 2029",
+          "fib_time_ratio": 1.0,
+          "in_fib_turn_window": true,
+          "projected_windows": [
+            {
+              "ratio": 0.382,
+              "label": "Fib 0.382",
+              "date": "Feb 2024",
+              "months_away": -34
+            },
+            {
+              "ratio": 0.5,
+              "label": "Fib 0.500",
+              "date": "Aug 2024",
+              "months_away": -28
+            },
+            {
+              "ratio": 0.618,
+              "label": "Fib 0.618",
+              "date": "Mar 2025",
+              "months_away": -21
+            },
+            {
+              "ratio": 1.0,
+              "label": "Fib 1.000",
+              "date": "Nov 2026",
+              "months_away": -1
+            },
+            {
+              "ratio": 1.272,
+              "label": "Fib 1.272",
+              "date": "Jan 2028",
+              "months_away": 13
+            },
+            {
+              "ratio": 1.618,
+              "label": "Fib 1.618",
+              "date": "Aug 2029",
+              "months_away": 32
+            }
+          ]
         }
       }
     },
@@ -735,7 +1057,7 @@
       "name": "Automotive & Mobility",
       "nse_index": "^CNXAUTO",
       "nse_index_name": "Nifty Auto",
-      "readiness_score": 43.4,
+      "readiness_score": 61.8,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
         "stock_count": 52,
@@ -743,9 +1065,9 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 5.8,
-        "quality_score": 41.2,
-        "quality_grade": "C",
+        "bullish_pct": 25.0,
+        "quality_score": 45.0,
+        "quality_grade": "B",
         "top_stocks": [
           {
             "symbol": "ACGL",
@@ -753,7 +1075,7 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1652.1
+            "last_price": 1640.3
           },
           {
             "symbol": "AEQUS",
@@ -761,7 +1083,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 219.48
+            "last_price": 228.43
           },
           {
             "symbol": "APOLLOTYRE",
@@ -769,15 +1091,15 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 462.5
+            "last_price": 442.25
           },
           {
             "symbol": "ASAL",
             "name": "Automotive Stampings and Assemblies Limited",
-            "verdict": "HOLD",
+            "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 438.2
+            "last_price": 414.95
           },
           {
             "symbol": "ASHOKLEY",
@@ -785,164 +1107,298 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 152.3
+            "last_price": 147.68
           }
         ]
       },
+      "patterns": {
+        "rrg": {
+          "quadrant": "LAGGING",
+          "rs_ratio": 96.62,
+          "rs_momentum": 99.87
+        },
+        "squeeze": {
+          "active": true,
+          "bb_width_pct": 3.95,
+          "label": "COILED SQUEEZE"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 25.0,
+          "label": "WEAK"
+        },
+        "index_patterns": []
+      },
       "trend": {
-        "index_available": false,
-        "index_level": null,
-        "nse_start_year": null,
-        "ret_1m": null,
-        "ret_3m": null,
-        "ret_6m": null,
-        "ret_1y": null,
-        "ret_3y": null,
-        "rs_3m_vs_nifty": null,
-        "rs_6m_vs_nifty": null,
-        "above_50dma": null,
-        "above_200dma": null,
-        "rsi_14": null,
-        "trend_regime": "NO INDEX DATA"
+        "index_available": true,
+        "index_level": 28268.2,
+        "nse_start_year": 2011,
+        "ret_1m": 1.8,
+        "ret_3m": 5.65,
+        "ret_6m": 5.12,
+        "ret_1y": 1.18,
+        "ret_3y": 69.79,
+        "rs_3m_vs_nifty": -4.63,
+        "rs_6m_vs_nifty": -1.16,
+        "above_50dma": true,
+        "above_200dma": true,
+        "rsi_14": 51.0,
+        "trend_regime": "UPTREND"
       },
       "cycle": {
-        "phase": "Unknown",
-        "months_from_trough": null,
-        "months_from_peak": null,
+        "phase": "Mid Expansion",
+        "months_from_trough": 57,
+        "months_from_peak": 4,
         "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
           "years_covered": 100,
           "start_year": 1926,
           "end_year": 2026,
-          "avg_cycle_years": 5.8,
-          "avg_expansion_months": 45,
-          "avg_contraction_months": 25,
-          "avg_bull_gain_pct": 160.0,
-          "cagr_100y_pct": 9.8,
+          "avg_cycle_years": 3.7,
+          "avg_expansion_months": 32,
+          "avg_contraction_months": 12,
+          "avg_bull_gain_pct": 123.4,
+          "cagr_100y_pct": 10.71,
           "best_months": [
+            "Jul",
             "Apr",
-            "Oct",
-            "Nov",
-            "Dec"
+            "Jan",
+            "Aug"
           ],
-          "live_100y_loaded": false
+          "live_100y_loaded": true
         }
       },
       "fibonacci": {
-        "price": null,
+        "price": {
+          "swing_low": 10552.1,
+          "swing_low_date": "Mar 2022",
+          "swing_high": 28841.5,
+          "swing_high_date": "Aug 2026",
+          "retrace_from_high_pct": 3.1,
+          "fib_236": 24525.2,
+          "fib_382": 21854.9,
+          "fib_500": 19696.8,
+          "fib_618": 17538.7,
+          "fib_ext_1272": 33816.2,
+          "fib_ext_1618": 40144.3,
+          "zone": "Near Cycle High (Breakout Zone)"
+        },
         "time": {
-          "next_run_window": "~Apr\u2013Dec (Seasonal)",
+          "next_run_window": "RUNNING NOW",
           "fib_time_ratio": null,
           "in_fib_turn_window": false,
-          "projected_windows": []
+          "projected_windows": [
+            {
+              "ratio": 0.382,
+              "label": "Fib 0.382",
+              "date": "Nov 2023",
+              "months_away": -37
+            },
+            {
+              "ratio": 0.5,
+              "label": "Fib 0.500",
+              "date": "May 2024",
+              "months_away": -31
+            },
+            {
+              "ratio": 0.618,
+              "label": "Fib 0.618",
+              "date": "Dec 2024",
+              "months_away": -24
+            },
+            {
+              "ratio": 1.0,
+              "label": "Fib 1.000",
+              "date": "Aug 2026",
+              "months_away": -4
+            },
+            {
+              "ratio": 1.272,
+              "label": "Fib 1.272",
+              "date": "Oct 2027",
+              "months_away": 10
+            },
+            {
+              "ratio": 1.618,
+              "label": "Fib 1.618",
+              "date": "May 2029",
+              "months_away": 29
+            }
+          ]
         }
       }
     },
     {
-      "id": "energy_power",
-      "name": "Energy, Oil & Power",
-      "nse_index": "^CNXENERGY",
-      "nse_index_name": "Nifty Energy",
-      "readiness_score": 43.4,
-      "outlook": "BASE BUILDING \u2014 WATCH",
+      "id": "defence_aero",
+      "name": "Aerospace & Defence",
+      "nse_index": "^CNXINFRA",
+      "nse_index_name": "Nifty Infra (Proxy)",
+      "readiness_score": 58.7,
+      "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
       "quality": {
-        "stock_count": 107,
-        "analyzed_count": 107,
+        "stock_count": 18,
+        "analyzed_count": 18,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 5.6,
-        "quality_score": 41.1,
-        "quality_grade": "C",
+        "bullish_pct": 38.9,
+        "quality_score": 47.8,
+        "quality_grade": "B",
         "top_stocks": [
           {
-            "symbol": "ACMESOLAR",
-            "name": "Acme Solar Holdings Limited",
+            "symbol": "AEROENTER",
+            "name": "Aeroflex Enterprises Limited",
+            "verdict": "ACCUMULATE",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 129.5
+          },
+          {
+            "symbol": "AEROFLEX",
+            "name": "Aeroflex Industries Limited",
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 405.3
+            "last_price": 475.45
           },
           {
-            "symbol": "ADANIENSOL",
-            "name": "Adani Energy Solutions Ltd.",
-            "verdict": "SELL",
+            "symbol": "AERONEU",
+            "name": "Aeroflex Neu Limited",
+            "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1327.1
+            "last_price": 102.03
           },
           {
-            "symbol": "ADANIENT",
-            "name": "Adani Enterprises Limited",
-            "verdict": "SELL",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 2423.9
-          },
-          {
-            "symbol": "ADANIGREEN",
-            "name": "Adani Green Energy Ltd.",
-            "verdict": "SELL",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 1131.5
-          },
-          {
-            "symbol": "ADANIPOWER",
-            "name": "Adani Power Ltd.",
+            "symbol": "AEROPLANE",
+            "name": "Amir Chand Jagdish Kumar (Exports) Limited",
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 191.58
+            "last_price": 285.05
+          },
+          {
+            "symbol": "APOLLO",
+            "name": "Apollo Micro Systems Limited",
+            "verdict": "SELL",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 418.3
           }
         ]
       },
+      "patterns": {
+        "rrg": {
+          "quadrant": "LAGGING",
+          "rs_ratio": 96.63,
+          "rs_momentum": 97.72
+        },
+        "squeeze": {
+          "active": false,
+          "bb_width_pct": 5.2,
+          "label": "NORMAL"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 38.9,
+          "label": "WEAK"
+        },
+        "index_patterns": []
+      },
       "trend": {
-        "index_available": false,
-        "index_level": null,
-        "nse_start_year": null,
-        "ret_1m": null,
-        "ret_3m": null,
-        "ret_6m": null,
-        "ret_1y": null,
-        "ret_3y": null,
-        "rs_3m_vs_nifty": null,
-        "rs_6m_vs_nifty": null,
-        "above_50dma": null,
-        "above_200dma": null,
-        "rsi_14": null,
-        "trend_regime": "NO INDEX DATA"
+        "index_available": true,
+        "index_level": 9274.4,
+        "nse_start_year": 2010,
+        "ret_1m": -3.04,
+        "ret_3m": 4.08,
+        "ret_6m": -1.62,
+        "ret_1y": -2.79,
+        "ret_3y": 45.07,
+        "rs_3m_vs_nifty": -6.2,
+        "rs_6m_vs_nifty": -7.9,
+        "above_50dma": true,
+        "above_200dma": true,
+        "rsi_14": 34.5,
+        "trend_regime": "UPTREND"
       },
       "cycle": {
-        "phase": "Unknown",
-        "months_from_trough": null,
-        "months_from_peak": null,
+        "phase": "Late Expansion",
+        "months_from_trough": 54,
+        "months_from_peak": 1,
         "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
           "years_covered": 100,
           "start_year": 1926,
           "end_year": 2026,
-          "avg_cycle_years": 6.2,
-          "avg_expansion_months": 48,
-          "avg_contraction_months": 26,
-          "avg_bull_gain_pct": 142.0,
-          "cagr_100y_pct": 10.2,
+          "avg_cycle_years": 4.8,
+          "avg_expansion_months": 45,
+          "avg_contraction_months": 12,
+          "avg_bull_gain_pct": 181.3,
+          "cagr_100y_pct": 10.52,
           "best_months": [
-            "Apr",
-            "Oct",
             "Nov",
-            "Dec"
+            "Dec",
+            "Jul",
+            "Jan"
           ],
-          "live_100y_loaded": false
+          "live_100y_loaded": true
         }
       },
       "fibonacci": {
-        "price": null,
+        "price": {
+          "swing_low": 4619.8,
+          "swing_low_date": "Jun 2022",
+          "swing_high": 9683.0,
+          "swing_high_date": "Nov 2026",
+          "retrace_from_high_pct": 8.1,
+          "fib_236": 8488.1,
+          "fib_382": 7748.9,
+          "fib_500": 7151.4,
+          "fib_618": 6553.9,
+          "fib_ext_1272": 11060.2,
+          "fib_ext_1618": 12812.1,
+          "zone": "Shallow Pullback (0\u201323.6%)"
+        },
         "time": {
-          "next_run_window": "~Apr\u2013Dec (Seasonal)",
-          "fib_time_ratio": null,
-          "in_fib_turn_window": false,
-          "projected_windows": []
+          "next_run_window": "Jan 2028 \u2013 Aug 2029",
+          "fib_time_ratio": 1.0,
+          "in_fib_turn_window": true,
+          "projected_windows": [
+            {
+              "ratio": 0.382,
+              "label": "Fib 0.382",
+              "date": "Feb 2024",
+              "months_away": -34
+            },
+            {
+              "ratio": 0.5,
+              "label": "Fib 0.500",
+              "date": "Aug 2024",
+              "months_away": -28
+            },
+            {
+              "ratio": 0.618,
+              "label": "Fib 0.618",
+              "date": "Mar 2025",
+              "months_away": -21
+            },
+            {
+              "ratio": 1.0,
+              "label": "Fib 1.000",
+              "date": "Nov 2026",
+              "months_away": -1
+            },
+            {
+              "ratio": 1.272,
+              "label": "Fib 1.272",
+              "date": "Jan 2028",
+              "months_away": 13
+            },
+            {
+              "ratio": 1.618,
+              "label": "Fib 1.618",
+              "date": "Aug 2029",
+              "months_away": 32
+            }
+          ]
         }
       }
     },
@@ -951,16 +1407,16 @@
       "name": "Infrastructure & Capital Goods",
       "nse_index": "^CNXINFRA",
       "nse_index_name": "Nifty Infra",
-      "readiness_score": 43.3,
-      "outlook": "BASE BUILDING \u2014 WATCH",
+      "readiness_score": 56.9,
+      "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
       "quality": {
-        "stock_count": 158,
-        "analyzed_count": 158,
+        "stock_count": 160,
+        "analyzed_count": 160,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 3.8,
-        "quality_score": 40.8,
+        "bullish_pct": 12.5,
+        "quality_score": 42.5,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -969,15 +1425,15 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 13.08
+            "last_price": 13.36
           },
           {
             "symbol": "ABB",
             "name": "ABB India Limited",
-            "verdict": "ACCUMULATE",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 7448.0
+            "last_price": 7540.0
           },
           {
             "symbol": "ABREL",
@@ -985,7 +1441,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1237.9
+            "last_price": 1262.9
           },
           {
             "symbol": "ACE",
@@ -993,7 +1449,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1321.8
+            "last_price": 1342.6
           },
           {
             "symbol": "ACL",
@@ -1001,56 +1457,298 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 38.15
+            "last_price": 38.39
           }
         ]
       },
+      "patterns": {
+        "rrg": {
+          "quadrant": "LAGGING",
+          "rs_ratio": 96.63,
+          "rs_momentum": 97.72
+        },
+        "squeeze": {
+          "active": false,
+          "bb_width_pct": 5.2,
+          "label": "NORMAL"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 12.5,
+          "label": "WEAK"
+        },
+        "index_patterns": []
+      },
       "trend": {
-        "index_available": false,
-        "index_level": null,
-        "nse_start_year": null,
-        "ret_1m": null,
-        "ret_3m": null,
-        "ret_6m": null,
-        "ret_1y": null,
-        "ret_3y": null,
-        "rs_3m_vs_nifty": null,
-        "rs_6m_vs_nifty": null,
-        "above_50dma": null,
-        "above_200dma": null,
-        "rsi_14": null,
-        "trend_regime": "NO INDEX DATA"
+        "index_available": true,
+        "index_level": 9274.4,
+        "nse_start_year": 2010,
+        "ret_1m": -3.04,
+        "ret_3m": 4.08,
+        "ret_6m": -1.62,
+        "ret_1y": -2.79,
+        "ret_3y": 45.07,
+        "rs_3m_vs_nifty": -6.2,
+        "rs_6m_vs_nifty": -7.9,
+        "above_50dma": true,
+        "above_200dma": true,
+        "rsi_14": 34.5,
+        "trend_regime": "UPTREND"
       },
       "cycle": {
-        "phase": "Unknown",
-        "months_from_trough": null,
-        "months_from_peak": null,
+        "phase": "Late Expansion",
+        "months_from_trough": 54,
+        "months_from_peak": 1,
         "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
           "years_covered": 100,
           "start_year": 1926,
           "end_year": 2026,
-          "avg_cycle_years": 6.8,
-          "avg_expansion_months": 54,
-          "avg_contraction_months": 28,
-          "avg_bull_gain_pct": 170.0,
-          "cagr_100y_pct": 10.4,
+          "avg_cycle_years": 4.8,
+          "avg_expansion_months": 45,
+          "avg_contraction_months": 12,
+          "avg_bull_gain_pct": 181.3,
+          "cagr_100y_pct": 10.52,
           "best_months": [
-            "Apr",
             "Nov",
             "Dec",
+            "Jul",
             "Jan"
           ],
-          "live_100y_loaded": false
+          "live_100y_loaded": true
         }
       },
       "fibonacci": {
-        "price": null,
+        "price": {
+          "swing_low": 4619.8,
+          "swing_low_date": "Jun 2022",
+          "swing_high": 9683.0,
+          "swing_high_date": "Nov 2026",
+          "retrace_from_high_pct": 8.1,
+          "fib_236": 8488.1,
+          "fib_382": 7748.9,
+          "fib_500": 7151.4,
+          "fib_618": 6553.9,
+          "fib_ext_1272": 11060.2,
+          "fib_ext_1618": 12812.1,
+          "zone": "Shallow Pullback (0\u201323.6%)"
+        },
         "time": {
-          "next_run_window": "~Apr\u2013Jan (Seasonal)",
-          "fib_time_ratio": null,
-          "in_fib_turn_window": false,
-          "projected_windows": []
+          "next_run_window": "Jan 2028 \u2013 Aug 2029",
+          "fib_time_ratio": 1.0,
+          "in_fib_turn_window": true,
+          "projected_windows": [
+            {
+              "ratio": 0.382,
+              "label": "Fib 0.382",
+              "date": "Feb 2024",
+              "months_away": -34
+            },
+            {
+              "ratio": 0.5,
+              "label": "Fib 0.500",
+              "date": "Aug 2024",
+              "months_away": -28
+            },
+            {
+              "ratio": 0.618,
+              "label": "Fib 0.618",
+              "date": "Mar 2025",
+              "months_away": -21
+            },
+            {
+              "ratio": 1.0,
+              "label": "Fib 1.000",
+              "date": "Nov 2026",
+              "months_away": -1
+            },
+            {
+              "ratio": 1.272,
+              "label": "Fib 1.272",
+              "date": "Jan 2028",
+              "months_away": 13
+            },
+            {
+              "ratio": 1.618,
+              "label": "Fib 1.618",
+              "date": "Aug 2029",
+              "months_away": 32
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "energy_power",
+      "name": "Energy, Oil & Power",
+      "nse_index": "^CNXENERGY",
+      "nse_index_name": "Nifty Energy",
+      "readiness_score": 51.7,
+      "outlook": "BASE BUILDING \u2014 WATCH",
+      "quality": {
+        "stock_count": 106,
+        "analyzed_count": 106,
+        "avg_fundamental": null,
+        "avg_technical": null,
+        "avg_composite": null,
+        "bullish_pct": 9.4,
+        "quality_score": 41.9,
+        "quality_grade": "C",
+        "top_stocks": [
+          {
+            "symbol": "ACMESOLAR",
+            "name": "Acme Solar Holdings Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 407.8
+          },
+          {
+            "symbol": "ADANIENSOL",
+            "name": "Adani Energy Solutions Ltd.",
+            "verdict": "SELL",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 1313.0
+          },
+          {
+            "symbol": "ADANIENT",
+            "name": "Adani Enterprises Limited",
+            "verdict": "SELL",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 2401.7
+          },
+          {
+            "symbol": "ADANIGREEN",
+            "name": "Adani Green Energy Ltd.",
+            "verdict": "SELL",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 1112.8
+          },
+          {
+            "symbol": "ADANIPOWER",
+            "name": "Adani Power Ltd.",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 191.52
+          }
+        ]
+      },
+      "patterns": {
+        "rrg": {
+          "quadrant": "LAGGING",
+          "rs_ratio": 92.64,
+          "rs_momentum": 97.17
+        },
+        "squeeze": {
+          "active": false,
+          "bb_width_pct": 4.12,
+          "label": "NORMAL"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 9.4,
+          "label": "WEAK"
+        },
+        "index_patterns": []
+      },
+      "trend": {
+        "index_available": true,
+        "index_level": 36415.9,
+        "nse_start_year": 2011,
+        "ret_1m": -2.05,
+        "ret_3m": -1.97,
+        "ret_6m": -8.77,
+        "ret_1y": 4.13,
+        "ret_3y": 28.44,
+        "rs_3m_vs_nifty": -12.25,
+        "rs_6m_vs_nifty": -15.05,
+        "above_50dma": false,
+        "above_200dma": false,
+        "rsi_14": 40.4,
+        "trend_regime": "BASE BUILDING"
+      },
+      "cycle": {
+        "phase": "Contraction",
+        "months_from_trough": 46,
+        "months_from_peak": 29,
+        "history_100y": {
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
+          "years_covered": 100,
+          "start_year": 1926,
+          "end_year": 2026,
+          "avg_cycle_years": 5.5,
+          "avg_expansion_months": 55,
+          "avg_contraction_months": 11,
+          "avg_bull_gain_pct": 112.9,
+          "cagr_100y_pct": 10.68,
+          "best_months": [
+            "Apr",
+            "Mar",
+            "Jul",
+            "Nov"
+          ],
+          "live_100y_loaded": true
+        }
+      },
+      "fibonacci": {
+        "price": {
+          "swing_low": 21682.2,
+          "swing_low_date": "Feb 2023",
+          "swing_high": 44086.8,
+          "swing_high_date": "Jul 2024",
+          "retrace_from_high_pct": 34.2,
+          "fib_236": 38799.3,
+          "fib_382": 35528.3,
+          "fib_500": 32884.5,
+          "fib_618": 30240.8,
+          "fib_ext_1272": 50180.8,
+          "fib_ext_1618": 57932.8,
+          "zone": "Healthy Fib Retrace (23.6\u201338.2%)"
+        },
+        "time": {
+          "next_run_window": "INFLECTION NOW (Fib 1.618)",
+          "fib_time_ratio": 1.618,
+          "in_fib_turn_window": true,
+          "projected_windows": [
+            {
+              "ratio": 0.382,
+              "label": "Fib 0.382",
+              "date": "Jan 2025",
+              "months_away": -23
+            },
+            {
+              "ratio": 0.5,
+              "label": "Fib 0.500",
+              "date": "Mar 2025",
+              "months_away": -21
+            },
+            {
+              "ratio": 0.618,
+              "label": "Fib 0.618",
+              "date": "Jun 2025",
+              "months_away": -18
+            },
+            {
+              "ratio": 1.0,
+              "label": "Fib 1.000",
+              "date": "Dec 2025",
+              "months_away": -12
+            },
+            {
+              "ratio": 1.272,
+              "label": "Fib 1.272",
+              "date": "May 2026",
+              "months_away": -7
+            },
+            {
+              "ratio": 1.618,
+              "label": "Fib 1.618",
+              "date": "Nov 2026",
+              "months_away": -1
+            }
+          ]
         }
       }
     },
@@ -1059,7 +1757,7 @@
       "name": "Chemicals & Materials",
       "nse_index": "^CNXCOMMODITIES",
       "nse_index_name": "Nifty Commodities",
-      "readiness_score": 43.3,
+      "readiness_score": 44.3,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
         "stock_count": 79,
@@ -1067,8 +1765,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 3.8,
-        "quality_score": 40.8,
+        "bullish_pct": 19.0,
+        "quality_score": 43.8,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -1077,7 +1775,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 552.4
+            "last_price": 554.8
           },
           {
             "symbol": "ACUTAAS",
@@ -1085,7 +1783,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 4205.0
+            "last_price": 4208.0
           },
           {
             "symbol": "AETHER",
@@ -1093,7 +1791,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1922.2
+            "last_price": 1993.9
           },
           {
             "symbol": "ALKYLAMINE",
@@ -1101,7 +1799,7 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1470.5
+            "last_price": 1456.3
           },
           {
             "symbol": "APCOTEXIND",
@@ -1109,9 +1807,26 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 515.9
+            "last_price": 497.65
           }
         ]
+      },
+      "patterns": {
+        "rrg": {
+          "quadrant": "NEUTRAL",
+          "rs_ratio": null,
+          "rs_momentum": null
+        },
+        "squeeze": {
+          "active": false,
+          "bb_width_pct": null,
+          "label": "NORMAL"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 19.0,
+          "label": "WEAK"
+        },
+        "index_patterns": []
       },
       "trend": {
         "index_available": false,
@@ -1134,28 +1849,28 @@
         "months_from_trough": null,
         "months_from_peak": null,
         "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
           "years_covered": 100,
           "start_year": 1926,
           "end_year": 2026,
-          "avg_cycle_years": 5.5,
-          "avg_expansion_months": 42,
-          "avg_contraction_months": 24,
-          "avg_bull_gain_pct": 152.0,
-          "cagr_100y_pct": 10.7,
+          "avg_cycle_years": 5.8,
+          "avg_expansion_months": 58,
+          "avg_contraction_months": 12,
+          "avg_bull_gain_pct": 114.0,
+          "cagr_100y_pct": 10.48,
           "best_months": [
-            "Apr",
-            "Jul",
+            "Dec",
             "Nov",
-            "Dec"
+            "Apr",
+            "Jul"
           ],
-          "live_100y_loaded": false
+          "live_100y_loaded": true
         }
       },
       "fibonacci": {
         "price": null,
         "time": {
-          "next_run_window": "~Apr\u2013Dec (Seasonal)",
+          "next_run_window": "~Dec\u2013Jul (Seasonal)",
           "fib_time_ratio": null,
           "in_fib_turn_window": false,
           "projected_windows": []
@@ -1167,7 +1882,7 @@
       "name": "Media & Telecommunications",
       "nse_index": "^CNXMEDIA",
       "nse_index_name": "Nifty Media",
-      "readiness_score": 43.2,
+      "readiness_score": 44.0,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
         "stock_count": 28,
@@ -1175,25 +1890,25 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 3.6,
-        "quality_score": 40.7,
+        "bullish_pct": 14.3,
+        "quality_score": 42.9,
         "quality_grade": "C",
         "top_stocks": [
           {
             "symbol": "AMAGI",
             "name": "Amagi Media Labs Limited",
-            "verdict": "HOLD",
+            "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 560.65
+            "last_price": 542.3
           },
           {
             "symbol": "BAGFILMS",
             "name": "B.A.G Films and Media Limited",
-            "verdict": "HOLD",
+            "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 3.8
+            "last_price": 3.63
           },
           {
             "symbol": "BALAJITELE",
@@ -1201,7 +1916,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 92.89
+            "last_price": 91.75
           },
           {
             "symbol": "BHARTIARTL",
@@ -1209,7 +1924,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 2000.0
+            "last_price": 2020.8
           },
           {
             "symbol": "BRIGHTOUTD",
@@ -1217,9 +1932,26 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 340.75
+            "last_price": 340.0
           }
         ]
+      },
+      "patterns": {
+        "rrg": {
+          "quadrant": "NEUTRAL",
+          "rs_ratio": null,
+          "rs_momentum": null
+        },
+        "squeeze": {
+          "active": false,
+          "bb_width_pct": null,
+          "label": "NORMAL"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 14.3,
+          "label": "WEAK"
+        },
+        "index_patterns": []
       },
       "trend": {
         "index_available": false,
@@ -1242,31 +1974,206 @@
         "months_from_trough": null,
         "months_from_peak": null,
         "history_100y": {
-          "source": "Calibrated 100Y Secular Prior (Offline Fallback)",
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
           "years_covered": 100,
           "start_year": 1926,
           "end_year": 2026,
-          "avg_cycle_years": 6.0,
-          "avg_expansion_months": 44,
-          "avg_contraction_months": 28,
-          "avg_bull_gain_pct": 128.0,
-          "cagr_100y_pct": 9.6,
+          "avg_cycle_years": 7.8,
+          "avg_expansion_months": 75,
+          "avg_contraction_months": 18,
+          "avg_bull_gain_pct": 122.5,
+          "cagr_100y_pct": 8.62,
           "best_months": [
-            "Oct",
-            "Nov",
+            "Jan",
             "Dec",
-            "Jan"
+            "Nov",
+            "Aug"
           ],
-          "live_100y_loaded": false
+          "live_100y_loaded": true
         }
       },
       "fibonacci": {
         "price": null,
         "time": {
-          "next_run_window": "~Oct\u2013Jan (Seasonal)",
+          "next_run_window": "~Jan\u2013Aug (Seasonal)",
           "fib_time_ratio": null,
           "in_fib_turn_window": false,
           "projected_windows": []
+        }
+      }
+    },
+    {
+      "id": "metals_mining",
+      "name": "Metals & Mining",
+      "nse_index": "^CNXMETAL",
+      "nse_index_name": "Nifty Metal",
+      "readiness_score": 38.0,
+      "outlook": "WAIT FOR FIB SUPPORT",
+      "quality": {
+        "stock_count": 74,
+        "analyzed_count": 74,
+        "avg_fundamental": null,
+        "avg_technical": null,
+        "avg_composite": null,
+        "bullish_pct": 14.9,
+        "quality_score": 43.0,
+        "quality_grade": "C",
+        "top_stocks": [
+          {
+            "symbol": "3MINDIA",
+            "name": "3M India Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 27720.0
+          },
+          {
+            "symbol": "AEGISVOPAK",
+            "name": "Aegis Vopak Terminals Limited",
+            "verdict": "ACCUMULATE",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 311.9
+          },
+          {
+            "symbol": "AMNPLST",
+            "name": "Amines & Plasticizers Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 141.7
+          },
+          {
+            "symbol": "AONESTEELS",
+            "name": "A-One Steels India Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 562.0
+          },
+          {
+            "symbol": "ATL",
+            "name": "Allcargo Terminals Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 24.12
+          }
+        ]
+      },
+      "patterns": {
+        "rrg": {
+          "quadrant": "LAGGING",
+          "rs_ratio": 88.3,
+          "rs_momentum": 92.31
+        },
+        "squeeze": {
+          "active": false,
+          "bb_width_pct": 6.77,
+          "label": "NORMAL"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 14.9,
+          "label": "WEAK"
+        },
+        "index_patterns": []
+      },
+      "trend": {
+        "index_available": true,
+        "index_level": 11635.0,
+        "nse_start_year": 2011,
+        "ret_1m": -7.15,
+        "ret_3m": -8.16,
+        "ret_6m": -9.68,
+        "ret_1y": 12.52,
+        "ret_3y": 71.29,
+        "rs_3m_vs_nifty": -18.44,
+        "rs_6m_vs_nifty": -15.96,
+        "above_50dma": false,
+        "above_200dma": false,
+        "rsi_14": 37.2,
+        "trend_regime": "DOWNTREND"
+      },
+      "cycle": {
+        "phase": "Contraction",
+        "months_from_trough": 54,
+        "months_from_peak": 7,
+        "history_100y": {
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
+          "years_covered": 100,
+          "start_year": 1926,
+          "end_year": 2026,
+          "avg_cycle_years": 4.7,
+          "avg_expansion_months": 43,
+          "avg_contraction_months": 13,
+          "avg_bull_gain_pct": 120.4,
+          "cagr_100y_pct": 8.13,
+          "best_months": [
+            "Jan",
+            "Nov",
+            "Jul",
+            "Dec"
+          ],
+          "live_100y_loaded": true
+        }
+      },
+      "fibonacci": {
+        "price": {
+          "swing_low": 4660.9,
+          "swing_low_date": "Jun 2022",
+          "swing_high": 13441.0,
+          "swing_high_date": "May 2026",
+          "retrace_from_high_pct": 20.6,
+          "fib_236": 11368.9,
+          "fib_382": 10087.0,
+          "fib_500": 9050.9,
+          "fib_618": 8014.9,
+          "fib_ext_1272": 15829.1,
+          "fib_ext_1618": 18867.0,
+          "zone": "Shallow Pullback (0\u201323.6%)"
+        },
+        "time": {
+          "next_run_window": "Nov 2027 \u2013 May 2028",
+          "fib_time_ratio": null,
+          "in_fib_turn_window": false,
+          "projected_windows": [
+            {
+              "ratio": 0.382,
+              "label": "Fib 0.382",
+              "date": "Nov 2027",
+              "months_away": 11
+            },
+            {
+              "ratio": 0.5,
+              "label": "Fib 0.500",
+              "date": "May 2028",
+              "months_away": 17
+            },
+            {
+              "ratio": 0.618,
+              "label": "Fib 0.618",
+              "date": "Oct 2028",
+              "months_away": 22
+            },
+            {
+              "ratio": 1.0,
+              "label": "Fib 1.000",
+              "date": "Apr 2030",
+              "months_away": 40
+            },
+            {
+              "ratio": 1.272,
+              "label": "Fib 1.272",
+              "date": "May 2031",
+              "months_away": 53
+            },
+            {
+              "ratio": 1.618,
+              "label": "Fib 1.618",
+              "date": "Sep 2032",
+              "months_away": 69
+            }
+          ]
         }
       }
     }

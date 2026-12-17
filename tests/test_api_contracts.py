@@ -48,6 +48,8 @@ class ApiContractAndParityTests(unittest.TestCase):
             ("/api/accuracy", dict),
             ("/api/events", (list, dict)),
             ("/api/catalysts/early-warning", (list, dict)),
+            ("/api/sector-cycles", dict),
+            ("/api/command-center", dict),
         ]
 
         for path, expected_type in endpoints:

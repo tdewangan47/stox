@@ -8,7 +8,7 @@ Key Features:
 - Fetches all active 'EQ' series equities from official NSE archives or Kite public instruments.
 - Saves exclusively to `symbols_nse_catalog.json` — strictly protecting user's curated `symbols.json`.
 - Provides offline fallback covering all major NIFTY 500 / liquid equities.
-- Exposes clean APIs for `main.py`, `run_analysis.ps1`, and historical sync engines.
+- Exposes clean APIs for `main.py`, `stox.py`, and historical sync engines.
 """
 
 import os

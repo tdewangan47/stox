@@ -288,6 +288,11 @@ class Scheduler:
             with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
                 list(pool.map(_fetch_news, symbols))
             try:
+                from tools.catalyst_early_warning import CatalystEarlyWarningEngine
+                CatalystEarlyWarningEngine(cache_manager=self.cache).scan_and_store()
+            except Exception as e:
+                print(f"⚠️ [Scheduler] premarket catalyst scan warning: {type(e).__name__}: {e}", flush=True)
+            try:
                 from api.services import get_swing_5d_response
                 for u in ("midcap250", "curated"):
                     get_swing_5d_response(self.cache, universe=u, max_picks=5, include_backtest=False, force_refresh=True)
