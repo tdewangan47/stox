@@ -8,7 +8,6 @@ import { StockGridComponent } from './stock-grid.component';
 import { SidebarComponent } from './sidebar.component';
 import { AddSymbolModalComponent } from './add-symbol-modal.component';
 import { MacroCatalystsBannerComponent } from './macro-catalysts-banner.component';
-import { FundamentalPicksTableComponent } from './fundamental-picks-table.component';
 import { Stock } from '../../core/models/stock.model';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tree-dropdown.component';
@@ -20,7 +19,6 @@ import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tre
     CommonModule,
     SidebarComponent,
     MacroCatalystsBannerComponent,
-    FundamentalPicksTableComponent,
     StockGridComponent,
     AddSymbolModalComponent,
     TagTreeDropdownComponent
@@ -37,9 +35,6 @@ import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tre
       <div class="dashboard-main-flow">
         <!-- Upcoming Macro Catalysts Banner -->
         <app-macro-catalysts-banner></app-macro-catalysts-banner>
-
-        <!-- Top 10 Fundamental Picks Table -->
-        <app-fundamental-picks-table></app-fundamental-picks-table>
 
         <!-- Grid Header Bar -->
         <div class="grid-header">

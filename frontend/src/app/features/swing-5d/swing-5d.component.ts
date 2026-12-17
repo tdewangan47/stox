@@ -12,9 +12,6 @@ import { CommonModule } from '@angular/common';
 import { ApiService, Swing5dPick, Swing5dResponse } from '../../core/services/api.service';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
-import { TriggerAlertsBannerComponent } from '../dashboard/trigger-alerts-banner.component';
-import { PreBreakoutRadarComponent } from '../dashboard/pre-breakout-radar.component';
-import { QuickPicksTableComponent } from '../dashboard/quick-picks-table.component';
 
 @Component({
   selector: 'app-swing-5d',
@@ -22,40 +19,31 @@ import { QuickPicksTableComponent } from '../dashboard/quick-picks-table.compone
   imports: [
     CommonModule,
     StoxGridComponent,
-    TriggerAlertsBannerComponent,
-    PreBreakoutRadarComponent,
-    QuickPicksTableComponent,
   ],
   template: `
-    <div class="swing5d-wrap">
-      <!-- Automated Trigger-Crossed Alerts -->
-      <app-trigger-alerts-banner></app-trigger-alerts-banner>
-
-      <!-- Today's Quick Picks -->
-      <app-quick-picks-table></app-quick-picks-table>
-
-      <!-- Pre-Breakout Bullish Radar (4-Week Projections) -->
-      <app-pre-breakout-radar></app-pre-breakout-radar>
-
+    <div class="stox-table-page">
       <!-- 5-Session Momentum Top 5 -->
       <div class="stox-banner-wrap">
         <div class="stox-banner-card stox-banner-card--emerald">
           <div class="stox-banner-header">
             <div class="stox-banner-title-block">
-              <div class="stox-banner-heading">
-                ⚡ 5-Session Momentum Top 5 (10%–15% Target Swing)
-              </div>
-              <div class="stox-banner-sub">
-                Stage-1 Quantitative Breakout + Stage-2 Deep Research Verification
-                @if (data(); as d) {
-                  <span> · As of {{ d.as_of_date || 'Latest' }} · Scanned {{ d.scanned_count }} stocks ({{ d.qualified_count }} qualified)</span>
-                }
+              <span class="stox-banner-icon">⚡</span>
+              <div>
+                <div class="stox-banner-heading">
+                  5-Session Momentum Top 5 (10%–15% Target Swing)
+                </div>
+                <div class="stox-banner-sub">
+                  Stage-1 Quantitative Breakout + Stage-2 Deep Research Verification
+                  @if (data(); as d) {
+                    <span> · As of {{ d.as_of_date || 'Latest' }} · Scanned {{ d.scanned_count }} stocks ({{ d.qualified_count }} qualified)</span>
+                  }
+                </div>
               </div>
             </div>
 
             <div class="stox-banner-controls">
               <select
-                class="universe-select"
+                class="stox-banner-select"
                 [value]="universe()"
                 (change)="onUniverseChange($event)"
                 title="Select stock universe"
@@ -258,23 +246,6 @@ import { QuickPicksTableComponent } from '../dashboard/quick-picks-table.compone
     </div>
   `,
   styles: [`
-    .swing5d-wrap {
-      padding: 10px 12px 16px 12px;
-      margin: 0;
-      width: 100%;
-      box-sizing: border-box;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-    .universe-select {
-      background: rgba(15, 23, 42, 0.8);
-      color: #e2e8f0;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-      border-radius: 6px;
-      padding: 5px 10px;
-      font-size: 0.75rem;
-    }
     .regime-strip {
       display: flex;
       flex-wrap: wrap;

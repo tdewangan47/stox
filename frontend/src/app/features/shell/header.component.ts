@@ -8,7 +8,23 @@ import { CommonModule } from '@angular/common';
 import { AppStore } from '../../core/stores/app.store';
 import { stocksStore, StockUniverse } from '../../core/stores/stocks.store';
 
-export type AppView = 'command-center' | 'watchlist' | 'screener' | 'swing5d' | 'sector' | 'sector-cycles' | 'catalysts' | 'tags' | 'history' | 'stats' | 'manage-stocks';
+export type AppView =
+  | 'command-center'
+  | 'watchlist'
+  | 'screener'
+  | 'swing5d'
+  | 'table-triggers'
+  | 'table-btst-2pm'
+  | 'table-quick-picks'
+  | 'table-pre-breakout'
+  | 'table-fundamentals'
+  | 'sector'
+  | 'sector-cycles'
+  | 'catalysts'
+  | 'tags'
+  | 'history'
+  | 'stats'
+  | 'manage-stocks';
 
 @Component({
   selector: 'app-header',
@@ -44,10 +60,6 @@ export type AppView = 'command-center' | 'watchlist' | 'screener' | 'swing5d' | 
               <span>📋</span> All Stocks
               <span class="nav-badge" *ngIf="totalStocksCount() > 0">{{ totalStocksCount() }}</span>
             </button>
-            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'swing5d'" (click)="switchView('swing5d'); closeMenu()">
-              <span>🎯</span> Picks &amp; Triggers
-              <span class="nav-badge">10-15% SWING</span>
-            </button>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'sector-cycles'" (click)="switchView('sector-cycles'); closeMenu()">
               <span>🌀</span> Sector Cycles &amp; Quality
               <span class="nav-badge">100Y + FIB</span>
@@ -74,6 +86,48 @@ export type AppView = 'command-center' | 'watchlist' | 'screener' | 'swing5d' | 
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'stats'" (click)="switchView('stats'); closeMenu()">
               <span>📊</span> Statistics &amp; Logs
               <span class="nav-badge">DB + LOGS</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Separate Tables Dropdown -->
+        <div class="menu-dropdown">
+          <button
+            type="button"
+            class="header-btn menu-trigger"
+            [class.active-menu]="openMenu() === 'tables' || isTableView()"
+            (click)="toggleMenu('tables', $event)"
+            title="Switch dedicated stock tables"
+          >
+            <span>{{ activeTableLabel() }}</span> <span class="caret">▾</span>
+          </button>
+          <div class="dropdown-panel dropdown-panel-left" *ngIf="openMenu() === 'tables'">
+            <div class="dropdown-group-label">Trading &amp; Momentum Tables</div>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'table-btst-2pm'" (click)="switchView('table-btst-2pm'); closeMenu()">
+              <span>🕑</span> 2:00 PM Next-Day (BTST)
+              <span class="nav-badge">PRE-OPEN</span>
+            </button>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'table-triggers'" (click)="switchView('table-triggers'); closeMenu()">
+              <span>🔔</span> Trigger-Crossed Alerts
+              <span class="nav-badge">BREAKOUTS</span>
+            </button>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'table-quick-picks'" (click)="switchView('table-quick-picks'); closeMenu()">
+              <span>⚡</span> Today's Quick Picks
+              <span class="nav-badge">PATTERNS</span>
+            </button>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'table-pre-breakout'" (click)="switchView('table-pre-breakout'); closeMenu()">
+              <span>📡</span> Pre-Breakout Radar
+              <span class="nav-badge">4-WEEK PROJ</span>
+            </button>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'swing5d'" (click)="switchView('swing5d'); closeMenu()">
+              <span>🎯</span> 5-Session Momentum Top 5
+              <span class="nav-badge">10-15% SWING</span>
+            </button>
+            <div class="dropdown-divider"></div>
+            <div class="dropdown-group-label">Fundamental &amp; Quality Tables</div>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'table-fundamentals'" (click)="switchView('table-fundamentals'); closeMenu()">
+              <span>🏛️</span> Top 10 Fundamental Picks
+              <span class="nav-badge">QUALITY + VALUE</span>
             </button>
           </div>
         </div>
@@ -533,17 +587,52 @@ export class HeaderComponent implements OnInit {
   currentUniverse = stocksStore.activeUniverse;
   totalStocksCount = () => stocksStore.stocks().length;
   theme = signal<'dark' | 'light'>(HeaderComponent.readStoredTheme());
-  openMenu = signal<'views' | 'tools' | 'reports' | null>(null);
+  openMenu = signal<'views' | 'tables' | 'tools' | 'reports' | null>(null);
 
-  toggleMenu(menu: 'views' | 'tools' | 'reports', event: Event): void {
+  toggleMenu(menu: 'views' | 'tables' | 'tools' | 'reports', event: Event): void {
     event.stopPropagation();
     this.openMenu.set(this.openMenu() === menu ? null : menu);
+  }
+
+  isTableView(): boolean {
+    return (
+      this.activeView === 'swing5d' ||
+      this.activeView === 'table-triggers' ||
+      this.activeView === 'table-btst-2pm' ||
+      this.activeView === 'table-quick-picks' ||
+      this.activeView === 'table-pre-breakout' ||
+      this.activeView === 'table-fundamentals'
+    );
+  }
+
+  activeTableLabel(): string {
+    switch (this.activeView) {
+      case 'table-btst-2pm':
+        return '🕑 2:00 PM BTST';
+      case 'table-triggers':
+        return '🔔 Trigger Alerts';
+      case 'table-quick-picks':
+        return '⚡ Quick Picks';
+      case 'table-pre-breakout':
+        return '📡 Pre-Breakout';
+      case 'swing5d':
+        return '🎯 5D Swing Top 5';
+      case 'table-fundamentals':
+        return '🏛️ Fundamentals';
+      default:
+        return '📑 Tables';
+    }
   }
 
   activeViewLabel(): string {
     switch (this.activeView) {
       case 'swing5d':
-        return '🎯 Picks & Triggers';
+      case 'table-triggers':
+      case 'table-btst-2pm':
+      case 'table-quick-picks':
+      case 'table-pre-breakout':
+      case 'table-fundamentals':
+        return '📋 Views';
       case 'command-center':
         return '🧭 Today';
       case 'sector-cycles':

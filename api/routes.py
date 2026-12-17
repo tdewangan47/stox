@@ -827,6 +827,24 @@ async def catalyst_backtest(request: Request) -> Response:
         return _json_response({"error": str(e)}, status_code=500)
 
 
+async def btst_2pm(request: Request) -> Response:
+    """GET /api/btst-2pm: 2:00 PM IST Next-Day Momentum (BTST) scanner."""
+    try:
+        from api.services import get_btst_2pm_response
+        cache_mgr = _managers["cache_mgr"]
+        qp = request.query_params
+        universe = qp.get("universe", "midcap250").lower().strip()
+        try:
+            max_picks = int(qp.get("limit", "12") or "12")
+        except Exception:
+            max_picks = 12
+        refresh = str(qp.get("refresh", "0")).lower() in ("1", "true", "yes")
+        data = await asyncio.to_thread(get_btst_2pm_response, cache_mgr, universe, max_picks, refresh)
+        return _json_response(data)
+    except Exception as e:
+        return _json_response({"error": str(e), "picks": []}, status_code=500)
+
+
 async def swing_5d(request: Request) -> Response:
     """GET /api/swing-5d: Top 5 daily 5-session momentum setups + optional walk-forward backtest."""
     try:
@@ -992,6 +1010,7 @@ routes = [
     Route("/api/search-symbol", endpoint=search_symbol, methods=["GET"]),
     Route("/api/portfolio", endpoint=portfolio, methods=["GET"]),
     Route("/api/fundamental-picks", endpoint=fundamental_picks, methods=["GET"]),
+    Route("/api/btst-2pm", endpoint=btst_2pm, methods=["GET"]),
     Route("/api/swing-5d", endpoint=swing_5d, methods=["GET"]),
     Route("/api/signal-history", endpoint=signal_history, methods=["GET"]),
     Route("/api/macro-risk-shield", endpoint=macro_risk_shield, methods=["GET"]),

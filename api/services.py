@@ -1765,6 +1765,36 @@ def get_swing_5d_response(
     return res
 
 
+_btst_2pm_lock = threading.Lock()
+_btst_2pm_cache: Dict[tuple, Dict[str, Any]] = {}
+BTST_2PM_CACHE_SECONDS = 180  # 3-minute cache so 2:00 PM IST live window stays fresh
+
+
+def get_btst_2pm_response(
+    cache_mgr,
+    universe: str = "midcap250",
+    max_picks: int = 12,
+    force_refresh: bool = False,
+) -> Dict[str, Any]:
+    """Cached wrapper around tools.btst_2pm_engine.scan_btst_2pm_picks."""
+    u = str(universe or "midcap250").lower().strip()
+    mp = max(1, min(int(max_picks or 12), 25))
+    key = (u, mp)
+    now = time.time()
+
+    if not force_refresh:
+        with _btst_2pm_lock:
+            hit = _btst_2pm_cache.get(key)
+        if hit and (now - float(hit.get("ts") or 0.0)) < BTST_2PM_CACHE_SECONDS:
+            return dict(hit["data"])
+
+    from tools.btst_2pm_engine import scan_btst_2pm_picks
+    data = scan_btst_2pm_picks(cache_mgr, universe=u, max_picks=mp)
+    with _btst_2pm_lock:
+        _btst_2pm_cache[key] = {"ts": time.time(), "data": data}
+    return dict(data)
+
+
 _trigger_cross_lock = threading.Lock()
 _trigger_cross_cache: Dict[str, Dict[str, Any]] = {}
 TRIGGER_CROSS_CACHE_SECONDS = 300

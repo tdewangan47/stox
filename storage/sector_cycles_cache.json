@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T17:56:37.977150",
+  "generated_at": "2026-12-18T00:23:11.746221",
   "data_sources": {
     "stock_quality": "Local NSE Stock Summaries (Deterministic Scores)",
     "nse_indices": "NSE Sectoral Indices via Yahoo Finance (Max History)",
@@ -12,11 +12,11 @@
       "ticker": "^NSEI",
       "index_name": "Nifty 50",
       "available": true,
-      "level": 25495.75,
-      "prev_close": 25666.7,
-      "day_change_pts": -170.95,
-      "day_change_pct": -0.67,
-      "date": "2026-12-17",
+      "level": 25666.7,
+      "prev_close": 25900.6,
+      "day_change_pts": -233.9,
+      "day_change_pct": -0.9,
+      "date": "2026-12-16",
       "nifty_weight_pct": 0.0,
       "nifty_contribution_pts": null
     },
@@ -26,11 +26,11 @@
       "ticker": "^BSESN",
       "index_name": "BSE Sensex",
       "available": true,
-      "level": 83136.52,
-      "prev_close": 83537.32,
-      "day_change_pts": -400.8,
-      "day_change_pct": -0.48,
-      "date": "2026-12-17",
+      "level": 83537.32,
+      "prev_close": 84459.91,
+      "day_change_pts": -922.59,
+      "day_change_pct": -1.09,
+      "date": "2026-12-16",
       "nifty_weight_pct": 0.0,
       "nifty_contribution_pts": null
     },
@@ -40,17 +40,17 @@
       "ticker": "^NSEBANK",
       "index_name": "Nifty Bank",
       "available": true,
-      "level": 62963.8,
-      "prev_close": 63250.95,
-      "day_change_pts": -287.15,
-      "day_change_pct": -0.45,
-      "date": "2026-12-17",
+      "level": 63250.95,
+      "prev_close": 64081.75,
+      "day_change_pts": -830.8,
+      "day_change_pct": -1.3,
+      "date": "2026-12-16",
       "nifty_weight_pct": 34.0,
-      "nifty_contribution_pts": -39.3
+      "nifty_contribution_pts": -114.5
     },
-    "net_derived_nifty_pts": -121.7,
-    "advancing_sectors": 1,
-    "declining_sectors": 8,
+    "net_derived_nifty_pts": -244.6,
+    "advancing_sectors": 2,
+    "declining_sectors": 7,
     "sector_indices": [
       {
         "id": "banking_fin",
@@ -58,13 +58,13 @@
         "ticker": "^NSEBANK",
         "index_name": "Nifty Bank",
         "available": true,
-        "level": 62963.8,
-        "prev_close": 63250.95,
-        "day_change_pts": -287.15,
-        "day_change_pct": -0.45,
-        "date": "2026-12-17",
+        "level": 63250.95,
+        "prev_close": 64081.75,
+        "day_change_pts": -830.8,
+        "day_change_pct": -1.3,
+        "date": "2026-12-16",
         "nifty_weight_pct": 34.0,
-        "nifty_contribution_pts": -39.3
+        "nifty_contribution_pts": -114.5
       },
       {
         "id": "it_digital",
@@ -72,27 +72,13 @@
         "ticker": "^CNXIT",
         "index_name": "Nifty IT",
         "available": true,
-        "level": 32665.4,
-        "prev_close": 32949.8,
-        "day_change_pts": -284.4,
-        "day_change_pct": -0.86,
-        "date": "2026-12-17",
+        "level": 32949.8,
+        "prev_close": 33867.05,
+        "day_change_pts": -917.25,
+        "day_change_pct": -2.71,
+        "date": "2026-12-16",
         "nifty_weight_pct": 13.5,
-        "nifty_contribution_pts": -29.8
-      },
-      {
-        "id": "fmcg_consumer",
-        "sector_name": "FMCG & Consumer",
-        "ticker": "^CNXFMCG",
-        "index_name": "Nifty FMCG",
-        "available": true,
-        "level": 48214.1,
-        "prev_close": 48712.3,
-        "day_change_pts": -498.2,
-        "day_change_pct": -1.02,
-        "date": "2026-12-17",
-        "nifty_weight_pct": 8.5,
-        "nifty_contribution_pts": -22.3
+        "nifty_contribution_pts": -94.8
       },
       {
         "id": "auto_mobility",
@@ -100,13 +86,13 @@
         "ticker": "^CNXAUTO",
         "index_name": "Nifty Auto",
         "available": true,
-        "level": 28268.2,
-        "prev_close": 28539.8,
-        "day_change_pts": -271.6,
-        "day_change_pct": -0.95,
-        "date": "2026-12-17",
+        "level": 28539.8,
+        "prev_close": 28906.65,
+        "day_change_pts": -366.85,
+        "day_change_pct": -1.27,
+        "date": "2026-12-16",
         "nifty_weight_pct": 7.5,
-        "nifty_contribution_pts": -18.3
+        "nifty_contribution_pts": -24.7
       },
       {
         "id": "infra_capgoods",
@@ -114,13 +100,13 @@
         "ticker": "^CNXINFRA",
         "index_name": "Nifty Infra",
         "available": true,
-        "level": 9274.4,
-        "prev_close": 9315.15,
-        "day_change_pts": -40.75,
-        "day_change_pct": -0.44,
-        "date": "2026-12-17",
+        "level": 9315.15,
+        "prev_close": 9372.35,
+        "day_change_pts": -57.2,
+        "day_change_pct": -0.61,
+        "date": "2026-12-16",
         "nifty_weight_pct": 6.5,
-        "nifty_contribution_pts": -7.3
+        "nifty_contribution_pts": -10.3
       },
       {
         "id": "pharma_health",
@@ -128,13 +114,27 @@
         "ticker": "^CNXPHARMA",
         "index_name": "Nifty Pharma",
         "available": true,
-        "level": 30708.85,
-        "prev_close": 30808.05,
-        "day_change_pts": -99.2,
-        "day_change_pct": -0.32,
-        "date": "2026-12-17",
+        "level": 30808.05,
+        "prev_close": 30997.65,
+        "day_change_pts": -189.6,
+        "day_change_pct": -0.61,
+        "date": "2026-12-16",
         "nifty_weight_pct": 4.5,
-        "nifty_contribution_pts": -3.7
+        "nifty_contribution_pts": -7.1
+      },
+      {
+        "id": "fmcg_consumer",
+        "sector_name": "FMCG & Consumer",
+        "ticker": "^CNXFMCG",
+        "index_name": "Nifty FMCG",
+        "available": true,
+        "level": 48712.3,
+        "prev_close": 48576.3,
+        "day_change_pts": 136.0,
+        "day_change_pct": 0.28,
+        "date": "2026-12-16",
+        "nifty_weight_pct": 8.5,
+        "nifty_contribution_pts": 6.2
       },
       {
         "id": "metals_mining",
@@ -142,13 +142,13 @@
         "ticker": "^CNXMETAL",
         "index_name": "Nifty Metal",
         "available": true,
-        "level": 11635.0,
-        "prev_close": 11647.0,
-        "day_change_pts": -12.0,
-        "day_change_pct": -0.1,
-        "date": "2026-12-17",
+        "level": 11647.0,
+        "prev_close": 11640.1,
+        "day_change_pts": 6.9,
+        "day_change_pct": 0.06,
+        "date": "2026-12-16",
         "nifty_weight_pct": 4.0,
-        "nifty_contribution_pts": -1.0
+        "nifty_contribution_pts": 0.6
       },
       {
         "id": "energy_power",
@@ -156,11 +156,11 @@
         "ticker": "^CNXENERGY",
         "index_name": "Nifty Energy",
         "available": true,
-        "level": 36415.85,
-        "prev_close": 36170.15,
-        "day_change_pts": 245.7,
-        "day_change_pct": 0.68,
-        "date": "2026-12-17",
+        "level": 36170.15,
+        "prev_close": 36348.45,
+        "day_change_pts": -178.3,
+        "day_change_pct": -0.49,
+        "date": "2026-12-16",
         "nifty_weight_pct": 0.0,
         "nifty_contribution_pts": null
       },
@@ -170,11 +170,11 @@
         "ticker": "^CNXREALTY",
         "index_name": "Nifty Realty",
         "available": true,
-        "level": 942.8,
-        "prev_close": 949.7,
-        "day_change_pts": -6.9,
-        "day_change_pct": -0.73,
-        "date": "2026-12-17",
+        "level": 949.7,
+        "prev_close": 954.3,
+        "day_change_pts": -4.6,
+        "day_change_pct": -0.48,
+        "date": "2026-12-16",
         "nifty_weight_pct": 0.0,
         "nifty_contribution_pts": null
       },
@@ -239,12 +239,12 @@
       "patterns": {
         "rrg": {
           "quadrant": "LEADING",
-          "rs_ratio": 100.63,
-          "rs_momentum": 103.37
+          "rs_ratio": 100.55,
+          "rs_momentum": 103.34
         },
         "squeeze": {
           "active": true,
-          "bb_width_pct": 6.06,
+          "bb_width_pct": 6.76,
           "label": "COILED SQUEEZE"
         },
         "breadth": {
@@ -255,18 +255,18 @@
       },
       "trend": {
         "index_available": true,
-        "index_level": 942.8,
+        "index_level": 949.7,
         "nse_start_year": 2010,
-        "ret_1m": 1.76,
-        "ret_3m": 15.79,
-        "ret_6m": 15.24,
-        "ret_1y": 5.56,
-        "ret_3y": 38.03,
-        "rs_3m_vs_nifty": 5.51,
-        "rs_6m_vs_nifty": 8.96,
+        "ret_1m": 4.49,
+        "ret_3m": 11.93,
+        "ret_6m": 18.71,
+        "ret_1y": 6.7,
+        "ret_3y": 43.15,
+        "rs_3m_vs_nifty": 2.23,
+        "rs_6m_vs_nifty": 11.11,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 44.9,
+        "rsi_14": 42.9,
         "trend_regime": "STRONG UPTREND"
       },
       "cycle": {
@@ -298,7 +298,7 @@
           "swing_low_date": "Jun 2022",
           "swing_high": 1104.8,
           "swing_high_date": "Jun 2024",
-          "retrace_from_high_pct": 22.5,
+          "retrace_from_high_pct": 21.6,
           "fib_236": 935.0,
           "fib_382": 829.9,
           "fib_500": 745.0,
@@ -357,7 +357,7 @@
       "name": "Information Technology",
       "nse_index": "^CNXIT",
       "nse_index_name": "Nifty IT",
-      "readiness_score": 72.3,
+      "readiness_score": 78.3,
       "outlook": "RUNNING NOW \u2014 LEADER",
       "quality": {
         "stock_count": 165,
@@ -365,8 +365,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 18.2,
-        "quality_score": 43.6,
+        "bullish_pct": 18.8,
+        "quality_score": 43.8,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -413,41 +413,41 @@
       },
       "patterns": {
         "rrg": {
-          "quadrant": "WEAKENING",
-          "rs_ratio": 100.03,
-          "rs_momentum": 93.79
+          "quadrant": "LAGGING",
+          "rs_ratio": 99.93,
+          "rs_momentum": 93.15
         },
         "squeeze": {
           "active": false,
-          "bb_width_pct": 13.71,
+          "bb_width_pct": 14.63,
           "label": "EXPANDING"
         },
         "breadth": {
-          "pct_bullish_stocks": 18.2,
+          "pct_bullish_stocks": 18.8,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 32665.4,
+        "index_level": 32949.8,
         "nse_start_year": 2007,
-        "ret_1m": 3.19,
-        "ret_3m": 10.52,
-        "ret_6m": 14.34,
-        "ret_1y": -15.35,
-        "ret_3y": 1.05,
-        "rs_3m_vs_nifty": 0.24,
-        "rs_6m_vs_nifty": 8.06,
+        "ret_1m": 3.16,
+        "ret_3m": 13.93,
+        "ret_6m": 17.39,
+        "ret_1y": -14.87,
+        "ret_3y": 1.75,
+        "rs_3m_vs_nifty": 4.23,
+        "rs_6m_vs_nifty": 9.79,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 49.4,
+        "rsi_14": 47.1,
         "trend_regime": "STRONG UPTREND"
       },
       "cycle": {
         "phase": "Trough / Accumulation",
         "months_from_trough": 6,
-        "months_from_peak": 24,
+        "months_from_peak": 23,
         "history_100y": {
           "source": "Kenneth French 12-Industry Data (1926\u20132026)",
           "years_covered": 100,
@@ -473,14 +473,14 @@
           "swing_low_date": "Jun 2026",
           "swing_high": 43337.8,
           "swing_high_date": "Dec 2024",
-          "retrace_from_high_pct": 62.6,
+          "retrace_from_high_pct": 61.0,
           "fib_236": 39316.7,
           "fib_382": 36829.0,
           "fib_500": 34818.4,
           "fib_618": 32807.9,
           "fib_ext_1272": 47972.3,
           "fib_ext_1618": 53867.7,
-          "zone": "Deep Value Fib Zone (61.8\u201378.6%)"
+          "zone": "Golden Pocket (38.2\u201361.8%)"
         },
         "time": {
           "next_run_window": "INFLECTION NOW (Fib 1.272)",
@@ -532,7 +532,7 @@
       "name": "FMCG & Consumer",
       "nse_index": "^CNXFMCG",
       "nse_index_name": "Nifty FMCG",
-      "readiness_score": 69.1,
+      "readiness_score": 69.3,
       "outlook": "RUNNING NOW \u2014 LEADER",
       "quality": {
         "stock_count": 69,
@@ -540,8 +540,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 30.4,
-        "quality_score": 46.1,
+        "bullish_pct": 33.3,
+        "quality_score": 46.7,
         "quality_grade": "B",
         "top_stocks": [
           {
@@ -589,34 +589,34 @@
       "patterns": {
         "rrg": {
           "quadrant": "IMPROVING",
-          "rs_ratio": 98.05,
-          "rs_momentum": 102.31
+          "rs_ratio": 97.95,
+          "rs_momentum": 102.19
         },
         "squeeze": {
-          "active": true,
-          "bb_width_pct": 4.3,
-          "label": "COILED SQUEEZE"
+          "active": false,
+          "bb_width_pct": 4.88,
+          "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 30.4,
+          "pct_bullish_stocks": 33.3,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 48214.1,
+        "index_level": 48712.3,
         "nse_start_year": 2011,
-        "ret_1m": 1.27,
-        "ret_3m": 7.55,
-        "ret_6m": -2.88,
-        "ret_1y": -12.66,
-        "ret_3y": -7.96,
-        "rs_3m_vs_nifty": -2.73,
-        "rs_6m_vs_nifty": -9.16,
+        "ret_1m": 2.1,
+        "ret_3m": 8.12,
+        "ret_6m": -0.68,
+        "ret_1y": -11.77,
+        "ret_3y": -6.37,
+        "rs_3m_vs_nifty": -1.58,
+        "rs_6m_vs_nifty": -8.28,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 37.8,
+        "rsi_14": 38.1,
         "trend_regime": "UPTREND"
       },
       "cycle": {
@@ -648,7 +648,7 @@
           "swing_low_date": "Feb 2022",
           "swing_high": 65540.4,
           "swing_high_date": "Sep 2024",
-          "retrace_from_high_pct": 57.7,
+          "retrace_from_high_pct": 56.0,
           "fib_236": 58454.5,
           "fib_382": 54070.8,
           "fib_500": 50527.9,
@@ -707,7 +707,7 @@
       "name": "Pharmaceuticals & Healthcare",
       "nse_index": "^CNXPHARMA",
       "nse_index_name": "Nifty Pharma",
-      "readiness_score": 64.5,
+      "readiness_score": 64.8,
       "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
       "quality": {
         "stock_count": 81,
@@ -715,8 +715,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 35.8,
-        "quality_score": 47.2,
+        "bullish_pct": 40.7,
+        "quality_score": 48.1,
         "quality_grade": "B",
         "top_stocks": [
           {
@@ -764,34 +764,34 @@
       "patterns": {
         "rrg": {
           "quadrant": "WEAKENING",
-          "rs_ratio": 102.16,
-          "rs_momentum": 99.9
+          "rs_ratio": 101.89,
+          "rs_momentum": 99.56
         },
         "squeeze": {
           "active": false,
-          "bb_width_pct": 11.34,
+          "bb_width_pct": 11.9,
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 35.8,
+          "pct_bullish_stocks": 40.7,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 30708.8,
+        "index_level": 30808.1,
         "nse_start_year": 2011,
-        "ret_1m": 9.06,
-        "ret_3m": 17.26,
-        "ret_6m": 27.12,
-        "ret_1y": 33.82,
-        "ret_3y": 94.28,
-        "rs_3m_vs_nifty": 6.98,
-        "rs_6m_vs_nifty": 20.84,
+        "ret_1m": 9.64,
+        "ret_3m": 16.11,
+        "ret_6m": 27.2,
+        "ret_1y": 34.19,
+        "ret_3y": 94.93,
+        "rs_3m_vs_nifty": 6.41,
+        "rs_6m_vs_nifty": 19.6,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 78.6,
+        "rsi_14": 78.1,
         "trend_regime": "STRONG UPTREND"
       },
       "cycle": {
@@ -821,15 +821,15 @@
         "price": {
           "swing_low": 11747.1,
           "swing_low_date": "Feb 2023",
-          "swing_high": 30708.8,
+          "swing_high": 30808.1,
           "swing_high_date": "Dec 2026",
           "retrace_from_high_pct": 0.0,
-          "fib_236": 26233.9,
-          "fib_382": 23465.5,
-          "fib_500": 21228.0,
-          "fib_618": 18990.5,
-          "fib_ext_1272": 35866.4,
-          "fib_ext_1618": 42427.2,
+          "fib_236": 26309.7,
+          "fib_382": 23526.8,
+          "fib_500": 21277.6,
+          "fib_618": 19028.4,
+          "fib_ext_1272": 35992.6,
+          "fib_ext_1618": 42587.7,
           "zone": "Near Cycle High (Breakout Zone)"
         },
         "time": {
@@ -882,7 +882,7 @@
       "name": "Banking & Financial Services",
       "nse_index": "^NSEBANK",
       "nse_index_name": "Nifty Bank",
-      "readiness_score": 63.3,
+      "readiness_score": 63.6,
       "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
       "quality": {
         "stock_count": 166,
@@ -890,8 +890,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 18.1,
-        "quality_score": 43.6,
+        "bullish_pct": 23.5,
+        "quality_score": 44.7,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -939,34 +939,34 @@
       "patterns": {
         "rrg": {
           "quadrant": "LEADING",
-          "rs_ratio": 102.74,
-          "rs_momentum": 102.74
+          "rs_ratio": 102.76,
+          "rs_momentum": 102.82
         },
         "squeeze": {
           "active": true,
-          "bb_width_pct": 3.92,
+          "bb_width_pct": 4.51,
           "label": "COILED SQUEEZE"
         },
         "breadth": {
-          "pct_bullish_stocks": 18.1,
+          "pct_bullish_stocks": 23.5,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 62963.8,
+        "index_level": 63250.9,
         "nse_start_year": 2007,
-        "ret_1m": 1.11,
-        "ret_3m": 12.85,
-        "ret_6m": 9.89,
-        "ret_1y": 6.29,
-        "ret_3y": 44.12,
-        "rs_3m_vs_nifty": 2.57,
-        "rs_6m_vs_nifty": 3.61,
+        "ret_1m": 2.72,
+        "ret_3m": 11.74,
+        "ret_6m": 10.58,
+        "ret_1y": 5.81,
+        "ret_3y": 45.12,
+        "rs_3m_vs_nifty": 2.04,
+        "rs_6m_vs_nifty": 2.98,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 49.5,
+        "rsi_14": 48.1,
         "trend_regime": "STRONG UPTREND"
       },
       "cycle": {
@@ -998,14 +998,14 @@
           "swing_low_date": "Jun 2022",
           "swing_high": 64787.1,
           "swing_high_date": "Nov 2026",
-          "retrace_from_high_pct": 5.8,
+          "retrace_from_high_pct": 4.9,
           "fib_236": 57385.6,
           "fib_382": 52806.7,
           "fib_500": 49105.9,
           "fib_618": 45405.2,
           "fib_ext_1272": 73317.7,
           "fib_ext_1618": 84169.1,
-          "zone": "Shallow Pullback (0\u201323.6%)"
+          "zone": "Near Cycle High (Breakout Zone)"
         },
         "time": {
           "next_run_window": "Jan 2028 \u2013 Aug 2029",
@@ -1057,7 +1057,7 @@
       "name": "Automotive & Mobility",
       "nse_index": "^CNXAUTO",
       "nse_index_name": "Nifty Auto",
-      "readiness_score": 61.8,
+      "readiness_score": 62.0,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
         "stock_count": 52,
@@ -1065,8 +1065,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 25.0,
-        "quality_score": 45.0,
+        "bullish_pct": 28.8,
+        "quality_score": 45.8,
         "quality_grade": "B",
         "top_stocks": [
           {
@@ -1114,34 +1114,34 @@
       "patterns": {
         "rrg": {
           "quadrant": "LAGGING",
-          "rs_ratio": 96.62,
-          "rs_momentum": 99.87
+          "rs_ratio": 96.48,
+          "rs_momentum": 99.59
         },
         "squeeze": {
           "active": true,
-          "bb_width_pct": 3.95,
+          "bb_width_pct": 5.13,
           "label": "COILED SQUEEZE"
         },
         "breadth": {
-          "pct_bullish_stocks": 25.0,
+          "pct_bullish_stocks": 28.8,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 28268.2,
+        "index_level": 28539.8,
         "nse_start_year": 2011,
-        "ret_1m": 1.8,
-        "ret_3m": 5.65,
-        "ret_6m": 5.12,
-        "ret_1y": 1.18,
-        "ret_3y": 69.79,
-        "rs_3m_vs_nifty": -4.63,
-        "rs_6m_vs_nifty": -1.16,
+        "ret_1m": 3.52,
+        "ret_3m": 4.52,
+        "ret_6m": 5.79,
+        "ret_1y": 2.91,
+        "ret_3y": 74.39,
+        "rs_3m_vs_nifty": -5.18,
+        "rs_6m_vs_nifty": -1.81,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 51.0,
+        "rsi_14": 48.8,
         "trend_regime": "UPTREND"
       },
       "cycle": {
@@ -1173,7 +1173,7 @@
           "swing_low_date": "Mar 2022",
           "swing_high": 28841.5,
           "swing_high_date": "Aug 2026",
-          "retrace_from_high_pct": 3.1,
+          "retrace_from_high_pct": 1.6,
           "fib_236": 24525.2,
           "fib_382": 21854.9,
           "fib_500": 19696.8,
@@ -1232,7 +1232,7 @@
       "name": "Aerospace & Defence",
       "nse_index": "^CNXINFRA",
       "nse_index_name": "Nifty Infra (Proxy)",
-      "readiness_score": 58.7,
+      "readiness_score": 59.5,
       "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
       "quality": {
         "stock_count": 18,
@@ -1240,8 +1240,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 38.9,
-        "quality_score": 47.8,
+        "bullish_pct": 50.0,
+        "quality_score": 50.0,
         "quality_grade": "B",
         "top_stocks": [
           {
@@ -1289,34 +1289,34 @@
       "patterns": {
         "rrg": {
           "quadrant": "LAGGING",
-          "rs_ratio": 96.63,
-          "rs_momentum": 97.72
+          "rs_ratio": 96.75,
+          "rs_momentum": 97.86
         },
         "squeeze": {
           "active": false,
-          "bb_width_pct": 5.2,
+          "bb_width_pct": 4.8,
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 38.9,
-          "label": "WEAK"
+          "pct_bullish_stocks": 50.0,
+          "label": "HEALTHY"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 9274.4,
+        "index_level": 9315.2,
         "nse_start_year": 2010,
-        "ret_1m": -3.04,
-        "ret_3m": 4.08,
-        "ret_6m": -1.62,
-        "ret_1y": -2.79,
-        "ret_3y": 45.07,
-        "rs_3m_vs_nifty": -6.2,
-        "rs_6m_vs_nifty": -7.9,
+        "ret_1m": -2.36,
+        "ret_3m": 2.62,
+        "ret_6m": -0.59,
+        "ret_1y": -1.96,
+        "ret_3y": 47.29,
+        "rs_3m_vs_nifty": -7.08,
+        "rs_6m_vs_nifty": -8.19,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 34.5,
+        "rsi_14": 33.3,
         "trend_regime": "UPTREND"
       },
       "cycle": {
@@ -1348,7 +1348,7 @@
           "swing_low_date": "Jun 2022",
           "swing_high": 9683.0,
           "swing_high_date": "Nov 2026",
-          "retrace_from_high_pct": 8.1,
+          "retrace_from_high_pct": 7.3,
           "fib_236": 8488.1,
           "fib_382": 7748.9,
           "fib_500": 7151.4,
@@ -1415,8 +1415,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 12.5,
-        "quality_score": 42.5,
+        "bullish_pct": 13.1,
+        "quality_score": 42.6,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -1464,34 +1464,34 @@
       "patterns": {
         "rrg": {
           "quadrant": "LAGGING",
-          "rs_ratio": 96.63,
-          "rs_momentum": 97.72
+          "rs_ratio": 96.75,
+          "rs_momentum": 97.86
         },
         "squeeze": {
           "active": false,
-          "bb_width_pct": 5.2,
+          "bb_width_pct": 4.8,
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 12.5,
+          "pct_bullish_stocks": 13.1,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 9274.4,
+        "index_level": 9315.2,
         "nse_start_year": 2010,
-        "ret_1m": -3.04,
-        "ret_3m": 4.08,
-        "ret_6m": -1.62,
-        "ret_1y": -2.79,
-        "ret_3y": 45.07,
-        "rs_3m_vs_nifty": -6.2,
-        "rs_6m_vs_nifty": -7.9,
+        "ret_1m": -2.36,
+        "ret_3m": 2.62,
+        "ret_6m": -0.59,
+        "ret_1y": -1.96,
+        "ret_3y": 47.29,
+        "rs_3m_vs_nifty": -7.08,
+        "rs_6m_vs_nifty": -8.19,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 34.5,
+        "rsi_14": 33.3,
         "trend_regime": "UPTREND"
       },
       "cycle": {
@@ -1523,7 +1523,7 @@
           "swing_low_date": "Jun 2022",
           "swing_high": 9683.0,
           "swing_high_date": "Nov 2026",
-          "retrace_from_high_pct": 8.1,
+          "retrace_from_high_pct": 7.3,
           "fib_236": 8488.1,
           "fib_382": 7748.9,
           "fib_500": 7151.4,
@@ -1582,7 +1582,7 @@
       "name": "Energy, Oil & Power",
       "nse_index": "^CNXENERGY",
       "nse_index_name": "Nifty Energy",
-      "readiness_score": 51.7,
+      "readiness_score": 51.9,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
         "stock_count": 106,
@@ -1590,8 +1590,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 9.4,
-        "quality_score": 41.9,
+        "bullish_pct": 12.3,
+        "quality_score": 42.5,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -1640,33 +1640,33 @@
         "rrg": {
           "quadrant": "LAGGING",
           "rs_ratio": 92.64,
-          "rs_momentum": 97.17
+          "rs_momentum": 96.95
         },
         "squeeze": {
           "active": false,
-          "bb_width_pct": 4.12,
+          "bb_width_pct": 3.9,
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 9.4,
+          "pct_bullish_stocks": 12.3,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 36415.9,
+        "index_level": 36170.1,
         "nse_start_year": 2011,
-        "ret_1m": -2.05,
-        "ret_3m": -1.97,
-        "ret_6m": -8.77,
-        "ret_1y": 4.13,
-        "ret_3y": 28.44,
-        "rs_3m_vs_nifty": -12.25,
-        "rs_6m_vs_nifty": -15.05,
+        "ret_1m": -2.97,
+        "ret_3m": -4.65,
+        "ret_6m": -8.42,
+        "ret_1y": 3.38,
+        "ret_3y": 28.87,
+        "rs_3m_vs_nifty": -14.35,
+        "rs_6m_vs_nifty": -16.02,
         "above_50dma": false,
         "above_200dma": false,
-        "rsi_14": 40.4,
+        "rsi_14": 35.8,
         "trend_regime": "BASE BUILDING"
       },
       "cycle": {
@@ -1698,7 +1698,7 @@
           "swing_low_date": "Feb 2023",
           "swing_high": 44086.8,
           "swing_high_date": "Jul 2024",
-          "retrace_from_high_pct": 34.2,
+          "retrace_from_high_pct": 35.3,
           "fib_236": 38799.3,
           "fib_382": 35528.3,
           "fib_500": 32884.5,
@@ -1757,7 +1757,7 @@
       "name": "Chemicals & Materials",
       "nse_index": "^CNXCOMMODITIES",
       "nse_index_name": "Nifty Commodities",
-      "readiness_score": 44.3,
+      "readiness_score": 44.8,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
         "stock_count": 79,
@@ -1765,9 +1765,9 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 19.0,
-        "quality_score": 43.8,
-        "quality_grade": "C",
+        "bullish_pct": 25.3,
+        "quality_score": 45.1,
+        "quality_grade": "B",
         "top_stocks": [
           {
             "symbol": "ACI",
@@ -1823,7 +1823,7 @@
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 19.0,
+          "pct_bullish_stocks": 25.3,
           "label": "WEAK"
         },
         "index_patterns": []
@@ -1924,7 +1924,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 2020.8
+            "last_price": 2038.0
           },
           {
             "symbol": "BRIGHTOUTD",
@@ -1932,7 +1932,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 340.0
+            "last_price": 326.0
           }
         ]
       },
@@ -2064,12 +2064,12 @@
       "patterns": {
         "rrg": {
           "quadrant": "LAGGING",
-          "rs_ratio": 88.3,
-          "rs_momentum": 92.31
+          "rs_ratio": 88.46,
+          "rs_momentum": 92.16
         },
         "squeeze": {
           "active": false,
-          "bb_width_pct": 6.77,
+          "bb_width_pct": 7.11,
           "label": "NORMAL"
         },
         "breadth": {
@@ -2080,18 +2080,18 @@
       },
       "trend": {
         "index_available": true,
-        "index_level": 11635.0,
+        "index_level": 11647.0,
         "nse_start_year": 2011,
-        "ret_1m": -7.15,
-        "ret_3m": -8.16,
-        "ret_6m": -9.68,
-        "ret_1y": 12.52,
-        "ret_3y": 71.29,
-        "rs_3m_vs_nifty": -18.44,
-        "rs_6m_vs_nifty": -15.96,
+        "ret_1m": -6.51,
+        "ret_3m": -10.4,
+        "ret_6m": -10.98,
+        "ret_1y": 13.39,
+        "ret_3y": 73.47,
+        "rs_3m_vs_nifty": -20.1,
+        "rs_6m_vs_nifty": -18.58,
         "above_50dma": false,
         "above_200dma": false,
-        "rsi_14": 37.2,
+        "rsi_14": 47.0,
         "trend_regime": "DOWNTREND"
       },
       "cycle": {
@@ -2123,7 +2123,7 @@
           "swing_low_date": "Jun 2022",
           "swing_high": 13441.0,
           "swing_high_date": "May 2026",
-          "retrace_from_high_pct": 20.6,
+          "retrace_from_high_pct": 20.4,
           "fib_236": 11368.9,
           "fib_382": 10087.0,
           "fib_500": 9050.9,

@@ -592,6 +592,22 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"error": str(e), "alerts": []})
             return
 
+        elif path.startswith("/api/btst-2pm"):
+            try:
+                from api.services import get_btst_2pm_response
+                query = urllib.parse.parse_qs(parsed_path.query)
+                universe = query.get("universe", ["midcap250"])[0].lower().strip()
+                try:
+                    max_picks = int(query.get("limit", ["12"])[0] or "12")
+                except Exception:
+                    max_picks = 12
+                refresh = str(query.get("refresh", ["0"])[0]).lower() in ("1", "true", "yes")
+                data = get_btst_2pm_response(cache_mgr, universe=universe, max_picks=max_picks, force_refresh=refresh)
+                self._send_json(200, safe_json_dumps(data))
+            except Exception as e:
+                self._send_json(500, {"error": str(e), "picks": []})
+            return
+
         elif path.startswith("/api/swing-5d"):
             try:
                 from api.services import get_swing_5d_response

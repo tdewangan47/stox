@@ -437,6 +437,53 @@ export class ApiService {
     });
     return fetchJson<Swing5dResponse>(`/swing-5d?${params.toString()}`);
   }
+
+  /**
+   * GET /api/btst-2pm: 2:00 PM IST Next-Day Momentum (BTST) scanner.
+   */
+  static getBtst2pm(universe: string = 'midcap250', refresh: boolean = false, limit: number = 12): Promise<BtstResponse> {
+    const params = new URLSearchParams({
+      universe,
+      limit: String(limit),
+      refresh: refresh ? '1' : '0',
+    });
+    return fetchJson<BtstResponse>(`/btst-2pm?${params.toString()}`);
+  }
+}
+
+export interface BtstPick {
+  symbol: string;
+  name: string;
+  sector: string;
+  verdict: 'BTST BUY' | 'BTST WATCH';
+  btst_score: number;
+  entry_price: number;
+  target_price: number;
+  stop_loss: number;
+  expected_next_day_pct: number;
+  risk_pct: number;
+  rr_ratio: number;
+  day_change_pct: number;
+  clv_pct: number;
+  rvol: number;
+  ud_ratio: number;
+  rsi_14: number;
+  atr_pct: number;
+  avg_daily_turnover_cr: number;
+  live_quote_used: boolean;
+  reasons: string[];
+}
+
+export interface BtstResponse {
+  universe: string;
+  as_of_date: string;
+  scan_time_ist: string;
+  window_status: 'ACTIVE_2PM_WINDOW' | 'PRE_2PM_PREVIEW' | 'AFTER_HOURS_NEXT_DAY';
+  window_label: string;
+  scanned_count: number;
+  qualified_count: number;
+  buy_count: number;
+  picks: BtstPick[];
 }
 
 export interface Swing5dResearchCheck {

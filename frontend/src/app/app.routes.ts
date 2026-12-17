@@ -53,6 +53,36 @@ export const APP_ROUTES: Routes = [
           import('./features/swing-5d/swing-5d.component').then(m => m.Swing5dComponent),
       },
       {
+        path: 'table-triggers',
+        data: { tableType: 'triggers' },
+        loadComponent: () =>
+          import('./features/tables/table-page.component').then(m => m.TablePageComponent),
+      },
+      {
+        path: 'table-btst-2pm',
+        data: { tableType: 'btst-2pm' },
+        loadComponent: () =>
+          import('./features/tables/table-page.component').then(m => m.TablePageComponent),
+      },
+      {
+        path: 'table-quick-picks',
+        data: { tableType: 'quick-picks' },
+        loadComponent: () =>
+          import('./features/tables/table-page.component').then(m => m.TablePageComponent),
+      },
+      {
+        path: 'table-pre-breakout',
+        data: { tableType: 'pre-breakout' },
+        loadComponent: () =>
+          import('./features/tables/table-page.component').then(m => m.TablePageComponent),
+      },
+      {
+        path: 'table-fundamentals',
+        data: { tableType: 'fundamentals' },
+        loadComponent: () =>
+          import('./features/tables/table-page.component').then(m => m.TablePageComponent),
+      },
+      {
         path: 'stats',
         loadComponent: () =>
           import('./features/stats/stats.component').then(m => m.StatsComponent),
