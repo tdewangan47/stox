@@ -275,29 +275,29 @@ class Scheduler:
         session_cutoff = datetime.combine(last_sess, dtime(15, 30))
         effective_cutoff = max(age_cutoff, session_cutoff) if n >= datetime.combine(last_sess, POSTCLOSE_FROM) else age_cutoff
 
-        stale: List[Dict[str, Any]] = []
+        stale_with_ts: List[tuple] = []
         for item in symbols:
             sym = str(item.get("symbol") or "").upper().strip()
             if not sym:
                 continue
             entry = latest_map.get(sym)
             if not entry:
-                stale.append(item)
+                stale_with_ts.append((datetime.min, item))
                 continue
             ts_raw = entry.get("timestamp") or entry.get("updated_at")
             if not ts_raw:
-                stale.append(item)
+                stale_with_ts.append((datetime.min, item))
                 continue
             try:
                 ts_dt = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00")).replace(tzinfo=None)
                 if ts_dt < effective_cutoff:
-                    stale.append(item)
+                    stale_with_ts.append((ts_dt, item))
             except Exception:
-                stale.append(item)
+                stale_with_ts.append((datetime.min, item))
 
-        if self.two_tier and len(stale) > 50:
-            stale = _filter_postclose_tier2_symbols(self.cache, stale)
-        return stale
+        # Oldest / never-analyzed stocks first so no stock (e.g. CCCL) can stay pending
+        stale_with_ts.sort(key=lambda pair: pair[0])
+        return [item for _, item in stale_with_ts]
 
     def run_stale_catchup(self, stale_symbols: List[Dict[str, Any]]) -> None:
         """Sync fresh candles and re-run analysis for stale symbols automatically."""

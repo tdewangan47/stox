@@ -39,27 +39,41 @@ export type AppView =
           <div class="subtitle">Technical Indicators, Pattern Recognition (H&amp;S, Bollinger, Saucer) &amp; Catalysts Calendar</div>
         </div>
 
-        <!-- Views Dropdown -->
+        <!-- Primary Top-Level Navigation -->
+        <button
+          type="button"
+          class="header-btn"
+          [class.active-menu]="activeView === 'command-center'"
+          (click)="switchView('command-center'); closeMenu()"
+          title="Today's Command Center Briefing"
+        >
+          <span>🧭</span> Command Center
+        </button>
+
+        <button
+          type="button"
+          class="header-btn"
+          [class.active-menu]="activeView === 'watchlist'"
+          (click)="selectUniverse('catalog'); closeMenu()"
+          title="All Stocks Watchlist"
+        >
+          <span>📋</span> Stocks
+          <span class="nav-badge" *ngIf="totalStocksCount() > 0">{{ totalStocksCount() }}</span>
+        </button>
+
+        <!-- More Views Dropdown -->
         <div class="menu-dropdown">
           <button
             type="button"
             class="header-btn menu-trigger"
-            [class.active-menu]="openMenu() === 'views'"
+            [class.active-menu]="openMenu() === 'views' || isMoreView()"
             (click)="toggleMenu('views', $event)"
-            title="Switch primary views"
+            title="Switch research, history & management views"
           >
             <span>{{ activeViewLabel() }}</span> <span class="caret">▾</span>
           </button>
           <div class="dropdown-panel dropdown-panel-left" *ngIf="openMenu() === 'views'">
-            <div class="dropdown-group-label">Views</div>
-            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'command-center'" (click)="switchView('command-center'); closeMenu()">
-              <span>🧭</span> Today's Command Center
-              <span class="nav-badge">BRIEFING</span>
-            </button>
-            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'watchlist'" (click)="selectUniverse('catalog'); closeMenu()">
-              <span>📋</span> All Stocks
-              <span class="nav-badge" *ngIf="totalStocksCount() > 0">{{ totalStocksCount() }}</span>
-            </button>
+            <div class="dropdown-group-label">Research &amp; Management</div>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'sector-cycles'" (click)="switchView('sector-cycles'); closeMenu()">
               <span>🌀</span> Sector Cycles &amp; Quality
               <span class="nav-badge">100Y + FIB</span>
@@ -621,17 +635,21 @@ export class HeaderComponent implements OnInit {
     }
   }
 
+  isMoreView(): boolean {
+    return (
+      this.activeView === 'sector-cycles' ||
+      this.activeView === 'sector' ||
+      this.activeView === 'catalysts' ||
+      this.activeView === 'history' ||
+      this.activeView === 'tags' ||
+      this.activeView === 'manage-stocks' ||
+      this.activeView === 'stats' ||
+      this.activeView === 'screener'
+    );
+  }
+
   activeViewLabel(): string {
     switch (this.activeView) {
-      case 'swing5d':
-      case 'table-triggers':
-      case 'table-btst-2pm':
-      case 'table-quick-picks':
-      case 'table-pre-breakout':
-      case 'table-fundamentals':
-        return '📋 Views';
-      case 'command-center':
-        return '🧭 Today';
       case 'sector-cycles':
         return '🌀 Sector Cycles & Quality';
       case 'sector':
@@ -647,11 +665,8 @@ export class HeaderComponent implements OnInit {
         return '🗓️ Signal History';
       case 'screener':
         return '🔍 Market Scanner';
-      case 'watchlist':
-      default: {
-        const count = this.totalStocksCount();
-        return count > 0 ? `📋 All Stocks (${count})` : '📋 All Stocks';
-      }
+      default:
+        return '🗂️ More';
     }
   }
 
