@@ -1351,6 +1351,36 @@ def _start_background_workers_staggered():
     _delayed(3.0, "CacheWarmer", _start_warmer)
     _delayed(5.0, "QuotePoller", quote_poller.start)
 
+    def _start_sector_pulse_poller():
+        import time as _t
+        from datetime import datetime as _dt, timezone as _tz, timedelta as _td
+        from tools.sector_cycle_engine import get_sector_cycles_report
+
+        _ist = _tz(_td(hours=5, minutes=30))
+        _cache_path = os.path.join(os.path.dirname(os.path.abspath(CACHE_DB_PATH)), "sector_cycles_cache.json")
+
+        def _loop():
+            while True:
+                try:
+                    now_ist = _dt.now(_ist)
+                    is_mkt = (now_ist.weekday() < 5) and (555 <= now_ist.hour * 60 + now_ist.minute <= 945)
+                    stale_secs = 600 if is_mkt else 3600
+                    needs_refresh = True
+                    if os.path.exists(_cache_path):
+                        age = _t.time() - os.path.getmtime(_cache_path)
+                        if age < stale_secs:
+                            needs_refresh = False
+                    if needs_refresh:
+                        get_sector_cycles_report(force_refresh=True)
+                        print(f"🏭 [SectorPulse] Refreshed market & sector indices ({now_ist.strftime('%H:%M IST')})", flush=True)
+                except Exception as exc:
+                    print(f"⚠️ [SectorPulse] Refresh error: {exc}", flush=True)
+                _t.sleep(600 if is_mkt else 1800)
+
+        threading.Thread(target=_loop, daemon=True, name="SectorPulsePoller").start()
+
+    _delayed(15.0, "SectorPulsePoller", _start_sector_pulse_poller)
+
     if AUTO_SCHEDULE:
         global _scheduler
         _scheduler = Scheduler(

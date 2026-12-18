@@ -26,6 +26,8 @@ PREMARKET_FROM = dtime(8, 45)
 POSTCLOSE_FROM = dtime(16, 15)   # wait until 15:30 + 45m EOD_DATA_BUFFER (16:15 IST) so today's candle is final
 TICK_SECONDS = 60
 PRUNE_KEEP_DAYS = 7
+STALE_CHECK_INTERVAL_SECONDS = 900   # check for stale symbols every 15 minutes
+STALE_ANALYSIS_MAX_HOURS = 18        # re-sync + re-analyze if older than 18h or before last session close
 
 _PRIORITY_TAGS = {"nifty 100", "midcap 100", "holdings", "watchlist", "curated"}
 
@@ -152,6 +154,7 @@ class Scheduler:
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
         self._running = threading.Lock()          # one job at a time
+        self._last_stale_check: Optional[datetime] = None
         self._status_lock = threading.Lock()
         self._status: Dict[str, Any] = {
             "active": False,
@@ -236,7 +239,174 @@ class Scheduler:
                 print(f"⚠️ [Scheduler] job '{job}' failed (will retry next tick): {type(e).__name__}: {e}", flush=True)
             finally:
                 self._running.release()
+
+        # Self-healing staleness check: if no scheduled job ran, periodically detect
+        # symbols with missing/stale analysis, sync fresh candles, and re-analyze automatically.
+        if not ran:
+            n = now or self.clock()
+            due_stale = (
+                self._last_stale_check is None
+                or (n - self._last_stale_check).total_seconds() >= STALE_CHECK_INTERVAL_SECONDS
+            )
+            if due_stale and self._running.acquire(blocking=False):
+                try:
+                    self._last_stale_check = n
+                    stale_syms = self.find_stale_symbols(n)
+                    if stale_syms:
+                        self.run_stale_catchup(stale_syms)
+                        ran.append("stale_catchup")
+                except Exception as e:
+                    print(f"⚠️ [Scheduler] stale_catchup failed: {type(e).__name__}: {e}", flush=True)
+                finally:
+                    self._running.release()
+
         return ran
+
+    def find_stale_symbols(self, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
+        """Return active symbols whose latest analysis is missing or stale."""
+        n = now or self.clock()
+        symbols = self.symbols_loader() or []
+        if not symbols or not hasattr(self.cache, "get_all_latest_analyses"):
+            return []
+
+        latest_map = self.cache.get_all_latest_analyses() or {}
+        age_cutoff = n - timedelta(hours=STALE_ANALYSIS_MAX_HOURS)
+        last_sess = market_calendar.last_completed_session(n)
+        session_cutoff = datetime.combine(last_sess, dtime(15, 30))
+        effective_cutoff = max(age_cutoff, session_cutoff) if n >= datetime.combine(last_sess, POSTCLOSE_FROM) else age_cutoff
+
+        stale: List[Dict[str, Any]] = []
+        for item in symbols:
+            sym = str(item.get("symbol") or "").upper().strip()
+            if not sym:
+                continue
+            entry = latest_map.get(sym)
+            if not entry:
+                stale.append(item)
+                continue
+            ts_raw = entry.get("timestamp") or entry.get("updated_at")
+            if not ts_raw:
+                stale.append(item)
+                continue
+            try:
+                ts_dt = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00")).replace(tzinfo=None)
+                if ts_dt < effective_cutoff:
+                    stale.append(item)
+            except Exception:
+                stale.append(item)
+
+        if self.two_tier and len(stale) > 50:
+            stale = _filter_postclose_tier2_symbols(self.cache, stale)
+        return stale
+
+    def run_stale_catchup(self, stale_symbols: List[Dict[str, Any]]) -> None:
+        """Sync fresh candles and re-run analysis for stale symbols automatically."""
+        if not stale_symbols:
+            return
+        workflow = self.workflow_getter()
+        print(f"🔄 [Scheduler] Auto stale-data catch-up: syncing & analyzing {len(stale_symbols)} stale symbol(s)", flush=True)
+        self._set_status(
+            active=True,
+            job="stale_catchup",
+            phase="syncing_candles",
+            total=len(stale_symbols),
+            completed=0,
+            failed=0,
+            in_progress=[],
+            started_at=self.clock().isoformat(),
+        )
+        try:
+            events_bus.publish("scheduler", {
+                "job": "stale_catchup",
+                "status": "started",
+                "message": f"Auto-refreshing {len(stale_symbols)} stale stocks (syncing candles & running analysis)...",
+            })
+        except Exception:
+            pass
+
+        try:
+            workflow.hist_engine.sync_all_symbols(stale_symbols)
+            self._set_status(phase="analyzing_stocks")
+
+            def _mark_in_progress(sym: str) -> None:
+                with self._status_lock:
+                    if sym not in self._status["in_progress"]:
+                        self._status["in_progress"].append(sym)
+
+            def _mark_finished(sym: str, ok: bool) -> None:
+                with self._status_lock:
+                    if sym in self._status["in_progress"]:
+                        self._status["in_progress"].remove(sym)
+                    if ok:
+                        self._status["completed"] += 1
+                    else:
+                        self._status["failed"] += 1
+                if ok:
+                    if self.on_symbol_done:
+                        self.on_symbol_done(sym)
+                    events_bus.publish(events_bus.ANALYSIS_DONE, {
+                        "symbol": sym,
+                        "timestamp": datetime.now().isoformat(),
+                    })
+
+            if self.use_process_pool:
+                tasks = [
+                    {
+                        "symbol": item["symbol"].upper(),
+                        "name": item.get("name", ""),
+                        "sector": item.get("sector", ""),
+                    }
+                    for item in stale_symbols
+                ]
+                pool = RecycledProcessPool(
+                    max_workers=self.max_workers,
+                    recycle_after=self.recycle_after,
+                    task_timeout=self.symbol_timeout,
+                    worker_fn=_run_postclose_symbol_worker,
+                )
+                pool.run(
+                    tasks,
+                    on_start=lambda t: _mark_in_progress(t["symbol"]),
+                    on_complete=lambda t, _res, _elapsed: _mark_finished(t["symbol"], ok=True),
+                    on_timeout=lambda t, elapsed: (
+                        _mark_finished(t["symbol"], ok=False),
+                        print(f"⚠️ [Scheduler] stale catch-up timed out for {t['symbol']} after {elapsed:.1f}s", flush=True),
+                    ),
+                    on_error=lambda t, exc: (
+                        _mark_finished(t["symbol"], ok=False),
+                        print(f"⚠️ [Scheduler] stale catch-up failed for {t['symbol']}: {exc}", flush=True),
+                    ),
+                )
+            else:
+                for item in stale_symbols:
+                    sym = item["symbol"].upper()
+                    _mark_in_progress(sym)
+                    try:
+                        workflow.run_analysis(sym, item.get("name", ""), item.get("sector", ""), force_refresh=True)
+                        _mark_finished(sym, ok=True)
+                    except Exception as exc:
+                        _mark_finished(sym, ok=False)
+                        print(f"⚠️ [Scheduler] stale catch-up failed for {sym}: {exc}", flush=True)
+        finally:
+            snap = self.get_status()
+            summary = f"Auto stale catch-up finished: {snap['completed']}/{snap['total']} refreshed ({snap['failed']} failed)"
+            print(f"✅ [Scheduler] {summary}", flush=True)
+            self._set_status(
+                active=False,
+                phase=None,
+                in_progress=[],
+                last_finished_at=self.clock().isoformat(),
+                last_job="stale_catchup",
+                last_summary=summary,
+            )
+            try:
+                events_bus.publish("scheduler", {
+                    "job": "stale_catchup",
+                    "status": "completed",
+                    "message": summary,
+                })
+            except Exception:
+                pass
 
     # ---- jobs ------------------------------------------------------------------------------------
     def run_premarket(self) -> None:
