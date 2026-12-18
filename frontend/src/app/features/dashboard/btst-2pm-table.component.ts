@@ -41,6 +41,7 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
               (change)="onUniverseChange($event)"
               title="Select stock universe"
             >
+              <option value="all_nse">All NSE (2,400+)</option>
               <option value="midcap250">Midcap 250 + Curated</option>
               <option value="largecap">Large Cap (Nifty 100)</option>
               <option value="curated">Curated Watchlist</option>

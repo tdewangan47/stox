@@ -263,13 +263,14 @@ class Scheduler:
         return ran
 
     def find_stale_symbols(self, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
-        """Return active symbols whose latest analysis is missing or stale."""
+        """Return active symbols whose latest Master Synthesizer analysis is missing or stale."""
         n = now or self.clock()
         symbols = self.symbols_loader() or []
-        if not symbols or not hasattr(self.cache, "get_all_latest_analyses"):
+        if not symbols or not hasattr(self.cache, "get_latest_agent_outputs_bulk"):
             return []
 
-        latest_map = self.cache.get_all_latest_analyses() or {}
+        sym_names = [str(item.get("symbol") or "").upper().strip() for item in symbols if item.get("symbol")]
+        bulk_outputs = self.cache.get_latest_agent_outputs_bulk(symbols=sym_names) or {}
         age_cutoff = n - timedelta(hours=STALE_ANALYSIS_MAX_HOURS)
         last_sess = market_calendar.last_completed_session(n)
         session_cutoff = datetime.combine(last_sess, dtime(15, 30))
@@ -280,11 +281,9 @@ class Scheduler:
             sym = str(item.get("symbol") or "").upper().strip()
             if not sym:
                 continue
-            entry = latest_map.get(sym)
-            if not entry:
-                stale_with_ts.append((datetime.min, item))
-                continue
-            ts_raw = entry.get("timestamp") or entry.get("updated_at")
+            agents = bulk_outputs.get(sym) or {}
+            entry = agents.get("Master Synthesizer Agent") or {}
+            ts_raw = entry.get("timestamp")
             if not ts_raw:
                 stale_with_ts.append((datetime.min, item))
                 continue

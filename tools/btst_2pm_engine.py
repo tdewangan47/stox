@@ -282,7 +282,19 @@ def scan_btst_2pm_picks(
     Strictly read-only advisory.
     """
     u = str(universe or "midcap250").lower().strip()
-    meta_list = _load_universe_symbols(u)
+    if u in ("all_nse", "all"):
+        from storage.symbol_store import load_active_monitored_symbols
+        meta_list = [
+            {
+                "symbol": str(s.get("symbol", "")).upper().strip(),
+                "name": s.get("name") or s.get("symbol"),
+                "sector": s.get("sector") or "Indian Equities",
+            }
+            for s in (load_active_monitored_symbols() or [])
+            if s.get("symbol")
+        ]
+    else:
+        meta_list = _load_universe_symbols(u)
     meta_map = {m["symbol"]: m for m in meta_list}
     syms = list(meta_map.keys())
 

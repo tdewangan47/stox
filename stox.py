@@ -140,12 +140,32 @@ def install_dependencies() -> int:
     py = str(venv_py) if venv_py.is_file() else find_venv_python()
     req_file = ROOT_DIR / "requirements.txt"
     if req_file.is_file():
-        rc = run_step([py, "-m", "pip", "install", "--upgrade", "pip"], "Upgrading pip")
-        if rc != 0:
-            return rc
-        rc = run_step([py, "-m", "pip", "install", "-r", str(req_file)], "Installing Python Dependencies (requirements.txt)")
-        if rc != 0:
-            return rc
+        has_pip = subprocess.run(
+            [py, "-m", "pip", "--version"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        ).returncode == 0
+
+        if not has_pip:
+            # Bootstrap pip (e.g. for uv-created virtualenvs that omit pip by default)
+            rc = run_step([py, "-m", "ensurepip", "--upgrade"], "Bootstrapping pip in .venv (ensurepip)")
+            has_pip = rc == 0
+
+        if has_pip:
+            rc = run_step([py, "-m", "pip", "install", "--upgrade", "pip"], "Upgrading pip")
+            if rc != 0:
+                return rc
+            rc = run_step([py, "-m", "pip", "install", "-r", str(req_file)], "Installing Python Dependencies (requirements.txt)")
+            if rc != 0:
+                return rc
+        else:
+            uv = shutil.which("uv")
+            if not uv:
+                print("[ERROR] Neither 'pip' nor 'uv' is available to install Python dependencies.")
+                return 1
+            rc = run_step([uv, "pip", "install", "--python", py, "-r", str(req_file)], "Installing Python Dependencies via uv")
+            if rc != 0:
+                return rc
     else:
         print(f"[WARN] {req_file} not found; skipping Python package install.")
 
