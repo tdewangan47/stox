@@ -105,8 +105,22 @@ Register-ScheduledTask `
 $listening = Test-NetConnection -ComputerName 127.0.0.1 -Port 8765 -InformationLevel Quiet -WarningAction SilentlyContinue
 if (-not $listening) {
     Start-ScheduledTask -TaskName 'StoxBackgroundServer'
-    Start-Sleep -Seconds 3
+    for ($i = 0; $i -lt 15; $i++) {
+        Start-Sleep -Seconds 1
+        $listening = Test-NetConnection -ComputerName 127.0.0.1 -Port 8765 -InformationLevel Quiet -WarningAction SilentlyContinue
+        if ($listening) { break }
+    }
 }
 
 Get-ScheduledTask -TaskName 'StoxBackgroundServer', 'StoxDailyAnalysis' | Format-Table TaskName, State -AutoSize
-Write-Host "Stox is ready at http://127.0.0.1:8765" -ForegroundColor Green
+if ($listening) {
+    Write-Host "Stox is running and ready at http://127.0.0.1:8765" -ForegroundColor Green
+} else {
+    Write-Host "ERROR: StoxBackgroundServer did not start listening on port 8765." -ForegroundColor Red
+    $logFile = Join-Path $root 'storage\server.log'
+    if (Test-Path $logFile) {
+        Write-Host "--- Last 20 lines of storage\server.log ---" -ForegroundColor Yellow
+        Get-Content $logFile -Tail 20
+    }
+    exit 1
+}

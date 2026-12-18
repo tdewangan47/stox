@@ -21,6 +21,17 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+# When launched via pythonw.exe (windowless Windows background task), sys.stdout/sys.stderr
+# are None; redirect them to storage/server.log (UTF-8) so print() never crashes.
+if sys.stdout is None or sys.stderr is None:
+    _log_dir = os.path.join(PROJECT_ROOT, "storage")
+    os.makedirs(_log_dir, exist_ok=True)
+    _log_fp = open(os.path.join(_log_dir, "server.log"), "a", encoding="utf-8", buffering=1)
+    if sys.stdout is None:
+        sys.stdout = _log_fp
+    if sys.stderr is None:
+        sys.stderr = _log_fp
+
 from config import (ENGINE_LABEL, SYMBOLS_PARQUET_PATH, CACHE_DB_PATH, MAX_CONCURRENT_TRIGGERS, DASHBOARD_HOST,
                     QUOTE_SOURCES, QUOTE_POLL_SECONDS, AUTO_SCHEDULE, MAX_SYMBOL_WORKERS,
                     CATALYST_AUTO_SCAN, CATALYST_POLL_SECONDS)

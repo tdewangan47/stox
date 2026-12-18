@@ -17,6 +17,15 @@ PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+if sys.stdout is None or sys.stderr is None:
+    _log_dir = os.path.join(PROJECT_ROOT, "storage")
+    os.makedirs(_log_dir, exist_ok=True)
+    _log_fp = open(os.path.join(_log_dir, "analysis.log"), "a", encoding="utf-8", buffering=1)
+    if sys.stdout is None:
+        sys.stdout = _log_fp
+    if sys.stderr is None:
+        sys.stderr = _log_fp
+
 if hasattr(sys.stdout, "reconfigure"):
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
