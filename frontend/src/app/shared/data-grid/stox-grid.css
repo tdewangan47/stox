@@ -1052,6 +1052,7 @@ app-stox-grid {
   border-radius: 8px;
   padding: 4px 9px;
   font-size: 0.72rem;
+  max-width: 155px;
   outline: none;
   cursor: pointer;
 }
@@ -1152,33 +1153,28 @@ app-stox-grid {
   color: #0f172a;
 }
 
-/* ---- Grid Copy Toolbar ---- */
+/* ---- Grid Copy Toolbar (Glued to Top-Right Edge of Grid) ---- */
 .stox-grid-toolbar {
   display: flex;
   justify-content: flex-end;
   align-items: center;
-  margin-bottom: 6px;
-}
-
-.stox-filter-bar:has(+ app-stox-grid) {
-  padding-right: 112px;
-}
-
-.stox-filter-bar+app-stox-grid .stox-grid-toolbar {
-  position: absolute;
-  top: -40px;
-  right: 0;
-  margin-bottom: 0;
+  margin-bottom: -1px;
+  position: relative;
   z-index: 3;
 }
 
+.stox-grid-toolbar + .stox-grid-wrap {
+  border-top-right-radius: 0;
+}
+
 .stox-grid-copy-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #cbd5e1;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 0.72rem;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-bottom: none;
+  color: #94a3b8;
+  padding: 4px 11px;
+  border-radius: 8px 8px 0 0;
+  font-size: 0.7rem;
   font-weight: 600;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -1197,9 +1193,10 @@ app-stox-grid {
 }
 
 [data-theme='light'] .stox-grid-copy-btn {
-  background: #f8fafc;
+  background: #f1f5f9;
   border-color: #cbd5e1;
-  color: #334155;
+  border-bottom: none;
+  color: #475569;
 }
 
 [data-theme='light'] .stox-grid-copy-btn:hover {

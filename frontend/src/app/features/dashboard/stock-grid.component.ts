@@ -133,7 +133,7 @@ function buildSparkPoints(prices: number[] | undefined): string {
     </div>
 
     <!-- Relevant Grid Filters (Separate BUY & ACCUMULATE, Sector, Pattern Category, R:R, Search) -->
-    <div class="stox-filter-bar" style="padding: 10px 16px 0;">
+    <div class="stox-filter-bar">
       <div class="stox-filter-pills">
         <button type="button" class="stox-filter-pill" [class.active]="verdictFilter() === 'ALL'" (click)="verdictFilter.set('ALL')">
           All <span>{{ verdictTabCounts().all }}</span>

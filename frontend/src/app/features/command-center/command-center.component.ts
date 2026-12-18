@@ -28,6 +28,14 @@ interface CommandCenterResponse {
     declining_sectors?: number;
     top_sectors?: any[];
     bottom_sectors?: any[];
+    sector_indices?: Array<{
+      sector?: string;
+      index_name: string;
+      ticker: string;
+      level: number | null;
+      day_change_pct: number | null;
+      date?: string;
+    }>;
   };
   fresh_catalysts: Array<{
     symbol: string;
@@ -119,6 +127,37 @@ interface CommandCenterResponse {
                     </div>
                   </div>
                 }
+              }
+            </div>
+          </div>
+        }
+
+        <!-- 2b. All Sectoral Indices Status for the Day -->
+        @if (d.market_pulse.sector_indices && d.market_pulse.sector_indices.length > 0) {
+          <div class="cc-section">
+            <div class="sec-head-row">
+              <div class="sec-title">🏭 All Sectoral Indices — Today's Status</div>
+              <div class="sec-breadth">
+                <span class="sb-pill sb-up">▲ {{ d.market_pulse.advancing_sectors ?? 0 }} Advancing</span>
+                <span class="sb-pill sb-dn">▼ {{ d.market_pulse.declining_sectors ?? 0 }} Declining</span>
+              </div>
+            </div>
+            <div class="sector-idx-grid">
+              @for (s of d.market_pulse.sector_indices; track s.ticker || s.index_name) {
+                <div class="sec-idx-card" [class.sec-pos]="(s.day_change_pct ?? 0) > 0" [class.sec-neg]="(s.day_change_pct ?? 0) < 0">
+                  <div class="sec-idx-top">
+                    <span class="sec-idx-name">{{ s.index_name || s.sector }}</span>
+                    <span class="sec-idx-chg" [class.pos]="(s.day_change_pct ?? 0) >= 0" [class.neg]="(s.day_change_pct ?? 0) < 0">
+                      {{ s.day_change_pct !== null ? ((s.day_change_pct >= 0 ? '+' : '') + s.day_change_pct.toFixed(2) + '%') : '—' }}
+                    </span>
+                  </div>
+                  <div class="sec-idx-bot">
+                    <span class="sec-idx-lvl">{{ s.level !== null ? (s.level | number:'1.2-2') : '—' }}</span>
+                    @if (s.date) {
+                      <span class="sec-idx-dt">{{ s.date }}</span>
+                    }
+                  </div>
+                </div>
               }
             </div>
           </div>
@@ -228,6 +267,29 @@ interface CommandCenterResponse {
     .p-lvl { font-size: 1.15rem; font-weight: 800; color: #f8fafc; font-family: 'JetBrains Mono', monospace; margin: 2px 0; }
     .p-chg { font-size: 0.78rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
     .p-dt { font-size: 0.68rem; color: #94a3b8; font-weight: 400; }
+    .sec-head-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .sec-head-row .sec-title { margin-bottom: 0; }
+    .sec-breadth { display: inline-flex; gap: 6px; align-items: center; }
+    .sb-pill { font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+    .sb-up { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .sb-dn { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+    .sector-idx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 8px; }
+    .sec-idx-card {
+      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.18);
+      border-left: 3px solid #64748b; border-radius: 9px; padding: 9px 11px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .sec-idx-card.sec-pos { border-left-color: #10b981; background: rgba(16, 185, 129, 0.06); }
+    .sec-idx-card.sec-neg { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.06); }
+    .sec-idx-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .sec-idx-name { font-size: 0.76rem; font-weight: 700; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sec-idx-chg { font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; font-weight: 800; white-space: nowrap; }
+    .sec-idx-bot { display: flex; justify-content: space-between; align-items: center; font-size: 0.69rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace; }
+    .sec-idx-dt { color: #64748b; font-size: 0.65rem; }
+    :host-context([data-theme='light']) .sec-idx-card { background: #ffffff; border-color: #e2e8f0; }
+    :host-context([data-theme='light']) .sec-idx-card.sec-pos { background: #f0fdf4; border-left-color: #059669; }
+    :host-context([data-theme='light']) .sec-idx-card.sec-neg { background: #fef2f2; border-left-color: #dc2626; }
+    :host-context([data-theme='light']) .sec-idx-name { color: #0f172a; }
     .cc-two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
     .list-rows { display: flex; flex-direction: column; gap: 6px; }
     .list-row {

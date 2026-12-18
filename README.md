@@ -45,8 +45,68 @@ python stox.py --retrain-ml --force       # Retrain ML model + fresh analysis
 python stox.py --portfolio                # Portfolio holdings diagnostics
 ```
 
-- **Dashboard UI:** `http://localhost:4200`
-- **Backend API:** `http://127.0.0.1:8765`
+- **Dashboard UI (dev):** `http://localhost:4200`
+- **Backend API + Built Production UI:** `http://127.0.0.1:8765`
+
+---
+
+## 🔄 Background Service & Scheduled Cron Setup
+
+`dashboard_server.py` serves both the Backend API and the built Angular production UI (`frontend/dist/stox/browser/`) on `http://127.0.0.1:8765`, so you can run Stox silently in the background with scheduled market-hours refreshes and never start it manually.
+
+### Prerequisites (One-Time Build)
+```bash
+python stox.py --install
+cd frontend && npm run build && cd ..
+```
+
+### Windows (PowerShell — Task Scheduler)
+Run from the repository root directory:
+
+```powershell
+$root = (Get-Location).Path
+$pyw  = Join-Path $root '.venv\Scripts\pythonw.exe'
+
+# 1. Always-on background server at Windows logon (windowless, auto-restart)
+$srvAction   = New-ScheduledTaskAction -Execute $pyw -Argument 'dashboard_server.py --no-browser' -WorkingDirectory $root
+$srvTrigger  = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+$srvSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable
+Register-ScheduledTask -TaskName 'StoxBackgroundServer' -Action $srvAction -Trigger $srvTrigger -Settings $srvSettings -Description 'Runs Stox Dashboard API & UI in background at http://127.0.0.1:8765' -Force
+
+# 2. Scheduled analysis cron (Mon-Fri at 09:00 pre-market, 14:00 BTST, 15:45 EOD)
+$anaAction   = New-ScheduledTaskAction -Execute $pyw -Argument 'main.py' -WorkingDirectory $root
+$days        = @('Monday','Tuesday','Wednesday','Thursday','Friday')
+$anaTriggers = @(
+  (New-ScheduledTaskTrigger -Weekly -DaysOfWeek $days -At '09:00'),
+  (New-ScheduledTaskTrigger -Weekly -DaysOfWeek $days -At '14:00'),
+  (New-ScheduledTaskTrigger -Weekly -DaysOfWeek $days -At '15:45')
+)
+$anaSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+Register-ScheduledTask -TaskName 'StoxDailyAnalysis' -Action $anaAction -Trigger $anaTriggers -Settings $anaSettings -Description 'Runs Stox quantitative analysis & candle sync Mon-Fri at 09:00, 14:00, and 15:45' -Force
+
+# Start the server immediately
+Start-ScheduledTask -TaskName 'StoxBackgroundServer'
+```
+
+**Manage Windows tasks:**
+```powershell
+Get-ScheduledTask -TaskName StoxBackgroundServer, StoxDailyAnalysis
+Start-ScheduledTask -TaskName StoxDailyAnalysis
+Unregister-ScheduledTask -TaskName StoxBackgroundServer, StoxDailyAnalysis -Confirm:$false
+```
+
+### macOS / Linux / WSL (`crontab`)
+Run `crontab -e` and add (replace `/path/to/stox-main` with your repo path):
+
+```cron
+# Start Stox background server on reboot (http://127.0.0.1:8765)
+@reboot cd /path/to/stox-main && .venv/bin/python dashboard_server.py --no-browser >> storage/server.log 2>&1 &
+
+# Mon-Fri analysis runs: 09:00 pre-market, 14:00 BTST, 15:45 EOD
+0  9 * * 1-5 cd /path/to/stox-main && .venv/bin/python main.py >> storage/analysis.log 2>&1
+0 14 * * 1-5 cd /path/to/stox-main && .venv/bin/python main.py >> storage/analysis.log 2>&1
+45 15 * * 1-5 cd /path/to/stox-main && .venv/bin/python main.py >> storage/analysis.log 2>&1
+```
 
 ---
 

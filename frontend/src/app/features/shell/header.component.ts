@@ -76,12 +76,9 @@ export type AppView =
               <span>🗓️</span> Signal History
               <span class="nav-badge">DAILY TRACK RECORD</span>
             </button>
-            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'tags'" (click)="switchView('tags'); closeMenu()">
-              <span>🏷️</span> Manage Tags
-            </button>
-            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'manage-stocks'" (click)="switchView('manage-stocks'); closeMenu()">
-              <span>⚙️</span> Manage Stocks
-              <span class="nav-badge">ENABLE / DISABLE</span>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'manage-stocks' || activeView === 'tags'" (click)="switchView('manage-stocks'); closeMenu()">
+              <span>⚙️</span> Manage Stocks &amp; Tags
+              <span class="nav-badge">STOCKS + TAGS</span>
             </button>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'stats'" (click)="switchView('stats'); closeMenu()">
               <span>📊</span> Statistics &amp; Logs
@@ -642,9 +639,8 @@ export class HeaderComponent implements OnInit {
       case 'catalysts':
         return '⚡ Catalyst Radar';
       case 'tags':
-        return '🏷️ Manage Tags';
       case 'manage-stocks':
-        return '⚙️ Manage Stocks';
+        return '⚙️ Manage Stocks & Tags';
       case 'stats':
         return '📊 Statistics & Logs';
       case 'history':

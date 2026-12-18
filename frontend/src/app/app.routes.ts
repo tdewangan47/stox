@@ -39,8 +39,9 @@ export const APP_ROUTES: Routes = [
       },
       {
         path: 'tags',
+        data: { defaultTab: 'tags' },
         loadComponent: () =>
-          import('./features/tags/tag-manager.component').then(m => m.TagManagerComponent),
+          import('./features/manage-stocks/manage-stocks-tags.component').then(m => m.ManageStocksTagsComponent),
       },
       {
         path: 'history',
@@ -89,8 +90,9 @@ export const APP_ROUTES: Routes = [
       },
       {
         path: 'manage-stocks',
+        data: { defaultTab: 'stocks' },
         loadComponent: () =>
-          import('./features/manage-stocks/manage-stocks.component').then(m => m.ManageStocksComponent),
+          import('./features/manage-stocks/manage-stocks-tags.component').then(m => m.ManageStocksTagsComponent),
       },
     ],
   },

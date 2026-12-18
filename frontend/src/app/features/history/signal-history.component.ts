@@ -65,6 +65,26 @@ type HistoryCategory = 'all' | 'pre_breakout' | 'buy' | 'fundamental';
       </div>
 
       <div class="sh-toolbar">
+        <div class="sh-stock-picker">
+          <input
+            class="sh-input sh-sym-input"
+            type="text"
+            list="sh-symbol-list"
+            placeholder="🔎 Select stock (e.g. RELIANCE, TCS)..."
+            [ngModel]="symbolInput()"
+            (ngModelChange)="onSymbolInput($event)"
+            (keydown.enter)="loadSelectedSymbol()"
+          />
+          <datalist id="sh-symbol-list">
+            @for (st of availableStocks(); track st.symbol) {
+              <option [value]="st.symbol">{{ st.symbol }} — {{ st.name }}</option>
+            }
+          </datalist>
+          <button type="button" class="sh-btn sh-btn-primary" (click)="loadSelectedSymbol()" [disabled]="loading() || !symbolInput().trim()">
+            Load Stock
+          </button>
+        </div>
+
         <div class="sh-chips">
           @for (c of categories; track c.value) {
             <button type="button" class="sh-chip" [class.active]="category() === c.value" (click)="setCategory(c.value)">
@@ -84,31 +104,31 @@ type HistoryCategory = 'all' | 'pre_breakout' | 'buy' | 'fundamental';
             <option [value]="d">As of {{ fmt(d) }}</option>
           }
         </select>
-        <input
-          class="sh-input"
-          type="text"
-          placeholder="🔍 Symbol, company, sector..."
-          [ngModel]="search()"
-          (ngModelChange)="search.set($event)"
-        />
       </div>
 
-      <div class="sh-summary">
-        <span class="sh-pill">Calls <b>{{ summary().calls }}</b></span>
-        <span class="sh-pill g">Green <b>{{ summary().green }}</b></span>
-        <span class="sh-pill r">Red <b>{{ summary().red }}</b></span>
-        <span class="sh-pill">Neutral <b>{{ summary().neutral }}</b></span>
-        <span class="sh-pill">Pending <b>{{ summary().pending }}</b></span>
-        <span class="sh-pill acc">Hit rate <b>{{ hitRate() }}</b></span>
-      </div>
+      @if (activeSymbol()) {
+        <div class="sh-summary">
+          <span class="sh-pill acc">Stock <b>{{ activeSymbol() }}</b></span>
+          <span class="sh-pill">Calls <b>{{ summary().calls }}</b></span>
+          <span class="sh-pill g">Green <b>{{ summary().green }}</b></span>
+          <span class="sh-pill r">Red <b>{{ summary().red }}</b></span>
+          <span class="sh-pill">Neutral <b>{{ summary().neutral }}</b></span>
+          <span class="sh-pill">Pending <b>{{ summary().pending }}</b></span>
+          <span class="sh-pill acc">Hit rate <b>{{ hitRate() }}</b></span>
+        </div>
+      }
 
-      @if (loading()) {
-        <div class="sh-empty">Loading history…</div>
+      @if (!activeSymbol()) {
+        <div class="sh-empty">
+          Select a stock above to load its signal history instantly (per-stock loading keeps this page fast).
+        </div>
+      } @else if (loading()) {
+        <div class="sh-empty">Loading history for {{ activeSymbol() }}…</div>
       } @else if (error()) {
         <div class="sh-empty err">{{ error() }}</div>
       } @else if (visibleStocks().length === 0) {
         <div class="sh-empty">
-          No history yet for this filter. A snapshot is saved every time a stock is analysed, so tiles fill up one session at a time.
+          No history yet for <strong>{{ activeSymbol() }}</strong> with this filter. A snapshot is saved every time a stock is analysed.
         </div>
       } @else {
         <div class="sh-grid">
@@ -187,6 +207,12 @@ type HistoryCategory = 'all' | 'pre_breakout' | 'buy' | 'fundamental';
       border-radius: 8px; padding: 6px 10px; font-size: 0.76rem; outline: none;
     }
     .sh-input { min-width: 220px; flex: 1; max-width: 340px; }
+    .sh-stock-picker { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .sh-sym-input { min-width: 240px; max-width: 280px; text-transform: uppercase; }
+    .sh-btn-primary {
+      background: linear-gradient(135deg, #0284c7, #6366f1); border: none; color: #fff;
+      border-radius: 8px; padding: 6px 12px;
+    }
     .sh-summary { display: flex; gap: 8px; flex-wrap: wrap; }
     .sh-pill {
       background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); color: #cbd5e1;
@@ -261,12 +287,17 @@ export class SignalHistoryComponent implements OnInit {
   category = signal<HistoryCategory>('all');
   days = signal<number>(60);
   selectedDate = signal<string>('');
-  search = signal<string>('');
+  symbolInput = signal<string>('');
+  activeSymbol = signal<string>('');
   loading = signal<boolean>(false);
   error = signal<string>('');
   stocks = signal<HistoryStock[]>([]);
   dates = signal<string[]>([]);
   summary = signal<HistorySummary>({ calls: 0, green: 0, red: 0, neutral: 0, pending: 0 });
+
+  availableStocks = computed(() =>
+    [...stocksStore.stocks()].sort((a, b) => a.symbol.localeCompare(b.symbol)),
+  );
 
   hitRate = computed(() => {
     const s = this.summary();
@@ -275,11 +306,9 @@ export class SignalHistoryComponent implements OnInit {
   });
 
   visibleStocks = computed(() => {
-    const q = this.search().toLowerCase().trim();
     const date = this.selectedDate();
     const out: Array<HistoryStock & { shown: HistoryEntry[] }> = [];
     for (const s of this.stocks()) {
-      if (q && !`${s.symbol} ${s.name} ${s.sector}`.toLowerCase().includes(q)) continue;
       const shown = date ? s.entries.filter(e => e.as_of_date === date) : s.entries;
       if (shown.length === 0) continue;
       out.push({ ...s, shown });
@@ -290,25 +319,47 @@ export class SignalHistoryComponent implements OnInit {
   fmt = formatDate;
 
   ngOnInit(): void {
+    const preselected = stocksStore.selectedSymbol();
+    if (preselected) {
+      this.symbolInput.set(preselected);
+      this.activeSymbol.set(preselected);
+      void this.load();
+    }
+  }
+
+  onSymbolInput(val: string): void {
+    const clean = (val || '').trim().toUpperCase();
+    this.symbolInput.set(clean);
+    if (clean && this.availableStocks().some(s => s.symbol === clean)) {
+      this.activeSymbol.set(clean);
+      void this.load();
+    }
+  }
+
+  loadSelectedSymbol(): void {
+    const sym = this.symbolInput().trim().toUpperCase();
+    if (!sym) return;
+    this.activeSymbol.set(sym);
     void this.load();
-    void stocksStore;
   }
 
   setCategory(c: HistoryCategory): void {
     this.category.set(c);
-    void this.load();
+    if (this.activeSymbol()) void this.load();
   }
 
   setDays(d: number): void {
     this.days.set(Number(d));
-    void this.load();
+    if (this.activeSymbol()) void this.load();
   }
 
   async load(): Promise<void> {
+    const sym = this.activeSymbol().trim().toUpperCase();
+    if (!sym) return;
     this.loading.set(true);
     this.error.set('');
     try {
-      const res = await ApiService.getSignalHistory(this.days(), this.category());
+      const res = await ApiService.getSignalHistory(this.days(), this.category(), sym);
       this.stocks.set(res?.stocks ?? []);
       this.dates.set(res?.dates ?? []);
       this.summary.set(res?.summary ?? { calls: 0, green: 0, red: 0, neutral: 0, pending: 0 });

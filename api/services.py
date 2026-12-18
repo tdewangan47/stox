@@ -2355,6 +2355,7 @@ def get_command_center_summary(cache_mgr) -> Dict[str, Any]:
                 "declining_sectors": mi.get("declining_sectors", 0),
                 "top_sectors": sorted_by_pct[:3],
                 "bottom_sectors": sorted_by_pct[-3:] if len(sorted_by_pct) >= 3 else [],
+                "sector_indices": sorted_by_pct,
             }
     except Exception:
         pass

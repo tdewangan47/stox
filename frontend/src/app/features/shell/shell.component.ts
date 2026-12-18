@@ -147,6 +147,7 @@ import { AppStore } from '../../core/stores/app.store';
     .main-content > app-sector-cycles,
     .main-content > app-catalyst-radar,
     .main-content > app-tag-manager,
+    .main-content > app-manage-stocks-tags,
     .main-content > app-signal-history {
       display: block;
       flex: 1;

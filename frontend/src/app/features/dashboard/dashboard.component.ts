@@ -36,21 +36,26 @@ import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tre
         <!-- Upcoming Macro Catalysts Banner -->
         <app-macro-catalysts-banner></app-macro-catalysts-banner>
 
-        <!-- Grid Header Bar -->
+        <!-- Watchlist Header Bar -->
         <div class="grid-header">
-          <div class="grid-title">
-            Equities Decision Dashboard
-            <span class="universe-tag">
-              {{ universeLabel() }}
-            </span>
+          <div class="grid-title-block">
+            <span class="grid-icon">📊</span>
+            <div>
+              <div class="grid-title">
+                Equities Decision Dashboard
+                <span class="universe-tag">
+                  {{ universeLabel() }}
+                </span>
+              </div>
+              <div class="grid-sub">
+                {{ stocksStore.filteredStocks().length }} of {{ stocksStore.stocks().length }} stocks shown &bull; Click any card or row for deep dive
+              </div>
+            </div>
           </div>
           <div class="grid-actions">
             <app-tag-tree-dropdown *ngIf="stocksStore.availableTags().length > 0"></app-tag-tree-dropdown>
-            <a href="/news_reports/latest_market_news.md" target="_blank" rel="noopener noreferrer" class="btn-grid-link">
-              <span>📰</span> Market News (.md) ↗
-            </a>
-            <button class="btn-grid-refresh" (click)="refreshData()">🔄 Refresh Data</button>
-            <button class="btn-grid-add" (click)="showAddSymbolModal.set(true)">🌐 ➕ Add Symbol</button>
+            <button type="button" class="btn-grid-refresh" (click)="refreshData()">↻ Refresh</button>
+            <button type="button" class="btn-grid-add" (click)="showAddSymbolModal.set(true)">➕ Add Symbol</button>
           </div>
         </div>
 
@@ -93,8 +98,8 @@ import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tre
       overflow-x: hidden;
       display: flex;
       flex-direction: column;
-      padding: 16px 20px 40px 20px;
-      gap: 16px;
+      padding: 10px 12px 24px 12px;
+      gap: 12px;
       box-sizing: border-box;
     }
 
@@ -107,146 +112,131 @@ import { TagTreeDropdownComponent } from '../../shared/tag-tree-dropdown/tag-tre
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 12px 16px;
-      background: rgba(15, 23, 42, 0.6);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 18px;
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.13) 0%, rgba(15, 23, 42, 0.78) 65%);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-left: 3px solid #38bdf8;
       border-radius: 12px;
+      backdrop-filter: blur(12px);
       flex-wrap: wrap;
       gap: 12px;
     }
 
-    .grid-title {
-      font-family: 'Outfit', sans-serif;
-      font-size: 1.15rem;
-      font-weight: 700;
-      color: #fff;
+    .grid-title-block {
       display: flex;
       align-items: center;
       gap: 10px;
+    }
+
+    .grid-icon {
+      font-size: 1.35rem;
+    }
+
+    .grid-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
       flex-wrap: wrap;
     }
 
-    .universe-tag {
+    .grid-sub {
       font-size: 0.72rem;
-      font-weight: 600;
-      padding: 3px 8px;
-      border-radius: 6px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .universe-tag {
+      font-size: 0.69rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
       background: rgba(56, 189, 248, 0.15);
       color: #38bdf8;
-      border: 1px solid rgba(56, 189, 248, 0.3);
-    }
-
-    .universe-tag.midcap {
-      background: rgba(245, 158, 11, 0.15);
-      color: #f59e0b;
-      border-color: rgba(245, 158, 11, 0.35);
-    }
-
-    .btn-universe-toggle {
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      color: #e2e8f0;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
-    }
-
-    .btn-universe-toggle:hover {
-      background: rgba(56, 189, 248, 0.16);
-      border-color: rgba(56, 189, 248, 0.5);
-      color: #ffffff;
-    }
-
-    :host-context([data-theme='light']) .btn-universe-toggle {
-      background: #f1f5f9;
-      border-color: #cbd5e1;
-      color: #1e293b;
-    }
-
-    :host-context([data-theme='light']) .btn-universe-toggle:hover {
-      background: #e2e8f0;
-      color: #0f172a;
-    }
-
-    :host-context([data-theme='light']) .active-tag-pill {
-      background: #e0f2fe !important;
-      border-color: #0284c7 !important;
-      color: #0369a1 !important;
+      border: 1px solid rgba(56, 189, 248, 0.35);
     }
 
     .grid-actions {
       display: flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .btn-grid-link {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #e2e8f0;
-      padding: 6px 14px;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
-    }
-
-    .btn-grid-link:hover {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.25);
+      gap: 8px;
     }
 
     .btn-grid-refresh {
-      background: linear-flex;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #38bdf8;
+      padding: 5px 12px;
+      border-radius: 7px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-grid-refresh:hover {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.4);
+    }
+
+    .btn-grid-add {
       background: linear-gradient(135deg, #0284c7, #6366f1);
       border: none;
       color: #fff;
-      padding: 6px 16px;
-      border-radius: 8px;
-      font-size: 0.8rem;
+      padding: 6px 13px;
+      border-radius: 7px;
+      font-size: 0.75rem;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      box-shadow: 0 2px 10px rgba(2, 132, 199, 0.3);
-      transition: all 0.2s;
-    }
-
-    .btn-grid-refresh:hover {
-      opacity: 0.9;
-      transform: translateY(-1px);
-    }
-
-    .btn-grid-add {
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      color: #38bdf8;
-      padding: 6px 14px;
-      border-radius: 8px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
+      gap: 5px;
+      box-shadow: 0 2px 8px rgba(2, 132, 199, 0.28);
+      transition: opacity 0.15s ease, transform 0.15s ease;
     }
 
     .btn-grid-add:hover {
-      background: #38bdf8;
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
+
+    :host-context([data-theme='light']) .grid-header {
+      background: linear-gradient(90deg, rgba(2, 132, 199, 0.09) 0%, #f8fafc 65%);
+      border-color: rgba(56, 189, 248, 0.4);
+      border-left-color: #0284c7;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    :host-context([data-theme='light']) .grid-title {
       color: #0f172a;
+    }
+
+    :host-context([data-theme='light']) .grid-sub {
+      color: #475569;
+    }
+
+    :host-context([data-theme='light']) .universe-tag {
+      background: #e0f2fe;
+      border-color: #7dd3fc;
+      color: #0369a1;
+    }
+
+    :host-context([data-theme='light']) .btn-grid-refresh {
+      background: #ffffff;
+      border-color: #cbd5e1;
+      color: #0284c7;
+    }
+
+    :host-context([data-theme='light']) .btn-grid-refresh:hover {
+      background: #e0f2fe;
+      border-color: #38bdf8;
     }
 
     .tag-filter-pills {
