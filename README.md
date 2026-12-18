@@ -60,39 +60,24 @@ python stox.py --install
 cd frontend && npm run build && cd ..
 ```
 
-### Windows (PowerShell — Task Scheduler)
-Run from the repository root directory:
+### Windows (PowerShell — One-Command Installer)
+Run [install_background.ps1](install_background.ps1) from the repository root:
 
 ```powershell
-$root = (Get-Location).Path
-$pyw  = Join-Path $root '.venv\Scripts\pythonw.exe'
+# Full setup: install packages, build Angular UI, register tasks, and start server
+.\install_background.ps1
 
-# 1. Always-on background server at Windows logon (windowless, auto-restart)
-$srvAction   = New-ScheduledTaskAction -Execute $pyw -Argument 'dashboard_server.py --no-browser' -WorkingDirectory $root
-$srvTrigger  = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
-$srvSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable
-Register-ScheduledTask -TaskName 'StoxBackgroundServer' -Action $srvAction -Trigger $srvTrigger -Settings $srvSettings -Description 'Runs Stox Dashboard API & UI in background at http://127.0.0.1:8765' -Force
+# Register/update scheduled tasks only (if already installed & built)
+.\install_background.ps1 -SkipInstall
 
-# 2. Scheduled analysis cron (Mon-Fri at 09:00 pre-market, 14:00 BTST, 15:45 EOD)
-$anaAction   = New-ScheduledTaskAction -Execute $pyw -Argument 'main.py' -WorkingDirectory $root
-$days        = @('Monday','Tuesday','Wednesday','Thursday','Friday')
-$anaTriggers = @(
-  (New-ScheduledTaskTrigger -Weekly -DaysOfWeek $days -At '09:00'),
-  (New-ScheduledTaskTrigger -Weekly -DaysOfWeek $days -At '14:00'),
-  (New-ScheduledTaskTrigger -Weekly -DaysOfWeek $days -At '15:45')
-)
-$anaSettings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-Register-ScheduledTask -TaskName 'StoxDailyAnalysis' -Action $anaAction -Trigger $anaTriggers -Settings $anaSettings -Description 'Runs Stox quantitative analysis & candle sync Mon-Fri at 09:00, 14:00, and 15:45' -Force
-
-# Start the server immediately
-Start-ScheduledTask -TaskName 'StoxBackgroundServer'
+# Remove both scheduled tasks
+.\install_background.ps1 -Uninstall
 ```
 
 **Manage Windows tasks:**
 ```powershell
 Get-ScheduledTask -TaskName StoxBackgroundServer, StoxDailyAnalysis
 Start-ScheduledTask -TaskName StoxDailyAnalysis
-Unregister-ScheduledTask -TaskName StoxBackgroundServer, StoxDailyAnalysis -Confirm:$false
 ```
 
 ### macOS / Linux / WSL (`crontab`)
