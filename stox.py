@@ -151,7 +151,7 @@ def install_dependencies() -> int:
 
     npm = find_npm()
     if npm and FRONTEND_DIR.is_dir():
-        rc = run_step([npm, "install"], "Installing Angular Frontend Dependencies (npm install)", cwd=FRONTEND_DIR)
+        rc = run_step([npm, "install", "--legacy-peer-deps"], "Installing Angular Frontend Dependencies (npm install)", cwd=FRONTEND_DIR)
         if rc != 0:
             return rc
     elif not npm:
