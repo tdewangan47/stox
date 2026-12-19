@@ -53,7 +53,7 @@ class TechnicalAnalysisEngine:
         df['SMA_20'] = close.rolling(window=20).mean()
         df['EMA_20'] = close.ewm(span=20, adjust=False).mean()
         df['SMA_50'] = close.rolling(window=50).mean()
-        df['SMA_200'] = close.rolling(window=200).mean() if len(close) >= 200 else close.rolling(window=len(close)).mean()
+        df['SMA_200'] = close.rolling(window=200, min_periods=200).mean()
         df['SMA_50_SLOPE'] = (df['SMA_50'] - df['SMA_50'].shift(10)) / df['SMA_50'].shift(10).replace(0, 1) * 100
 
         # Volume MA & RVOL
@@ -158,6 +158,12 @@ class TechnicalAnalysisEngine:
                 bw_percentile = float((recent_bw < curr_bw).sum() / len(recent_bw) * 100)
 
                 if "TTM Bollinger Squeeze" not in seen_names and bw_percentile <= 18:
+                    entry_px = round(float(df['CLOSE_PRICE'].iloc[-1]), 2)
+                    tgt_px = round(bb_upper_val, 2)
+                    sl_px = round(bb_lower_val, 2)
+                    risk_px = entry_px - sl_px
+                    reward_px = tgt_px - entry_px
+                    rr_val = round(reward_px / risk_px, 2) if (risk_px > 0 and reward_px > 0) else 0.0
                     patterns.append({
                         "name": "Bollinger Band Squeeze",
                         "category": "Volatility Breakout",
@@ -167,14 +173,20 @@ class TechnicalAnalysisEngine:
                         "significance": "High",
                         "confidence": "High",
                         "status": "Energy Compression",
-                        "entry_trigger": round(float(df['CLOSE_PRICE'].iloc[-1]), 2),
-                        "target_price": round(bb_upper_val, 2),
-                        "stop_loss": round(bb_lower_val, 2),
-                        "risk_reward_ratio": 1.5,
+                        "entry_trigger": entry_px,
+                        "target_price": tgt_px,
+                        "stop_loss": sl_px,
+                        "risk_reward_ratio": rr_val,
                         "description": f"Volatility compression (BandWidth at {bw_percentile:.0f}th percentile). Coiled energy signals sharp directional breakout imminent.",
-                        "metrics": {"bandwidth": round(curr_bw, 4), "percentile": round(bw_percentile, 1), "target": round(bb_upper_val, 2)}
+                        "metrics": {"bandwidth": round(curr_bw, 4), "percentile": round(bw_percentile, 1), "target": tgt_px}
                     })
                 elif pct_b >= 0.98 and "Bollinger Upper Band Walk" not in seen_names:
+                    entry_px = round(float(df['CLOSE_PRICE'].iloc[-1]), 2)
+                    tgt_px = round(bb_upper_val * 1.03, 2)
+                    sl_px = round(float(df['SMA_20'].iloc[-1]), 2) if 'SMA_20' in df else round(bb_lower_val, 2)
+                    risk_px = entry_px - sl_px
+                    reward_px = tgt_px - entry_px
+                    rr_val = round(reward_px / risk_px, 2) if (risk_px > 0 and reward_px > 0) else 0.0
                     patterns.append({
                         "name": "Bollinger Upper Band Walk",
                         "category": "Trend Continuation",
@@ -184,14 +196,20 @@ class TechnicalAnalysisEngine:
                         "significance": "Medium",
                         "confidence": "Medium",
                         "status": "Trending Along Band",
-                        "entry_trigger": round(float(df['CLOSE_PRICE'].iloc[-1]), 2),
-                        "target_price": round(bb_upper_val * 1.03, 2),
-                        "stop_loss": round(float(df['SMA_20'].iloc[-1]), 2) if 'SMA_20' in df else round(bb_lower_val, 2),
-                        "risk_reward_ratio": 1.8,
+                        "entry_trigger": entry_px,
+                        "target_price": tgt_px,
+                        "stop_loss": sl_px,
+                        "risk_reward_ratio": rr_val,
                         "description": f"Price pushing upper Bollinger Band (%B: {pct_b:.2f}, Upper: Rs.{bb_upper_val:.2f}). Strong bullish trend expansion.",
                         "metrics": {"pct_b": round(pct_b, 2), "upper_band": round(bb_upper_val, 2)}
                     })
                 elif pct_b <= 0.05 and "Bollinger Lower Band Piercing" not in seen_names:
+                    entry_px = round(float(df['CLOSE_PRICE'].iloc[-1]), 2)
+                    tgt_px = round(float(df['SMA_20'].iloc[-1]), 2) if 'SMA_20' in df else round(bb_upper_val, 2)
+                    sl_px = round(bb_lower_val * 0.98, 2)
+                    risk_px = entry_px - sl_px
+                    reward_px = tgt_px - entry_px
+                    rr_val = round(reward_px / risk_px, 2) if (risk_px > 0 and reward_px > 0) else 0.0
                     patterns.append({
                         "name": "Bollinger Lower Band Piercing",
                         "category": "Mean Reversion",
@@ -201,10 +219,10 @@ class TechnicalAnalysisEngine:
                         "significance": "Medium",
                         "confidence": "Medium",
                         "status": "Testing Lower Band",
-                        "entry_trigger": round(float(df['CLOSE_PRICE'].iloc[-1]), 2),
-                        "target_price": round(float(df['SMA_20'].iloc[-1]), 2) if 'SMA_20' in df else round(bb_upper_val, 2),
-                        "stop_loss": round(bb_lower_val * 0.98, 2),
-                        "risk_reward_ratio": 2.0,
+                        "entry_trigger": entry_px,
+                        "target_price": tgt_px,
+                        "stop_loss": sl_px,
+                        "risk_reward_ratio": rr_val,
                         "description": f"Price testing lower Bollinger Band (%B: {pct_b:.2f}, Lower: Rs.{bb_lower_val:.2f}). Mean-reversion bounce opportunity.",
                         "metrics": {"pct_b": round(pct_b, 2), "lower_band": round(bb_lower_val, 2)}
                     })
@@ -255,33 +273,36 @@ class TechnicalAnalysisEngine:
             if (latest_close is not None and prev_close and prev_close > 0 and len(df) > 1)
             else None
         )
-        rsi_val = _safe_float(latest['RSI_14']) or 50.0
-        macd_val = _safe_float(latest['MACD']) or 0.0
-        macd_sig = _safe_float(latest['MACD_SIGNAL']) or 0.0
-        sma_20_val = _safe_float(latest['SMA_20']) or latest_close
-        sma_50_val = _safe_float(latest['SMA_50']) or latest_close
-        sma_200_val = _safe_float(latest['SMA_200']) or latest_close
-        bb_upper = _safe_float(latest['BB_UPPER']) or latest_close
-        bb_lower = _safe_float(latest['BB_LOWER']) or latest_close
-        bb_width = _safe_float(latest['BB_WIDTH'], 4) or 0.0
-        bb_pct_b = _safe_float(latest['BB_PCT_B']) or 0.5
+        def _or_default(val, default):
+            return default if val is None else val
+
+        rsi_val = _or_default(_safe_float(latest['RSI_14']), 50.0)
+        macd_val = _or_default(_safe_float(latest['MACD']), 0.0)
+        macd_sig = _or_default(_safe_float(latest['MACD_SIGNAL']), 0.0)
+        sma_20_val = _or_default(_safe_float(latest['SMA_20']), latest_close)
+        sma_50_val = _or_default(_safe_float(latest['SMA_50']), latest_close)
+        sma_200_val = _safe_float(latest['SMA_200'])
+        bb_upper = _or_default(_safe_float(latest['BB_UPPER']), latest_close)
+        bb_lower = _or_default(_safe_float(latest['BB_LOWER']), latest_close)
+        bb_width = _or_default(_safe_float(latest['BB_WIDTH'], 4), 0.0)
+        bb_pct_b = _or_default(_safe_float(latest['BB_PCT_B']), 0.5)
 
         # Detect advanced patterns
         patterns = self.detect_chart_patterns(df)
 
-        ema_20_val = _safe_float(latest.get('EMA_20', sma_20_val)) or latest_close
-        sma_50_slope = _safe_float(latest.get('SMA_50_SLOPE', 0.0)) or 0.0
-        atr_14_val = _safe_float(latest.get('ATR_14', latest_close * 0.025)) or (latest_close * 0.025)
-        rvol_val = _safe_float(latest.get('RVOL', 1.0)) or 1.0
-        ud_vol_ratio = _safe_float(latest.get('UP_DOWN_VOL_RATIO_20', 1.0)) or 1.0
+        ema_20_val = _or_default(_safe_float(latest.get('EMA_20', sma_20_val)), latest_close)
+        sma_50_slope = _or_default(_safe_float(latest.get('SMA_50_SLOPE', 0.0)), 0.0)
+        atr_14_val = _or_default(_safe_float(latest.get('ATR_14', latest_close * 0.025)), latest_close * 0.025)
+        rvol_val = _or_default(_safe_float(latest.get('RVOL', 1.0)), 1.0)
+        ud_vol_ratio = _or_default(_safe_float(latest.get('UP_DOWN_VOL_RATIO_20', 1.0)), 1.0)
 
-        swing_h20 = _safe_float(latest.get('SWING_HIGH_20', r1)) or r1
-        swing_l20 = _safe_float(latest.get('SWING_LOW_20', s1)) or s1
-        swing_h60 = _safe_float(latest.get('SWING_HIGH_60', r2)) or r2
-        swing_l60 = _safe_float(latest.get('SWING_LOW_60', s2)) or s2
-        h_52w = _safe_float(latest.get('HIGH_52W', swing_h60)) or swing_h60
-        l_52w = _safe_float(latest.get('LOW_52W', swing_l60)) or swing_l60
-        pct_52w = _safe_float(latest.get('PCT_FROM_52W_HIGH', 0.0)) or 0.0
+        swing_h20 = _or_default(_safe_float(latest.get('SWING_HIGH_20', r1)), r1)
+        swing_l20 = _or_default(_safe_float(latest.get('SWING_LOW_20', s1)), s1)
+        swing_h60 = _or_default(_safe_float(latest.get('SWING_HIGH_60', r2)), r2)
+        swing_l60 = _or_default(_safe_float(latest.get('SWING_LOW_60', s2)), s2)
+        h_52w = _or_default(_safe_float(latest.get('HIGH_52W', swing_h60)), swing_h60)
+        l_52w = _or_default(_safe_float(latest.get('LOW_52W', swing_l60)), swing_l60)
+        pct_52w = _or_default(_safe_float(latest.get('PCT_FROM_52W_HIGH', 0.0)), 0.0)
 
         # ADX (14) trend strength
         adx_14 = _safe_float(latest.get('ADX_14'))
@@ -368,10 +389,11 @@ class TechnicalAnalysisEngine:
         if pct_52w >= -5.0:
             signals.append(f"Near 52-Week High ({pct_52w:+.1f}% - Leader Relative Strength)")
 
-        if latest_close > sma_200_val:
-            signals.append("Above 200-day SMA (Long-term Bullish Trend)")
-        else:
-            signals.append("Below 200-day SMA (Long-term Bearish Trend)")
+        if sma_200_val is not None:
+            if latest_close > sma_200_val:
+                signals.append("Above 200-day SMA (Long-term Bullish Trend)")
+            else:
+                signals.append("Below 200-day SMA (Long-term Bearish Trend)")
 
         if rsi_val > 70:
             signals.append("RSI Overbought (>70)")

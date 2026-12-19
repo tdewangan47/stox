@@ -176,12 +176,26 @@ class KiteQuoteProvider:
                 if not sym:
                     continue
                 ohlc = q.get("ohlc") or {}
+                depth = q.get("depth") or {}
+                buys = depth.get("buy") or []
+                sells = depth.get("sell") or []
+                best_bid = _to_float(buys[0].get("price")) if buys and isinstance(buys[0], dict) else None
+                best_ask = _to_float(sells[0].get("price")) if sells and isinstance(sells[0], dict) else None
+                ltp_val = _to_float(q.get("last_price"))
+                spread_pct = None
+                if best_bid and best_ask and best_ask > best_bid and ltp_val and ltp_val > 0:
+                    spread_pct = round(((best_ask - best_bid) / ltp_val) * 100.0, 4)
+                buy_qty = int(q.get("buy_quantity") or 0)
+                sell_qty = int(q.get("sell_quantity") or 0)
+                tot_q = buy_qty + sell_qty
+                order_imb = round(buy_qty / tot_q, 3) if tot_q > 0 else None
+
                 ts = q.get("last_trade_time") or q.get("timestamp")
                 if isinstance(ts, datetime):
                     ts = (ts.replace(tzinfo=market_calendar.IST) if ts.tzinfo is None else ts).isoformat()
                 out[sym] = {
                     "symbol": sym,
-                    "ltp": _to_float(q.get("last_price")),
+                    "ltp": ltp_val,
                     "prev_close": _to_float(ohlc.get("close")),   # Kite: ohlc.close is the previous close
                     "day_high": _to_float(ohlc.get("high")),
                     "day_low": _to_float(ohlc.get("low")),
@@ -189,6 +203,13 @@ class KiteQuoteProvider:
                     "vwap": _to_float(q.get("average_price")),
                     "upper_circuit": _to_float(q.get("upper_circuit_limit")),
                     "lower_circuit": _to_float(q.get("lower_circuit_limit")),
+                    "best_bid": best_bid,
+                    "best_ask": best_ask,
+                    "bid_ask_spread_pct": spread_pct,
+                    "buy_quantity": buy_qty,
+                    "sell_quantity": sell_qty,
+                    "order_imbalance": order_imb,
+                    "oi": int(q.get("oi") or 0),
                     "quote_ts": ts,
                     "source": self.name,
                 }

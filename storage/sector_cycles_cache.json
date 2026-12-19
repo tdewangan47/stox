@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-18T19:23:56.127478",
+  "generated_at": "2026-12-19T23:54:51.646222",
   "data_sources": {
     "stock_quality": "Local NSE Stock Summaries (Deterministic Scores)",
     "nse_indices": "NSE Sectoral Indices via Yahoo Finance (Max History)",
@@ -26,10 +26,10 @@
       "ticker": "^BSESN",
       "index_name": "BSE Sensex",
       "available": true,
-      "level": 83912.12,
+      "level": 83654.4,
       "prev_close": 83586.55,
-      "day_change_pts": 325.57,
-      "day_change_pct": 0.39,
+      "day_change_pts": 67.85,
+      "day_change_pct": 0.08,
       "date": "2026-12-18",
       "nifty_weight_pct": 0.0,
       "nifty_contribution_pts": null
@@ -214,7 +214,7 @@
       "name": "Real Estate & Realty",
       "nse_index": "^CNXREALTY",
       "nse_index_name": "Nifty Realty",
-      "readiness_score": 82.0,
+      "readiness_score": 75.0,
       "outlook": "RUNNING NOW \u2014 LEADER",
       "quality": {
         "stock_count": 1,
@@ -222,17 +222,17 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 100.0,
-        "quality_score": 60.0,
-        "quality_grade": "B+",
+        "bullish_pct": 0.0,
+        "quality_score": 40.0,
+        "quality_grade": "C",
         "top_stocks": [
           {
             "symbol": "AGIIL",
             "name": "AGI Infra Limited",
-            "verdict": "ACCUMULATE",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 395.7
+            "last_price": 378.9
           }
         ]
       },
@@ -248,8 +248,8 @@
           "label": "COILED SQUEEZE"
         },
         "breadth": {
-          "pct_bullish_stocks": 100.0,
-          "label": "THRUST"
+          "pct_bullish_stocks": 0.0,
+          "label": "WEAK"
         },
         "index_patterns": []
       },
@@ -357,16 +357,16 @@
       "name": "Information Technology",
       "nse_index": "^CNXIT",
       "nse_index_name": "Nifty IT",
-      "readiness_score": 72.4,
+      "readiness_score": 72.5,
       "outlook": "RUNNING NOW \u2014 LEADER",
       "quality": {
-        "stock_count": 167,
-        "analyzed_count": 167,
+        "stock_count": 168,
+        "analyzed_count": 168,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 20.4,
-        "quality_score": 44.1,
+        "bullish_pct": 21.4,
+        "quality_score": 44.3,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -375,7 +375,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 16.26
+            "last_price": 16.28
           },
           {
             "symbol": "63MOONS",
@@ -404,10 +404,10 @@
           {
             "symbol": "ADVENZYMES",
             "name": "Advanced Enzyme Technologies Limited",
-            "verdict": "HOLD",
+            "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 289.05
+            "last_price": 290.55
           }
         ]
       },
@@ -423,7 +423,7 @@
           "label": "EXPANDING"
         },
         "breadth": {
-          "pct_bullish_stocks": 20.4,
+          "pct_bullish_stocks": 21.4,
           "label": "WEAK"
         },
         "index_patterns": []
@@ -532,33 +532,33 @@
       "name": "FMCG & Consumer",
       "nse_index": "^CNXFMCG",
       "nse_index_name": "Nifty FMCG",
-      "readiness_score": 69.5,
+      "readiness_score": 69.3,
       "outlook": "RUNNING NOW \u2014 LEADER",
       "quality": {
-        "stock_count": 72,
-        "analyzed_count": 72,
+        "stock_count": 73,
+        "analyzed_count": 73,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 36.1,
-        "quality_score": 47.2,
+        "bullish_pct": 32.9,
+        "quality_score": 46.6,
         "quality_grade": "B",
         "top_stocks": [
           {
             "symbol": "ADFFOODS",
             "name": "ADF Foods Limited",
-            "verdict": "HOLD",
+            "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 262.46
+            "last_price": 245.2
           },
           {
             "symbol": "APEX",
             "name": "Apex Frozen Foods Limited",
-            "verdict": "ACCUMULATE",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 380.05
+            "last_price": 364.9
           },
           {
             "symbol": "ASIANPAINT",
@@ -566,7 +566,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 2559.4
+            "last_price": 2536.7
           },
           {
             "symbol": "ATHERENERG",
@@ -574,15 +574,15 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 2175.0
+            "last_price": 2200.1
           },
           {
             "symbol": "BECTORFOOD",
             "name": "Mrs. Bectors Food Specialities Limited",
-            "verdict": "HOLD",
+            "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 220.05
+            "last_price": 223.31
           }
         ]
       },
@@ -598,7 +598,7 @@
           "label": "COILED SQUEEZE"
         },
         "breadth": {
-          "pct_bullish_stocks": 36.1,
+          "pct_bullish_stocks": 32.9,
           "label": "WEAK"
         },
         "index_patterns": []
@@ -707,16 +707,16 @@
       "name": "Pharmaceuticals & Healthcare",
       "nse_index": "^CNXPHARMA",
       "nse_index_name": "Nifty Pharma",
-      "readiness_score": 64.9,
+      "readiness_score": 64.6,
       "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
       "quality": {
-        "stock_count": 83,
-        "analyzed_count": 83,
+        "stock_count": 82,
+        "analyzed_count": 82,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 42.2,
-        "quality_score": 48.4,
+        "bullish_pct": 36.6,
+        "quality_score": 47.3,
         "quality_grade": "B",
         "top_stocks": [
           {
@@ -749,15 +749,15 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 572.4
+            "last_price": 578.45
           },
           {
             "symbol": "AHCL",
             "name": "Anlon Healthcare Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 25.67
+            "last_price": 25.73
           }
         ]
       },
@@ -773,7 +773,7 @@
           "label": "EXPANDING"
         },
         "breadth": {
-          "pct_bullish_stocks": 42.2,
+          "pct_bullish_stocks": 36.6,
           "label": "WEAK"
         },
         "index_patterns": []
@@ -882,7 +882,7 @@
       "name": "Banking & Financial Services",
       "nse_index": "^NSEBANK",
       "nse_index_name": "Nifty Bank",
-      "readiness_score": 63.6,
+      "readiness_score": 63.7,
       "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
       "quality": {
         "stock_count": 167,
@@ -890,8 +890,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 23.4,
-        "quality_score": 44.7,
+        "bullish_pct": 24.0,
+        "quality_score": 44.8,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -924,7 +924,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 406.7
+            "last_price": 409.35
           },
           {
             "symbol": "AFIL",
@@ -932,7 +932,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 8.49
+            "last_price": 8.24
           }
         ]
       },
@@ -948,7 +948,7 @@
           "label": "COILED SQUEEZE"
         },
         "breadth": {
-          "pct_bullish_stocks": 23.4,
+          "pct_bullish_stocks": 24.0,
           "label": "WEAK"
         },
         "index_patterns": []
@@ -1057,17 +1057,17 @@
       "name": "Automotive & Mobility",
       "nse_index": "^CNXAUTO",
       "nse_index_name": "Nifty Auto",
-      "readiness_score": 61.9,
+      "readiness_score": 61.4,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
-        "stock_count": 52,
-        "analyzed_count": 52,
+        "stock_count": 51,
+        "analyzed_count": 51,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 26.9,
-        "quality_score": 45.4,
-        "quality_grade": "B",
+        "bullish_pct": 19.6,
+        "quality_score": 43.9,
+        "quality_grade": "C",
         "top_stocks": [
           {
             "symbol": "ACGL",
@@ -1075,7 +1075,7 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1640.3
+            "last_price": 1649.6
           },
           {
             "symbol": "AEQUS",
@@ -1083,15 +1083,15 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 228.43
+            "last_price": 230.49
           },
           {
             "symbol": "APOLLOTYRE",
             "name": "Apollo Tyres Limited",
-            "verdict": "ACCUMULATE",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 442.25
+            "last_price": 439.1
           },
           {
             "symbol": "ASAL",
@@ -1099,15 +1099,15 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 414.95
+            "last_price": 400.7
           },
           {
             "symbol": "ASHOKLEY",
             "name": "Ashok Leyland Ltd.",
-            "verdict": "HOLD",
+            "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 147.68
+            "last_price": 146.57
           }
         ]
       },
@@ -1123,7 +1123,7 @@
           "label": "COILED SQUEEZE"
         },
         "breadth": {
-          "pct_bullish_stocks": 26.9,
+          "pct_bullish_stocks": 19.6,
           "label": "WEAK"
         },
         "index_patterns": []
@@ -1250,15 +1250,15 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 129.5
+            "last_price": 135.04
           },
           {
             "symbol": "AEROFLEX",
             "name": "Aeroflex Industries Limited",
-            "verdict": "HOLD",
+            "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 475.45
+            "last_price": 501.15
           },
           {
             "symbol": "AERONEU",
@@ -1266,7 +1266,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 102.03
+            "last_price": 101.55
           },
           {
             "symbol": "AEROPLANE",
@@ -1274,7 +1274,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 285.05
+            "last_price": 289.49
           },
           {
             "symbol": "APOLLO",
@@ -1282,7 +1282,7 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 418.3
+            "last_price": 419.6
           }
         ]
       },
@@ -1425,7 +1425,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 407.8
+            "last_price": 405.1
           },
           {
             "symbol": "ADANIENSOL",
@@ -1433,7 +1433,7 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1313.0
+            "last_price": 1315.0
           },
           {
             "symbol": "ADANIENT",
@@ -1441,7 +1441,7 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 2401.7
+            "last_price": 2385.8
           },
           {
             "symbol": "ADANIGREEN",
@@ -1449,7 +1449,7 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1112.8
+            "last_price": 1122.9
           },
           {
             "symbol": "ADANIPOWER",
@@ -1457,7 +1457,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 191.52
+            "last_price": 190.12
           }
         ]
       },
@@ -1582,16 +1582,16 @@
       "name": "Infrastructure & Capital Goods",
       "nse_index": "^CNXINFRA",
       "nse_index_name": "Nifty Infra",
-      "readiness_score": 57.0,
+      "readiness_score": 57.1,
       "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
       "quality": {
-        "stock_count": 160,
-        "analyzed_count": 160,
+        "stock_count": 161,
+        "analyzed_count": 161,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 13.8,
-        "quality_score": 42.8,
+        "bullish_pct": 15.5,
+        "quality_score": 43.1,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -1616,23 +1616,23 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1262.9
+            "last_price": 1263.6
           },
           {
             "symbol": "ACE",
             "name": "Action Construction Equipment Limited",
-            "verdict": "ACCUMULATE",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1342.6
+            "last_price": 1380.9
           },
           {
             "symbol": "ACL",
             "name": "Andhra Cements Limited",
-            "verdict": "HOLD",
+            "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 38.39
+            "last_price": 37.81
           }
         ]
       },
@@ -1648,7 +1648,7 @@
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 13.8,
+          "pct_bullish_stocks": 15.5,
           "label": "WEAK"
         },
         "index_patterns": []
@@ -1760,12 +1760,12 @@
       "readiness_score": 44.7,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
-        "stock_count": 79,
-        "analyzed_count": 79,
+        "stock_count": 80,
+        "analyzed_count": 80,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 24.1,
+        "bullish_pct": 23.8,
         "quality_score": 44.8,
         "quality_grade": "C",
         "top_stocks": [
@@ -1775,7 +1775,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 554.8
+            "last_price": 578.6
           },
           {
             "symbol": "ACUTAAS",
@@ -1783,7 +1783,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 4208.0
+            "last_price": 4253.6
           },
           {
             "symbol": "AETHER",
@@ -1791,15 +1791,15 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1993.9
+            "last_price": 2015.6
           },
           {
             "symbol": "ALKYLAMINE",
             "name": "Alkyl Amines Chemicals Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1456.3
+            "last_price": 1494.9
           },
           {
             "symbol": "APCOTEXIND",
@@ -1807,7 +1807,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 497.65
+            "last_price": 488.5
           }
         ]
       },
@@ -1823,7 +1823,7 @@
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 24.1,
+          "pct_bullish_stocks": 23.8,
           "label": "WEAK"
         },
         "index_patterns": []
@@ -1882,7 +1882,7 @@
       "name": "Media & Telecommunications",
       "nse_index": "^CNXMEDIA",
       "nse_index_name": "Nifty Media",
-      "readiness_score": 44.0,
+      "readiness_score": 43.7,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
         "stock_count": 28,
@@ -1890,17 +1890,17 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 14.3,
-        "quality_score": 42.9,
+        "bullish_pct": 10.7,
+        "quality_score": 42.1,
         "quality_grade": "C",
         "top_stocks": [
           {
             "symbol": "AMAGI",
             "name": "Amagi Media Labs Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 542.3
+            "last_price": 536.7
           },
           {
             "symbol": "BAGFILMS",
@@ -1908,7 +1908,7 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 3.63
+            "last_price": 3.67
           },
           {
             "symbol": "BALAJITELE",
@@ -1916,15 +1916,15 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 91.75
+            "last_price": 90.58
           },
           {
             "symbol": "BHARTIARTL",
             "name": "Bharti Airtel Limited",
-            "verdict": "ACCUMULATE",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 2038.0
+            "last_price": 2002.4
           },
           {
             "symbol": "BRIGHTOUTD",
@@ -1932,7 +1932,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 326.0
+            "last_price": 320.0
           }
         ]
       },
@@ -1948,7 +1948,7 @@
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 14.3,
+          "pct_bullish_stocks": 10.7,
           "label": "WEAK"
         },
         "index_patterns": []
@@ -2007,16 +2007,16 @@
       "name": "Metals & Mining",
       "nse_index": "^CNXMETAL",
       "nse_index_name": "Nifty Metal",
-      "readiness_score": 38.0,
+      "readiness_score": 38.5,
       "outlook": "WAIT FOR FIB SUPPORT",
       "quality": {
-        "stock_count": 74,
-        "analyzed_count": 74,
+        "stock_count": 73,
+        "analyzed_count": 73,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 14.9,
-        "quality_score": 43.0,
+        "bullish_pct": 21.9,
+        "quality_score": 44.4,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -2033,15 +2033,15 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 311.9
+            "last_price": 312.35
           },
           {
             "symbol": "AMNPLST",
             "name": "Amines & Plasticizers Limited",
-            "verdict": "HOLD",
+            "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 141.7
+            "last_price": 138.3
           },
           {
             "symbol": "AONESTEELS",
@@ -2049,7 +2049,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 562.0
+            "last_price": 570.9
           },
           {
             "symbol": "ATL",
@@ -2057,7 +2057,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 24.12
+            "last_price": 23.77
           }
         ]
       },
@@ -2073,7 +2073,7 @@
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 14.9,
+          "pct_bullish_stocks": 21.9,
           "label": "WEAK"
         },
         "index_patterns": []

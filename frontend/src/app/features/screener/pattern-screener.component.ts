@@ -178,6 +178,24 @@ type CategoryFilter = 'ALL' | 'Moving Average' | 'Reversal' | 'Breakout' | 'Accu
                  class="range-slider" />
         </div>
 
+        <!-- Min R:R -->
+        <div class="filter-group">
+          <label class="filter-label">Min R:R: <strong>{{ minRr() | number:'1.1-1' }}x</strong></label>
+          <input type="range" min="0" max="5" step="0.5"
+                 [value]="minRr()"
+                 (input)="setMinRr($event)"
+                 class="range-slider" />
+        </div>
+
+        <!-- Min Readiness / Confidence Score -->
+        <div class="filter-group">
+          <label class="filter-label">Min Score: <strong>{{ minScore() }}</strong></label>
+          <input type="range" min="0" max="90" step="5"
+                 [value]="minScore()"
+                 (input)="setMinScore($event)"
+                 class="range-slider" />
+        </div>
+
         <!-- Sort -->
         <div class="filter-group">
           <label class="filter-label">Sort By</label>
@@ -596,6 +614,8 @@ export class PatternScreenerComponent implements OnInit, OnDestroy {
   directionFilter = signal<DirectionFilter>('ALL');
   categoryFilter  = signal<CategoryFilter>('ALL');
   minUpside       = signal<number>(0);
+  minRr           = signal<number>(0);
+  minScore        = signal<number>(0);
   sortKey         = signal<SortKey>('readiness_score');
 
   @ViewChild(StoxGridComponent) stoxGrid?: StoxGridComponent<PatternPick>;
@@ -705,6 +725,12 @@ export class PatternScreenerComponent implements OnInit, OnDestroy {
     }
     if (this.minUpside() > 0) {
       picks = picks.filter(p => (p.week4_upside_pct ?? p.upside_pct) >= this.minUpside());
+    }
+    if (this.minRr() > 0) {
+      picks = picks.filter(p => (p.risk_reward ?? 0) >= this.minRr());
+    }
+    if (this.minScore() > 0) {
+      picks = picks.filter(p => this.pickScore(p) >= this.minScore());
     }
 
     const key = this.sortKey();
@@ -859,6 +885,12 @@ export class PatternScreenerComponent implements OnInit, OnDestroy {
   setCategoryFilter(c: CategoryFilter)   { this.categoryFilter.set(c); }
   setMinUpside(event: Event): void {
     this.minUpside.set(+(event.target as HTMLInputElement).value);
+  }
+  setMinRr(event: Event): void {
+    this.minRr.set(+(event.target as HTMLInputElement).value);
+  }
+  setMinScore(event: Event): void {
+    this.minScore.set(+(event.target as HTMLInputElement).value);
   }
   setSortKey(event: Event): void {
     this.sortKey.set((event.target as HTMLSelectElement).value as SortKey);

@@ -132,7 +132,8 @@ SHORT_HISTORY_ROWS = 250       # fewer stored candles than this (~1y) triggers o
 DF_CACHE_TTL_SECONDS = 900     # in-memory frames are reloaded from SQLite after this (long-running dashboard)
 BENCHMARK_NIFTY50 = "^NSEI"
 BENCHMARK_MIDCAP150 = "^CRSMID"
-BENCHMARK_SYMBOLS = (BENCHMARK_NIFTY50, BENCHMARK_MIDCAP150)
+BENCHMARK_INDIAVIX = "^INDIAVIX"
+BENCHMARK_SYMBOLS = (BENCHMARK_NIFTY50, BENCHMARK_MIDCAP150, BENCHMARK_INDIAVIX)
 NSE_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
     "Accept": "text/csv,application/csv,text/plain,*/*",

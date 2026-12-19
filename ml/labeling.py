@@ -14,10 +14,11 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-DEFAULT_UPPER_ATR_MULT = 2.5
-DEFAULT_LOWER_ATR_MULT = 2.2
+DEFAULT_UPPER_ATR_MULT = 3.0       # 2.0:1 R:R aligned with risk/reward trade framing
+DEFAULT_LOWER_ATR_MULT = 1.5
 DEFAULT_HORIZON_SESSIONS = 15
-DEFAULT_TIME_EXIT_THRESHOLD = 0.0  # > 0% on vertical barrier counts as positive
+DEFAULT_TIME_EXIT_THRESHOLD = 0.0  # > 0% NET of round-trip costs on vertical barrier counts as positive
+DEFAULT_ROUND_TRIP_COST = 0.0038   # 0.38% realistic NSE CNC round-trip (STT 0.20% + statutory 0.06% + slippage 0.12%)
 
 
 def _vectorized_triple_barrier_arrays(
@@ -31,6 +32,7 @@ def _vectorized_triple_barrier_arrays(
     lower_atr_mult: float,
     horizon_sessions: int,
     time_exit_threshold: float,
+    round_trip_cost: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Vectorized O(N * horizon) triple-barrier labeling over contiguous arrays.
 
@@ -82,7 +84,7 @@ def _vectorized_triple_barrier_arrays(
             days[target_hit] = float(step)
             active[target_hit] = False
 
-    ret = np.where(valid, (exit_price - entry) / entry, np.nan)
+    ret = np.where(valid, ((exit_price - entry) / entry) - round_trip_cost, np.nan)
     lbl = np.where(
         ~valid,
         np.nan,
@@ -107,6 +109,7 @@ def compute_triple_barrier_labels(
     horizon_sessions: int = DEFAULT_HORIZON_SESSIONS,
     time_exit_threshold: float = DEFAULT_TIME_EXIT_THRESHOLD,
     atr_col: str = "atr_14",
+    round_trip_cost: float = 0.0,
 ) -> pd.DataFrame:
     """Compute triple-barrier labels for a single symbol's DataFrame sorted by `date`.
 
@@ -133,6 +136,7 @@ def compute_triple_barrier_labels(
         lower_atr_mult=lower_atr_mult,
         horizon_sessions=horizon_sessions,
         time_exit_threshold=time_exit_threshold,
+        round_trip_cost=round_trip_cost,
     )
     out["label"] = labels
     out["return_pct"] = returns
@@ -149,6 +153,7 @@ def label_dataset(
     time_exit_threshold: float = DEFAULT_TIME_EXIT_THRESHOLD,
     atr_col: str = "atr_14",
     drop_unlabeled: bool = False,
+    round_trip_cost: float = DEFAULT_ROUND_TRIP_COST,
 ) -> pd.DataFrame:
     """Apply vectorized triple-barrier labeling across a multi-symbol feature DataFrame."""
     if df.empty or atr_col not in df.columns:
@@ -177,6 +182,7 @@ def label_dataset(
         lower_atr_mult=lower_atr_mult,
         horizon_sessions=horizon_sessions,
         time_exit_threshold=time_exit_threshold,
+        round_trip_cost=round_trip_cost,
     )
 
     out["label"] = labels

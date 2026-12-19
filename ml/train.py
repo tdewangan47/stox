@@ -147,7 +147,7 @@ def predict_calibrated_proba(bundle: dict[str, Any], X: pd.DataFrame) -> np.ndar
 
 def check_oos_gates(
     metrics: dict[str, Any],
-    min_profit_factor: float = 1.05,
+    min_profit_factor: float = 1.15,
     min_green_rate_pct: float = 50.0,
     gate_threshold: float = 0.65,
 ) -> tuple[bool, list[str]]:
@@ -203,8 +203,12 @@ def train_and_evaluate(
     X_test = test_df[FEATURE_COLUMNS].to_numpy(dtype=np.float32)
     y_test = test_df["label"].to_numpy(dtype=np.int32)
 
-    # 1) Regularized LightGBM
+    # 1) Regularized LightGBM (use temporal tail of train_df for early stopping so X_val stays clean for calibration)
     t_fit = time.perf_counter()
+    es_cut = max(1, int(len(X_train) * 0.85))
+    X_tr_fit, y_tr_fit = X_train[:es_cut], y_train[:es_cut]
+    X_tr_es, y_tr_es = X_train[es_cut:], y_train[es_cut:]
+
     lgb_model = lgb.LGBMClassifier(
         objective="binary",
         n_estimators=600,
@@ -221,25 +225,25 @@ def train_and_evaluate(
         n_jobs=-1,
         verbose=-1,
     )
-    lgb_model.fit(
-        X_train,
-        y_train,
-        eval_X=X_val,
-        eval_y=y_val,
-        callbacks=[lgb.early_stopping(50, verbose=False)],
-    )
+    if len(X_tr_es) >= 200:
+        lgb_model.fit(
+            X_tr_fit,
+            y_tr_fit,
+            eval_set=[(X_tr_es, y_tr_es)],
+            callbacks=[lgb.early_stopping(50, verbose=False)],
+        )
+    else:
+        lgb_model.fit(X_train, y_train)
 
-    # 2) Regularized HistGradientBoostingClassifier (ensemble partner)
+    # 2) Regularized HistGradientBoostingClassifier (no random early_stopping split to prevent temporal leakage)
     hgb_model = HistGradientBoostingClassifier(
-        max_iter=400,
+        max_iter=250,
         learning_rate=0.03,
         max_depth=5,
         min_samples_leaf=150,
         l2_regularization=5.0,
         max_bins=255,
-        early_stopping=True,
-        validation_fraction=0.1,
-        n_iter_no_change=30,
+        early_stopping=False,
         random_state=RANDOM_SEED,
     )
     hgb_model.fit(X_train, y_train)

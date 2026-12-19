@@ -142,7 +142,15 @@ def _score_btst_symbol(
     if clv_pct < 60.0:
         return None
 
-    rvol = last_vol / avg_vol_20 if avg_vol_20 > 0 else 1.0
+    # Normalize partial-day live volume by elapsed NSE session fraction (09:15-15:30 IST = 375 min)
+    effective_vol = last_vol
+    if used_live:
+        now_ist = datetime.now()
+        mins_since_open = (now_ist.hour * 60 + now_ist.minute) - (9 * 60 + 15)
+        if 15 <= mins_since_open < 375:
+            elapsed_frac = max(0.25, min(1.0, mins_since_open / 375.0))
+            effective_vol = last_vol / elapsed_frac
+    rvol = effective_vol / avg_vol_20 if avg_vol_20 > 0 else 1.0
 
     # 20D Up/Down Volume Ratio
     diffs = np.diff(close[-21:])

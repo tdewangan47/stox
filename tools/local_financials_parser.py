@@ -184,8 +184,17 @@ def fetch_nse_shareholding(symbol: str, timeout: int = 6) -> Optional[Dict[str, 
         "Referer": "https://www.nseindia.com/",
     }
     try:
+        import http.cookiejar
+        cj = http.cookiejar.CookieJar()
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+        warmup_req = urllib.request.Request("https://www.nseindia.com/", headers=headers)
+        try:
+            with opener.open(warmup_req, timeout=timeout):
+                pass
+        except Exception:
+            pass
         req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             raw = json.loads(resp.read().decode("utf-8", errors="replace"))
         if isinstance(raw, list) and raw:
             raw = raw[0]

@@ -27,6 +27,7 @@
     "@fontsource/jetbrains-mono": "^5.0.0",
     "@fontsource/outfit": "^5.0.0",
     "@tanstack/angular-table": "^9.3.2",
+    "lightweight-charts": "^5.4.0",
     "rxjs": "^7.8.0",
     "tslib": "^2.6.2",
     "zone.js": "^0.15.0"

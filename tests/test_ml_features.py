@@ -125,32 +125,33 @@ class TestTripleBarrierLabeling(unittest.TestCase):
                 "low": np.full(n, 99.0),
                 "close": np.full(n, 100.0),
                 "volume": np.full(n, 100_000),
-                "atr_14": np.full(n, 2.0),  # upper = entry + 5.0, lower = entry - 4.4
+                "atr_14": np.full(n, 2.0),  # upper = entry + 6.0, lower = entry - 3.0
             }
         )
 
     def test_upper_barrier_hit_uses_next_day_open(self):
         df = self._base_df(25)
-        # Signal at i=0 -> entry at open[1] = 102.0; upper = 107.0, lower = 97.6
+        # Signal at i=0 -> entry at open[1] = 102.0; upper = 108.0, lower = 99.0
+        df["low"] = 99.5
         df.loc[1, "open"] = 102.0
-        df.loc[3, "high"] = 108.0  # hits upper on day 3
+        df.loc[3, "high"] = 108.5  # hits upper on day 3
         labeled = compute_triple_barrier_labels(df, horizon_sessions=15)
         self.assertEqual(labeled.loc[0, "label"], 1.0)
         self.assertEqual(labeled.loc[0, "barrier_hit"], 1.0)
         self.assertEqual(labeled.loc[0, "holding_days"], 3.0)
-        self.assertAlmostEqual(labeled.loc[0, "return_pct"], 5.0 / 102.0, places=6)
+        self.assertAlmostEqual(labeled.loc[0, "return_pct"], 6.0 / 102.0, places=6)
 
     def test_conservative_stop_first_on_same_bar(self):
         df = self._base_df(25)
-        # Signal at i=0 -> entry = 100.0; upper = 105.0, lower = 95.6
+        # Signal at i=0 -> entry = 100.0; upper = 106.0, lower = 97.0
         # Bar 2 hits BOTH lower and upper -> must resolve as STOP (0.0)
         df.loc[2, "low"] = 95.0
-        df.loc[2, "high"] = 106.0
+        df.loc[2, "high"] = 107.0
         labeled = compute_triple_barrier_labels(df, horizon_sessions=15)
         self.assertEqual(labeled.loc[0, "label"], 0.0)
         self.assertEqual(labeled.loc[0, "barrier_hit"], -1.0)
         self.assertEqual(labeled.loc[0, "holding_days"], 2.0)
-        self.assertAlmostEqual(labeled.loc[0, "return_pct"], -4.4 / 100.0, places=6)
+        self.assertAlmostEqual(labeled.loc[0, "return_pct"], -3.0 / 100.0, places=6)
 
     def test_vertical_barrier_time_exit(self):
         df = self._base_df(25)

@@ -1,6 +1,6 @@
 {
   "model_version": "stox_ml_v1",
-  "trained_at": "2026-12-17T04:08:49.682537+00:00",
+  "trained_at": "2026-12-19T17:04:31.842637+00:00",
   "random_seed": 42,
   "feature_count": 38,
   "splits": {

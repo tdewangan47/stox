@@ -59,7 +59,7 @@ EVIDENCE_WEIGHTS = {
     "news": 1.0,         # net headline sentiment
     "catalyst": 2.2,     # primary exchange filings (NSE/BSE/PIB Reg-30)
     "macro": 1.0,        # global backdrop for Indian equities
-    "fundamental": 1.0,  # P/E valuation label + ROE
+    "fundamental": 2.0,  # P/E valuation label + ROE (meaningful fundamental influence)
     "historical": 0.5,   # 30-day price momentum
 }
 BUY_THRESHOLD = 0.50        # raised from 0.45 — requires stronger multi-signal conviction
@@ -676,7 +676,11 @@ def score_evidence(
         used_weight += weight
         breakdown.append({"signal": name, "value": round(value, 3), "weight": weight, "note": note})
 
-    score = round(weighted_sum / used_weight, 3) if used_weight > 0 else 0.0
+    # Shrinkage toward neutral (0.0) when total available evidence weight is sparse,
+    # preventing missing news/macro/fundamental data from inflating a single signal into BUY.
+    min_prior_weight = min(total_possible_weight * 0.40, 4.0)
+    effective_denom = max(used_weight, min_prior_weight) if used_weight > 0 else 0.0
+    score = round(weighted_sum / effective_denom, 3) if effective_denom > 0 else 0.0
     coverage = used_weight / total_possible_weight
 
     sign = 1 if score > 0 else -1 if score < 0 else 0
@@ -885,6 +889,11 @@ class MasterPredictionSynthesizerAgent:
                 verdict = "HOLD"
             elif rs_63_alpha is not None and rs_63_alpha < 0.0:
                 verdict = "HOLD"
+            else:
+                # Liquidity guard: prevent illiquid microcaps (< Rs 5 Cr avg daily turnover) from getting BUY
+                _avg_vol = _to_float(raw_tech.get("avg_volume_20") or raw_tech.get("avg_vol_20"))
+                if _avg_vol is not None and _avg_vol > 0 and (_avg_vol * lp) / 1e7 < 5.0:
+                    verdict = "HOLD"
         elif verdict == "ACCUMULATE":
             if market_bearish and sma_50 is not None and lp < sma_50:
                 verdict = "HOLD"
@@ -1156,6 +1165,22 @@ class MasterPredictionSynthesizerAgent:
             }
 
         catalyst_summary = (ev.get("catalyst_meta") or {}).get("note") or ""
+        # Staged trade management plan (T1 partial book + breakeven move, T2 primary target, runner trail)
+        _risk_r = max(0.01, abs(lp - sl))
+        _t1_val = snap_nse_tick(lp + 1.5 * _risk_r, direction="up") if verdict in ("BUY", "ACCUMULATE") else None
+        _t2_val = target if verdict in ("BUY", "ACCUMULATE") else None
+        _trade_plan = (
+            {
+                "t1_target": round(_t1_val, 2),
+                "t1_action": "Book 50% at 1.5R & trail stop to breakeven",
+                "t2_target": round(_t2_val, 2),
+                "t2_action": "Book 25% at primary target",
+                "runner_trail": "Trail remaining 25% with 20-EMA / 2x ATR Chandelier stop",
+                "time_stop_days": 12,
+            }
+            if (_t1_val is not None and _t2_val is not None)
+            else None
+        )
         return {
             "action_verdict": verdict,
             "confidence_rating": conf,
@@ -1166,6 +1191,7 @@ class MasterPredictionSynthesizerAgent:
             "short_term_horizon": "1-3 Weeks (Swing/Momentum)",
             "stop_loss": f"Rs. {sl}",
             "risk_reward_ratio": f"1:{rr_ratio:.2f}",
+            "trade_plan": _trade_plan,
             "holding_horizon": "Medium-Term (1-3 Months)" if verdict in ("BUY", "ACCUMULATE") else "Short-Term (1-3 Weeks)",
             "long_term_signal": lt_eval,
             "long_term_target": lt_eval["long_term_target"],

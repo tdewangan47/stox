@@ -113,10 +113,47 @@ class RiskManagementEngine:
         # Value at Risk (VaR 95% 1-day)
         var_95 = round(np.percentile(daily_returns, 5) * 100, 2)
 
-        # Maximum Drawdown (1-year Peak to Trough)
-        rolling_max = close.cummax()
-        drawdown = (close - rolling_max) / rolling_max
+        # Maximum Drawdown (1-year Peak to Trough — strictly last 252 sessions)
+        close_1y = close.tail(252)
+        rolling_max = close_1y.cummax()
+        drawdown = (close_1y - rolling_max) / rolling_max
         max_drawdown = round(float(drawdown.min()) * 100, 2)
+
+        # Risk-adjusted return ratios (1Y annualized, 6.5% India 10Y G-Sec risk-free rate)
+        returns_1y = close_1y.pct_change().dropna()
+        sharpe_ratio: Optional[float] = None
+        sortino_ratio: Optional[float] = None
+        if len(returns_1y) >= 30:
+            ann_ret = float(returns_1y.mean()) * 252.0
+            ann_std = float(returns_1y.std()) * np.sqrt(252.0)
+            rf = 0.065
+            if ann_std > 1e-6:
+                sharpe_ratio = round((ann_ret - rf) / ann_std, 2)
+            downside = returns_1y[returns_1y < 0]
+            if len(downside) >= 5:
+                down_std = float(downside.std()) * np.sqrt(252.0)
+                if down_std > 1e-6:
+                    sortino_ratio = round((ann_ret - rf) / down_std, 2)
+
+        # Beta vs Nifty 50 (^NSEI) from cached benchmark history (non-blocking)
+        beta_vs_nifty: Optional[float] = None
+        try:
+            if hasattr(self.rag_engine, "load_benchmark_history") and "DATE" in df.columns:
+                bench_df = self.rag_engine.load_benchmark_history("^NSEI", limit_days=300, allow_fetch=False)
+                if bench_df is not None and not bench_df.empty and "DATE" in bench_df.columns and "CLOSE_PRICE" in bench_df.columns:
+                    s_df = df[["DATE", "CLOSE_PRICE"]].tail(252).copy()
+                    b_df = bench_df[["DATE", "CLOSE_PRICE"]].tail(252).copy()
+                    s_df["DATE"] = pd.to_datetime(s_df["DATE"]).dt.normalize()
+                    b_df["DATE"] = pd.to_datetime(b_df["DATE"]).dt.normalize()
+                    merged = pd.merge(s_df, b_df, on="DATE", suffixes=("_s", "_b")).sort_values("DATE")
+                    if len(merged) >= 30:
+                        rs = merged["CLOSE_PRICE_s"].pct_change().dropna()
+                        rb = merged["CLOSE_PRICE_b"].pct_change().dropna()
+                        var_b = float(rb.var())
+                        if var_b > 1e-9:
+                            beta_vs_nifty = round(float(rs.cov(rb)) / var_b, 2)
+        except Exception:
+            beta_vs_nifty = None
 
         # True Structural Risk Management (Wilder ATR-14 & Swing Pivots)
         last_price = float(close.iloc[-1])
@@ -149,8 +186,20 @@ class RiskManagementEngine:
 
         risk_amount = max(0.01, last_price - suggested_stop_loss)
 
-        # Structural Target: Enforce minimum 1:2.0 Risk-to-Reward Ratio, snapped to NSE tick
-        raw_target = last_price + max(2.0 * risk_amount, 2.5 * atr_14)
+        # Structural Resistance-Aware Target: anchor to nearest overhead swing/52W resistance when
+        # meaningfully above current price, otherwise project 2.5x ATR (never mechanically force 1:2.0 R:R).
+        swing_high_60 = float(high.tail(60).max()) if not high.empty else last_price + 2.5 * atr_14
+        high_52w = float(high.tail(min(252, len(high))).max()) if not high.empty else swing_high_60
+        overhead_candidates = [
+            lvl for lvl in (swing_high_60, high_52w)
+            if lvl > last_price + (0.5 * atr_14)
+        ]
+        if overhead_candidates:
+            raw_target = min(overhead_candidates)
+        else:
+            # In blue-sky / 52W breakout territory, use measured ATR expansion
+            raw_target = last_price + (2.5 * atr_14)
+
         suggested_target_1 = snap_nse_tick(raw_target, direction="nearest")
         if suggested_target_1 <= last_price:
             suggested_target_1 = snap_nse_tick(last_price + tick_size, direction="up")
@@ -164,6 +213,18 @@ class RiskManagementEngine:
             risk_level = "Low Volatility / Stable"
 
         circ = check_circuit_and_surveillance(df, symbol=symbol)
+        rt_cost_pct = estimate_round_trip_cost_pct(circ.get("avg_daily_turnover_cr"))
+        cost_rs = last_price * (rt_cost_pct / 100.0)
+        net_reward = max(0.0, (suggested_target_1 - last_price) - cost_rs)
+        net_risk = max(0.01, risk_amount + cost_rs)
+        net_rr = round(net_reward / net_risk, 2)
+
+        pos_1l = compute_position_sizing(
+            entry_price=last_price,
+            stop_loss=suggested_stop_loss,
+            portfolio_capital=100_000.0,
+            risk_per_trade_pct=1.0,
+        )
 
         return {
             "symbol": symbol,
@@ -173,11 +234,17 @@ class RiskManagementEngine:
             "tick_size": tick_size,
             "stop_method": "ATR-Adaptive",
             "annualized_volatility_pct": annualized_vol,
+            "beta_vs_nifty": beta_vs_nifty,
+            "sharpe_ratio": sharpe_ratio,
+            "sortino_ratio": sortino_ratio,
             "value_at_risk_95_pct": abs(var_95),
             "max_drawdown_pct": abs(max_drawdown),
             "suggested_stop_loss": suggested_stop_loss,
             "suggested_target_price": suggested_target_1,
             "risk_reward_ratio": f"1:{risk_reward_ratio}",
+            "net_risk_reward_ratio": f"1:{net_rr}",
+            "est_round_trip_cost_pct": rt_cost_pct,
+            "position_sizing_per_1l": pos_1l,
             "risk_classification": risk_level,
             "circuit_lock_days_20d": circ["circuit_lock_days_20d"],
             "surveillance_flag": circ["surveillance_flag"],
@@ -185,3 +252,60 @@ class RiskManagementEngine:
             "avg_daily_turnover_cr": circ["avg_daily_turnover_cr"],
             "surveillance_warning": circ["surveillance_warning"],
         }
+
+
+def compute_position_sizing(
+    entry_price: float,
+    stop_loss: float,
+    portfolio_capital: float = 100_000.0,
+    risk_per_trade_pct: float = 1.0,
+    max_position_pct: float = 20.0,
+) -> Dict[str, Any]:
+    """
+    Strictly advisory ATR/stop-loss position sizing calculator (read-only math).
+    Computes exact share quantity and capital allocation for a given % portfolio risk.
+    """
+    if entry_price <= 0 or stop_loss <= 0 or entry_price <= stop_loss or portfolio_capital <= 0:
+        return {
+            "portfolio_capital": round(float(portfolio_capital), 2),
+            "risk_per_trade_pct": round(float(risk_per_trade_pct), 2),
+            "max_risk_amount": 0.0,
+            "risk_per_share": 0.0,
+            "suggested_qty": 0,
+            "position_value": 0.0,
+            "capital_allocation_pct": 0.0,
+        }
+    max_risk_amt = portfolio_capital * (risk_per_trade_pct / 100.0)
+    risk_per_share = entry_price - stop_loss
+    raw_qty = int(max_risk_amt // risk_per_share)
+    max_cap_amt = portfolio_capital * (max_position_pct / 100.0)
+    cap_qty = int(max_cap_amt // entry_price)
+    qty = max(0, min(raw_qty, cap_qty))
+    pos_val = round(qty * entry_price, 2)
+    alloc_pct = round((pos_val / portfolio_capital) * 100.0, 2) if portfolio_capital > 0 else 0.0
+    return {
+        "portfolio_capital": round(float(portfolio_capital), 2),
+        "risk_per_trade_pct": round(float(risk_per_trade_pct), 2),
+        "max_risk_amount": round(max_risk_amt, 2),
+        "risk_per_share": round(risk_per_share, 2),
+        "suggested_qty": qty,
+        "position_value": pos_val,
+        "capital_allocation_pct": alloc_pct,
+    }
+
+
+def estimate_round_trip_cost_pct(avg_turnover_cr: Optional[float] = None) -> float:
+    """
+    Deterministic Indian NSE CNC round-trip transaction cost + liquidity-scaled slippage (%).
+    Includes STT (0.20% RT), NSE/SEBI/Stamp/GST (~0.06% RT), and bid-ask slippage.
+    """
+    statutory_rt_pct = 0.26
+    if avg_turnover_cr is None or avg_turnover_cr <= 0:
+        slippage_pct = 0.15
+    elif avg_turnover_cr >= 50.0:
+        slippage_pct = 0.05
+    elif avg_turnover_cr >= 10.0:
+        slippage_pct = 0.12
+    else:
+        slippage_pct = 0.25
+    return round(statutory_rt_pct + slippage_pct, 2)

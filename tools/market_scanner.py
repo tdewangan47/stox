@@ -265,7 +265,10 @@ def evaluate_stock_strength(sym: str, meta: Dict[str, str], yf_ticker) -> Option
             signals.append(f"Rising 50D Moving Average (+{sma50_slope:.1f}%)")
 
         # Pillar 2: 52-Week High Proximity (Max 20 pts)
-        if -10.0 <= pct_52w <= -2.0:
+        if pct_52w > -2.0:
+            score += 20
+            signals.append(f"52W High Breakout Leader ({pct_52w:+.1f}%)")
+        elif -10.0 <= pct_52w <= -2.0:
             score += 20
             signals.append(f"Prime Leader High Proximity ({pct_52w:+.1f}%)")
         elif -20.0 <= pct_52w < -10.0:
@@ -319,7 +322,8 @@ def evaluate_stock_strength(sym: str, meta: Dict[str, str], yf_ticker) -> Option
             score += 5
             signals.append(f"High Capital Efficiency (ROE {roe_val*100:.1f}%)")
 
-        if de_val is not None and isinstance(de_val, (int, float)):
+        is_bfsi = any(k in str(sector or "").lower() for k in ("bank", "financial", "nbfc", "insurance"))
+        if not is_bfsi and de_val is not None and isinstance(de_val, (int, float)):
             if de_val <= 50.0:   # <= 0.5x D/E (yfinance returns % often)
                 score += 5
                 signals.append("Low Debt / Strong Balance Sheet")

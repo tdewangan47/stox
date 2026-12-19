@@ -243,8 +243,10 @@ class PeerBenchmarkEngine:
 
         # --- Peer comparison labels ---
         def compare_pe(val: Optional[float], median: Optional[float]) -> str:
-            if val is None or median is None or median == 0:
+            if val is None or median is None or median <= 0:
                 return "N/A"
+            if val <= 0:
+                return "LOSS_MAKING"
             diff_pct = ((val - median) / median) * 100.0
             if diff_pct < -self.PE_IN_LINE_PCT:
                 return "CHEAPER"

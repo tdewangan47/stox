@@ -258,6 +258,35 @@ export class ApiService {
   }
 
   /**
+   * GET /api/alerts/auto: Automatic breakout, near-pivot, and invalidation alerts.
+   */
+  static getAutoBreakoutAlerts(): Promise<{
+    checked_at: string;
+    total: number;
+    triggered_count: number;
+    near_pivot_count: number;
+    invalidated_count: number;
+    alerts: Array<{
+      id: string;
+      symbol: string;
+      name: string;
+      sector: string;
+      event: 'BREAKOUT_TRIGGERED' | 'NEAR_PIVOT' | 'INVALIDATED';
+      severity: string;
+      pattern_name: string;
+      ltp: number;
+      entry_trigger: number;
+      stop_loss: number | null;
+      target_price: number | null;
+      distance_to_pivot_pct: number;
+      risk_reward: number | null;
+      message: string;
+    }>;
+  }> {
+    return fetchJson('/alerts/auto');
+  }
+
+  /**
    * GET /api/macro-risk-shield: Macro risk tier, playbook, defensive sectors, and per-holding shields.
    */
   static getMacroRiskShield(): Promise<MacroRiskShieldResponse> {

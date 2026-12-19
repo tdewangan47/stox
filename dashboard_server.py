@@ -538,6 +538,33 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"symbol": sym, "chart_type": chart_type, "points": [], "error": str(e)})
             return
 
+        elif path == "/api/microstructure":
+            try:
+                from tools.nse_microstructure import fetch_fii_dii_flows, fetch_fno_option_chain_summary
+                query = urllib.parse.parse_qs(parsed_path.query)
+                sym = query.get("symbol", [""])[0].upper().strip()
+                res = {"fii_dii": fetch_fii_dii_flows()}
+                if sym and valid_symbol(sym):
+                    res["fno"] = fetch_fno_option_chain_summary(sym)
+                self._send_json(200, res)
+            except Exception as e:
+                self._send_json(500, {"error": str(e)})
+            return
+
+        elif path == "/api/journal":
+            try:
+                from tools.trade_journal import TradeJournal
+                query = urllib.parse.parse_qs(parsed_path.query)
+                status = query.get("status", [None])[0]
+                tj = TradeJournal()
+                self._send_json(200, {
+                    "summary": tj.summary(),
+                    "trades": tj.list_trades(status=status),
+                })
+            except Exception as e:
+                self._send_json(500, {"error": str(e)})
+            return
+
         elif path.startswith("/api/events"):
             query = urllib.parse.parse_qs(parsed_path.query)
             sym = query.get("symbol", [""])[0].upper().strip()
@@ -893,6 +920,15 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
                 self._send_json(500, {"error": str(e), "stocks": []})
             return
 
+        elif path == "/api/alerts/auto":
+            try:
+                from tools.auto_alerts import get_auto_breakout_alerts
+                payload = get_auto_breakout_alerts(cache_mgr, tech_engine)
+                self._send_json(200, safe_json_dumps(payload))
+            except Exception as e:
+                self._send_json(500, {"error": str(e), "alerts": [], "total": 0})
+            return
+
         elif path == "/api/patterns/top" or path == "/api/pattern-screener":
             try:
                 query = urllib.parse.parse_qs(parsed_path.query)
@@ -1161,6 +1197,51 @@ class DashboardHandler(http.server.SimpleHTTPRequestHandler):
             self._send_json(200, add_res)
             return
 
+        elif parsed_path.path == "/api/journal":
+            req_data = self._read_json_body()
+            if req_data is None:
+                return
+            try:
+                from tools.trade_journal import TradeJournal
+                tj = TradeJournal()
+                trade = tj.open_trade(
+                    symbol=str(req_data.get("symbol") or ""),
+                    entry_price=float(req_data.get("entry_price") or 0),
+                    stop_loss=float(req_data.get("stop_loss") or 0),
+                    quantity=int(req_data.get("quantity") or 0),
+                    target_price=float(req_data["target_price"]) if req_data.get("target_price") is not None else None,
+                    avg_turnover_cr=float(req_data["avg_turnover_cr"]) if req_data.get("avg_turnover_cr") is not None else None,
+                    strategy=str(req_data.get("strategy") or ""),
+                    notes=str(req_data.get("notes") or ""),
+                )
+                self._send_json(201, {"ok": True, "trade": trade, "summary": tj.summary()})
+            except ValueError as ve:
+                self._send_json(400, {"error": str(ve)})
+            except Exception as e:
+                self._send_json(500, {"error": str(e)})
+            return
+
+        elif parsed_path.path == "/api/journal/close":
+            req_data = self._read_json_body()
+            if req_data is None:
+                return
+            try:
+                from tools.trade_journal import TradeJournal
+                tj = TradeJournal()
+                trade = tj.close_trade(
+                    trade_id=int(req_data.get("id") or 0),
+                    exit_price=float(req_data.get("exit_price") or 0),
+                    notes=req_data.get("notes"),
+                )
+                self._send_json(200, {"ok": True, "trade": trade, "summary": tj.summary()})
+            except KeyError as ke:
+                self._send_json(404, {"error": str(ke)})
+            except ValueError as ve:
+                self._send_json(400, {"error": str(ve)})
+            except Exception as e:
+                self._send_json(500, {"error": str(e)})
+            return
+
         elif parsed_path.path == "/api/remove-symbol":
             req_data = self._read_json_body()
             if req_data is None:
@@ -1357,6 +1438,8 @@ def _start_background_workers_staggered():
 
     def _start_warmer():
         from api.services import start_background_cache_warmer
+        from tools.alert_dispatcher import register_alert_dispatcher
+        register_alert_dispatcher()
         start_background_cache_warmer(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine)
 
     _delayed(3.0, "CacheWarmer", _start_warmer)

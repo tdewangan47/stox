@@ -49,6 +49,11 @@ export const APP_ROUTES: Routes = [
           import('./features/history/signal-history.component').then(m => m.SignalHistoryComponent),
       },
       {
+        path: 'journal',
+        loadComponent: () =>
+          import('./features/journal/trade-journal.component').then(m => m.TradeJournalComponent),
+      },
+      {
         path: 'swing5d',
         loadComponent: () =>
           import('./features/swing-5d/swing-5d.component').then(m => m.Swing5dComponent),

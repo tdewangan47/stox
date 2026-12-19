@@ -282,7 +282,11 @@ class Scheduler:
             if not sym:
                 continue
             agents = bulk_outputs.get(sym) or {}
-            entry = agents.get("Master Synthesizer Agent") or {}
+            entry = (
+                agents.get("Master Prediction Synthesizer Agent")
+                or agents.get("Master Synthesizer Agent")
+                or {}
+            )
             ts_raw = entry.get("timestamp")
             if not ts_raw:
                 stale_with_ts.append((datetime.min, item))
@@ -516,6 +520,16 @@ class Scheduler:
                     workflow.hist_engine.sync_benchmarks()
                 except Exception as e:
                     print(f"⚠️ [Scheduler] benchmark sync warning: {type(e).__name__}: {e}", flush=True)
+            if hasattr(workflow.hist_engine, "sync_nse_delivery_data"):
+                try:
+                    workflow.hist_engine.sync_nse_delivery_data()
+                except Exception as e:
+                    print(f"⚠️ [Scheduler] NSE delivery sync warning: {type(e).__name__}: {e}", flush=True)
+            try:
+                from tools.nse_microstructure import sync_nse_surveillance_list
+                sync_nse_surveillance_list()
+            except Exception as e:
+                print(f"⚠️ [Scheduler] NSE surveillance sync warning: {type(e).__name__}: {e}", flush=True)
 
             if self.two_tier and len(symbols) > 50:
                 symbols = _filter_postclose_tier2_symbols(self.cache, symbols)

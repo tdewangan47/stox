@@ -3,10 +3,11 @@
  * Includes nav tabs to switch between Watchlist and Pattern Screener views.
  */
 
-import { Component, OnInit, Output, EventEmitter, Input, signal, HostListener, ElementRef } from '@angular/core';
+import { Component, OnInit, OnDestroy, Output, EventEmitter, Input, signal, HostListener, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AppStore } from '../../core/stores/app.store';
 import { stocksStore, StockUniverse } from '../../core/stores/stocks.store';
+import { ApiService } from '../../core/services/api.service';
 
 export type AppView =
   | 'command-center'
@@ -23,6 +24,7 @@ export type AppView =
   | 'catalysts'
   | 'tags'
   | 'history'
+  | 'journal'
   | 'stats'
   | 'manage-stocks';
 
@@ -161,19 +163,69 @@ export type AppView =
             <button type="button" class="dropdown-item" (click)="openPortfolio.emit(); closeMenu()">
               <span>💼</span> My Portfolio
             </button>
+            <button type="button" class="dropdown-item" (click)="switchView('journal'); closeMenu()">
+              <span>📓</span> Trade Journal
+            </button>
             <button type="button" class="dropdown-item" (click)="switchView('screener'); closeMenu()">
               <span>🔍</span> Market Scanner
             </button>
             <div class="dropdown-divider"></div>
             <div class="dropdown-group-label">Diagnostics &amp; Safeguards</div>
-            <button type="button" class="dropdown-item" title="View Global Shock Safeguards & Risk Shield Playbook" (click)="closeMenu()">
-              <span>🛡️</span> Risk Shield: <strong class="risk-val">LOW</strong>
+            <button type="button" class="dropdown-item" title="View Global Shock Safeguards & Catalyst Radar" (click)="switchView('catalysts'); closeMenu()">
+              <span>🛡️</span> Risk Shield &amp; Catalysts
             </button>
-            <button type="button" class="dropdown-item" title="Past verdict performance tracking" (click)="closeMenu()">
-              <span>🎯</span> Accuracy
+            <button type="button" class="dropdown-item" title="Past verdict performance & accuracy tracking" (click)="switchView('stats'); closeMenu()">
+              <span>🎯</span> Accuracy &amp; Stats
             </button>
-            <button type="button" class="dropdown-item" title="View Multi-Agent Architecture & Pipeline" (click)="closeMenu()">
+            <button type="button" class="dropdown-item" title="View Sector Cycles & Macro Rotation" (click)="switchView('sector-cycles'); closeMenu()">
               <span>🕸️</span> Multi-Agent Graph
+            </button>
+          </div>
+        </div>
+
+        <!-- Automatic Breakout Notifications Bell -->
+        <div class="menu-dropdown">
+          <button
+            type="button"
+            class="header-btn menu-trigger"
+            [class.active-menu]="openMenu() === 'alerts'"
+            (click)="toggleMenu('alerts', $event)"
+            title="Automatic Pre-Breakout & Invalidation Alerts"
+          >
+            <span>🔔</span>
+            <span class="nav-badge" *ngIf="autoAlerts().length > 0">{{ autoAlerts().length }}</span>
+          </button>
+          <div class="dropdown-panel" style="min-width: 340px; max-height: 420px; overflow-y: auto;" *ngIf="openMenu() === 'alerts'">
+            <div class="dropdown-group-label" style="display:flex; justify-content:space-between; align-items:center;">
+              <span>Auto Breakout Alerts ({{ triggeredCount() }} triggered)</span>
+              <button
+                *ngIf="notifPermission() === 'default'"
+                type="button"
+                class="header-btn"
+                style="padding: 2px 8px; font-size: 0.68rem;"
+                (click)="requestNotifPermission()"
+              >
+                Enable Desktop
+              </button>
+            </div>
+            <div *ngIf="autoAlerts().length === 0" style="padding: 12px; font-size: 0.78rem; color: #94a3b8;">
+              No active breakout or near-pivot triggers right now.
+            </div>
+            <button
+              *ngFor="let a of autoAlerts()"
+              type="button"
+              class="dropdown-item"
+              style="flex-direction: column; align-items: flex-start; gap: 2px; white-space: normal;"
+              (click)="openAlertStock(a.symbol); closeMenu()"
+            >
+              <div style="display:flex; justify-content:space-between; width:100%; font-weight:700; font-size:0.78rem;">
+                <span>
+                  {{ a.event === 'BREAKOUT_TRIGGERED' ? '🚀' : (a.event === 'INVALIDATED' ? '⚠️' : '⚡') }}
+                  {{ a.symbol }}
+                </span>
+                <span style="font-family:'JetBrains Mono',monospace;">Rs.{{ a.ltp | number:'1.2-2' }}</span>
+              </div>
+              <div style="font-size:0.7rem; color:#94a3b8; text-align:left;">{{ a.message }}</div>
             </button>
           </div>
         </div>
@@ -598,9 +650,21 @@ export class HeaderComponent implements OnInit {
   currentUniverse = stocksStore.activeUniverse;
   totalStocksCount = () => stocksStore.stocks().length;
   theme = signal<'dark' | 'light'>(HeaderComponent.readStoredTheme());
-  openMenu = signal<'views' | 'tables' | 'tools' | 'reports' | null>(null);
+  openMenu = signal<'views' | 'tables' | 'tools' | 'reports' | 'alerts' | null>(null);
+  autoAlerts = signal<Array<{
+    id: string;
+    symbol: string;
+    event: 'BREAKOUT_TRIGGERED' | 'NEAR_PIVOT' | 'INVALIDATED';
+    pattern_name: string;
+    ltp: number;
+    entry_trigger: number;
+    message: string;
+  }>>([]);
+  triggeredCount = signal<number>(0);
+  notifPermission = signal<string>(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
+  private alertsTimer: any;
 
-  toggleMenu(menu: 'views' | 'tables' | 'tools' | 'reports', event: Event): void {
+  toggleMenu(menu: 'views' | 'tables' | 'tools' | 'reports' | 'alerts', event: Event): void {
     event.stopPropagation();
     this.openMenu.set(this.openMenu() === menu ? null : menu);
   }
@@ -751,5 +815,69 @@ export class HeaderComponent implements OnInit {
     return 'closed';
   }
 
-  ngOnInit(): void {}
+  async pollAutoAlerts(): Promise<void> {
+    try {
+      const resp = await ApiService.getAutoBreakoutAlerts();
+      const list = resp.alerts ?? [];
+      this.autoAlerts.set(list);
+      this.triggeredCount.set(resp.triggered_count ?? 0);
+      this.fireDesktopNotifications(list);
+    } catch {
+      // Non-fatal: ignore transient network errors
+    }
+  }
+
+  private fireDesktopNotifications(alerts: Array<{ id: string; symbol: string; event: string; message: string }>): void {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    let seen: Record<string, boolean> = {};
+    try {
+      seen = JSON.parse(localStorage.getItem('stox_seen_alerts') || '{}');
+    } catch {
+      seen = {};
+    }
+    let updated = false;
+    for (const a of alerts) {
+      if ((a.event === 'BREAKOUT_TRIGGERED' || a.event === 'INVALIDATED') && !seen[a.id]) {
+        const title = a.event === 'BREAKOUT_TRIGGERED'
+          ? `🚀 Breakout Triggered: ${a.symbol}`
+          : `⚠️ Setup Invalidated: ${a.symbol}`;
+        try {
+          new Notification(title, { body: a.message });
+        } catch {}
+        seen[a.id] = true;
+        updated = true;
+      }
+    }
+    if (updated) {
+      try {
+        localStorage.setItem('stox_seen_alerts', JSON.stringify(seen));
+      } catch {}
+    }
+  }
+
+  async requestNotifPermission(): Promise<void> {
+    if (typeof Notification === 'undefined') return;
+    try {
+      const perm = await Notification.requestPermission();
+      this.notifPermission.set(perm);
+    } catch {}
+  }
+
+  openAlertStock(symbol: string): void {
+    const existing = stocksStore.stocks().find(s => s.symbol === symbol);
+    if (existing) {
+      stocksStore.selectStock(existing);
+    } else {
+      this.switchView('screener');
+    }
+  }
+
+  ngOnInit(): void {
+    this.pollAutoAlerts();
+    this.alertsTimer = setInterval(() => this.pollAutoAlerts(), 60_000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.alertsTimer) clearInterval(this.alertsTimer);
+  }
 }

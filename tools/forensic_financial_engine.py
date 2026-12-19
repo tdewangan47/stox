@@ -805,15 +805,9 @@ class ForensicFinancialEngine:
                 eps_bfsi = _num(fund_data.get("eps"))
                 if eps_bfsi and eps_bfsi > 0 and (gnpa is None or gnpa <= 3.5):
                     fair_bank_pe = 14.0 + min(6.5, max(0.0, (eff_roe * 100.0 - 11.0) * 0.42 + max(0.0, min(25.0, eg_pct or 0.0)) * 0.12))
-                    if fd_pe_bfsi is not None and 0 < fd_pe_bfsi < 15.0 and fair_bank_pe > fd_pe_bfsi * 1.22:
-                        fair_bank_pe = min(fd_pe_bfsi * 1.22, (fd_pe_bfsi * 1.15) * 0.65 + fair_bank_pe * 0.35)
                     implied_pb = (eps_bfsi * fair_bank_pe) / bvps
                     if 0.5 <= implied_pb <= 4.5:
                         justified_pb = (justified_pb * 0.55) + (implied_pb * 0.45)
-
-                # Structural P/B discipline: prevent NBFCs/banks priced at low multiples from assuming a +80-100% P/B jump
-                if fd_pb_bfsi is not None and fd_pb_bfsi > 0 and justified_pb > fd_pb_bfsi * 1.25:
-                    justified_pb = min(fd_pb_bfsi * 1.24, (fd_pb_bfsi * 1.15) * 0.65 + justified_pb * 0.35)
 
                 justified_pb = round(max(0.4, min(4.2, justified_pb)), 2)
                 intrinsic_fair_value = round(bvps * justified_pb, 2)

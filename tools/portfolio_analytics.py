@@ -343,6 +343,123 @@ def compute_atr_position_sizing(
     }
 
 
+def compute_portfolio_heat(
+    holdings: List[Dict[str, Any]],
+    total_capital: float,
+    max_heat_pct: float = 6.0,
+) -> Dict[str, Any]:
+    """
+    Computes total open portfolio risk ('portfolio heat') across all holdings:
+      open_risk_rs = sum(qty * max(0, ltp - stop_loss))
+      heat_pct = (open_risk_rs / total_capital) * 100
+    """
+    if total_capital <= 0 or not holdings:
+        return {
+            "total_open_risk_rs": 0.0,
+            "portfolio_heat_pct": 0.0,
+            "max_heat_pct": max_heat_pct,
+            "remaining_risk_budget_rs": round(max(0.0, total_capital * (max_heat_pct / 100.0)), 2),
+            "heat_status": "SAFE",
+            "positions_without_stop": 0,
+        }
+
+    total_open_risk = 0.0
+    no_stop_count = 0
+    for h in holdings:
+        qty = float(h.get("quantity") or 0)
+        ltp = float(h.get("ltp") or h.get("last_price") or 0)
+        sl_raw = h.get("stop_loss") or h.get("short_term_stop_loss")
+        if qty <= 0 or ltp <= 0:
+            continue
+        sl_val: Optional[float] = None
+        if isinstance(sl_raw, (int, float)):
+            sl_val = float(sl_raw)
+        elif isinstance(sl_raw, str):
+            cleaned = sl_raw.replace("Rs.", "").replace("₹", "").replace(",", "").strip()
+            try:
+                sl_val = float(cleaned)
+            except ValueError:
+                sl_val = None
+        if sl_val is None or sl_val <= 0:
+            # Conservative fallback: assume 8% stop risk if no stop-loss is defined
+            no_stop_count += 1
+            total_open_risk += qty * ltp * 0.08
+        else:
+            total_open_risk += qty * max(0.0, ltp - sl_val)
+
+    heat_pct = round((total_open_risk / total_capital) * 100.0, 2)
+    max_budget_rs = total_capital * (max_heat_pct / 100.0)
+    remaining_rs = round(max(0.0, max_budget_rs - total_open_risk), 2)
+
+    if heat_pct > max_heat_pct + 2.0:
+        status = "CRITICAL"
+    elif heat_pct > max_heat_pct:
+        status = "WARNING"
+    else:
+        status = "SAFE"
+
+    return {
+        "total_open_risk_rs": round(total_open_risk, 2),
+        "portfolio_heat_pct": heat_pct,
+        "max_heat_pct": max_heat_pct,
+        "remaining_risk_budget_rs": remaining_rs,
+        "heat_status": status,
+        "positions_without_stop": no_stop_count,
+    }
+
+
+def compute_trailing_stop_recommendation(
+    entry_price: float,
+    current_price: float,
+    initial_stop_loss: float,
+    atr_14: Optional[float] = None,
+    high_water_mark: Optional[float] = None,
+) -> Dict[str, Any]:
+    """
+    Deterministic trailing stop-loss state machine (Read-Only Advisory):
+    - < +1R: Keep initial structural stop
+    - +1R to +2R: Ratchet stop to breakeven (+0.4% to cover NSE round-trip costs)
+    - >= +2R: Chandelier/ATR trailing stop (HWM - 2.0 * ATR) + partial profit booking alert
+    """
+    if entry_price <= 0 or current_price <= 0 or initial_stop_loss <= 0 or initial_stop_loss >= entry_price:
+        return {
+            "stage": "INITIAL",
+            "recommended_stop": round(max(0.0, initial_stop_loss), 2),
+            "r_multiple": 0.0,
+            "action": "Maintain initial stop-loss",
+        }
+
+    risk_per_share = max(0.05, entry_price - initial_stop_loss)
+    hwm = max(current_price, float(high_water_mark or current_price))
+    r_mult = round((current_price - entry_price) / risk_per_share, 2)
+    breakeven_sl = round(entry_price * 1.004, 2)
+    atr_dist = (2.0 * float(atr_14)) if (atr_14 and atr_14 > 0) else (hwm * 0.06)
+    chandelier_sl = round(hwm - atr_dist, 2)
+
+    if r_mult >= 2.0:
+        rec_sl = max(initial_stop_loss, breakeven_sl, chandelier_sl)
+        return {
+            "stage": "RUNNER_TRAIL",
+            "recommended_stop": round(rec_sl, 2),
+            "r_multiple": r_mult,
+            "action": f"Book 30-50% partial profits (+{r_mult:.1f}R) & trail remainder at Rs. {rec_sl:.2f}",
+        }
+    if r_mult >= 1.0:
+        rec_sl = max(initial_stop_loss, breakeven_sl)
+        return {
+            "stage": "BREAKEVEN_LOCK",
+            "recommended_stop": round(rec_sl, 2),
+            "r_multiple": r_mult,
+            "action": f"Ratchet stop to breakeven (Rs. {rec_sl:.2f}) — risk-free trade (+{r_mult:.1f}R)",
+        }
+    return {
+        "stage": "INITIAL",
+        "recommended_stop": round(initial_stop_loss, 2),
+        "r_multiple": r_mult,
+        "action": f"Hold initial stop at Rs. {initial_stop_loss:.2f}",
+    }
+
+
 def estimate_indian_tax_and_cost_impact(
     quantity: int,
     avg_price: float,

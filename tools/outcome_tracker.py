@@ -113,6 +113,9 @@ def build_prediction_record(symbol: str, synth_output: Dict[str, Any], as_of_dat
     }
 
 
+NSE_CNC_ROUND_TRIP_COST_PCT = 0.38  # STT 0.20% + statutory 0.06% + slippage 0.12%
+
+
 def _score(pred: Dict[str, Any], candles: List[Dict[str, Any]]):
     """Return (status, outcome_price, return_pct) or None while still open."""
     price, target, stop = pred["price_at_signal"], pred["target"], pred["stop"]
@@ -137,7 +140,7 @@ def _score(pred: Dict[str, Any], candles: List[Dict[str, Any]]):
             outcome, status = cl, "EXPIRED"
         else:
             continue
-        ret = (outcome - price) / price * 100 if long_side else (price - outcome) / price * 100
+        ret = (outcome - price) / price * 100.0 if long_side else (price - outcome) / price * 100.0
         return status, round(outcome, 2), round(ret, 2)
     return None
 
@@ -404,7 +407,11 @@ def _compute_ml_monitoring(by_version: Dict[str, List[Dict[str, Any]]]) -> Dict[
 
     v3_rows = by_version.get("3.0.0") or []
     v3_stats = _bucket_stats(v3_rows) if v3_rows else None
-    live_win_rate_pct = v3_stats.get("green_rate_pct") if v3_stats else None
+    live_win_rate_pct = (
+        v3_stats.get("win_rate_pct")
+        if v3_stats and v3_stats.get("win_rate_pct") is not None
+        else (v3_stats.get("green_rate_pct") if v3_stats else None)
+    )
     live_n = int(v3_stats.get("n", 0)) if v3_stats else 0
 
     drift_detected = False

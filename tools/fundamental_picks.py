@@ -127,7 +127,7 @@ def score_fundamental_pick(
     if mos_pct is None and fair_value is not None and last_price is not None and last_price > 0:
         mos_pct = round(((fair_value - last_price) / last_price) * 100.0, 2)
 
-    is_overvalued = any(x in val_text for x in ("overvalued", "high premium", "expensive"))
+    is_overvalued = any(x in val_text for x in ("overvalued", "high premium", "premium valuation", "expensive"))
     if is_overvalued and (peg_raw is None or peg_raw >= 1.0):
         return None                               # overvalued without compelling PEG
 
@@ -235,10 +235,33 @@ def score_fundamental_pick(
         elif mos_pct <= -10.0:
             score -= 6
 
-    # 2. Balance sheet quality
+    # 2. Balance sheet / BFSI capital quality
     if is_bfsi:
-        # Banks/NBFCs carry deposits/borrowings as operating funding; D/E is inapplicable
-        pass
+        # Banks/NBFCs carry deposits/borrowings as operating funding; score ROA, ROE, and P/B efficiency (+15 pts max)
+        roa_raw = _safe_float(fund_out.get("roa_pct") or fund_raw.get("roa_pct"))
+        roe_raw = _safe_float(fund_out.get("roe_pct") or fund_raw.get("roe_pct"))
+        pb_raw = _safe_float(fund_out.get("pb_ratio") or fund_raw.get("pb_ratio"))
+        bfsi_pts = 0
+        if roa_raw is not None:
+            if roa_raw >= 1.5:
+                bfsi_pts += 7; reasons.append(f"Strong BFSI ROA ({roa_raw:.1f}%)")
+            elif roa_raw >= 1.0:
+                bfsi_pts += 4
+            elif roa_raw < 0.5:
+                bfsi_pts -= 5; reasons.append(f"Weak BFSI ROA ({roa_raw:.1f}%)")
+        if roe_raw is not None:
+            if roe_raw >= 15.0:
+                bfsi_pts += 5; reasons.append(f"High ROE ({roe_raw:.0f}%)")
+            elif roe_raw >= 12.0:
+                bfsi_pts += 3
+            elif roe_raw < 8.0:
+                bfsi_pts -= 4
+        if pb_raw is not None and pb_raw > 0:
+            if pb_raw <= 2.5 and (roe_raw is None or roe_raw >= 12.0):
+                bfsi_pts += 3; reasons.append(f"Attractive P/B ({pb_raw:.1f}x)")
+            elif pb_raw > 6.0:
+                bfsi_pts -= 4
+        score += max(-15, min(15, bfsi_pts))
     elif "net cash" in net_cash_flag or "positive" in net_cash_flag or "debt-free" in net_cash_flag:
         score += 15; reasons.append("Net Cash / Debt-Free")
     elif "low" in net_cash_flag or "minimal" in net_cash_flag or "virtually debt-free" in net_cash_flag:
@@ -246,8 +269,8 @@ def score_fundamental_pick(
     elif "high leverage" in net_cash_flag:
         score -= 15; reasons.append("High Leverage")
     elif de_raw is not None:
-        # yfinance returns debtToEquity as a percentage (e.g. 25.0 = 0.25x); normalize to ratio
-        de_ratio = (de_raw / 100.0) if ("net debt" in net_cash_flag or de_raw > 5.0) else de_raw
+        # fundamental_tools.py normalizes debtToEquity to ratio; guard against legacy cached percentage (>10)
+        de_ratio = (de_raw / 100.0) if de_raw > 10.0 else de_raw
         if de_ratio <= 0.3:
             score += 12; reasons.append(f"Strong B/S (D/E {de_ratio:.2f}x)")
         elif de_ratio <= 0.8:
@@ -258,6 +281,19 @@ def score_fundamental_pick(
             score -= 5
         else:
             score -= 15; reasons.append(f"High D/E {de_ratio:.1f}x")
+
+    # 2b. Capital Efficiency (ROCE) & Promoter Skin-in-the-Game (Indian equity alpha)
+    roce_raw = _safe_float(fund_out.get("roce_pct") or fund_raw.get("roce_pct"))
+    if not is_bfsi and roce_raw is not None:
+        if roce_raw >= 20.0:
+            score += 6; reasons.append(f"High ROCE ({roce_raw:.0f}%)")
+        elif roce_raw >= 15.0:
+            score += 3
+        elif roce_raw < 8.0:
+            score -= 4
+    prom_raw = _safe_float(fund_out.get("promoter_holding_pct") or fund_raw.get("promoter_holding_pct"))
+    if prom_raw is not None and prom_raw >= 50.0:
+        score += 3; reasons.append(f"High Promoter Holding ({prom_raw:.0f}%)")
 
     # 3. Valuation label
     if any(x in val_text for x in ("undervalued", "deeply undervalued")):

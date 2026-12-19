@@ -8,6 +8,7 @@ import { Component, EventEmitter, OnInit, Output, TemplateRef, ViewChild, comput
 import { CommonModule } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
+import { stocksStore } from '../../core/stores/stocks.store';
 
 interface PortfolioHolding {
   symbol: string;
@@ -76,6 +77,36 @@ interface PortfolioSummary {
           </div>
         </div>
 
+        <!-- Institutional Portfolio Risk Analytics Strip -->
+        <div class="summary-grid" style="margin-top: 8px;" *ngIf="analytics() as a">
+          <div class="summary-card" *ngIf="a.portfolio_beta !== undefined && a.portfolio_beta !== null">
+            <span class="card-label">Portfolio Beta (vs Nifty)</span>
+            <span class="card-val">{{ a.portfolio_beta | number:'1.2-2' }}x</span>
+          </div>
+          <div class="summary-card" *ngIf="a.var_cvar">
+            <span class="card-label">1D VaR (95%) / CVaR</span>
+            <span class="card-val" style="color: #fbbf24;">
+              {{ a.var_cvar.var_95_pct | number:'1.2-2' }}% / {{ a.var_cvar.cvar_95_pct | number:'1.2-2' }}%
+            </span>
+          </div>
+          <div class="summary-card" *ngIf="a.portfolio_heat">
+            <span class="card-label">Open Stop-Loss Heat</span>
+            <span class="card-val" [style.color]="(a.portfolio_heat.total_heat_pct || 0) > 8 ? '#f87171' : '#34d399'">
+              {{ a.portfolio_heat.total_heat_pct | number:'1.2-2' }}%
+            </span>
+          </div>
+          <div class="summary-card" *ngIf="a.hhi_concentration">
+            <span class="card-label">Concentration (HHI)</span>
+            <span class="card-val">{{ a.hhi_concentration.hhi | number:'1.0-0' }} ({{ a.hhi_concentration.grade }})</span>
+          </div>
+        </div>
+
+        <div *ngIf="diversificationFlags().length > 0" style="display:flex; flex-wrap:wrap; gap:6px; margin: 8px 0 12px;">
+          <span *ngFor="let flag of diversificationFlags()" class="micro-tag" style="background: rgba(248,113,113,0.14); color: #fca5a5; border: 1px solid rgba(248,113,113,0.3);">
+            ⚠️ {{ flag }}
+          </span>
+        </div>
+
         <!-- Loading / Empty state -->
         <div class="loading-state" *ngIf="loading()">
           <span>⏳ Fetching portfolio telemetry and evaluating diagnostics...</span>
@@ -127,7 +158,8 @@ interface PortfolioSummary {
           <app-stox-grid
             [data]="filteredHoldings()"
             [columns]="gridColumns()"
-            [clickable]="false"
+            [clickable]="true"
+            (rowClick)="onSelectHolding($event)"
             [emptyText]="'No portfolio holdings match your filters.'"
           ></app-stox-grid>
         </div>
@@ -353,11 +385,23 @@ export class PortfolioModalComponent implements OnInit {
 
   constructor(private http: HttpClient) {}
 
+  analytics = signal<any>(null);
+  diversificationFlags = signal<string[]>([]);
+
+  onSelectHolding(row: PortfolioHolding): void {
+    if (row?.symbol) {
+      stocksStore.selectSymbol(row.symbol);
+      this.close.emit();
+    }
+  }
+
   ngOnInit(): void {
     this.http.get<any>('/api/portfolio').subscribe({
       next: (res) => {
         this.holdings.set(res.holdings || []);
         this.summary.set(res.summary || null);
+        this.analytics.set(res.portfolio_analytics || null);
+        this.diversificationFlags.set(res.diversification_flags || []);
         this.loading.set(false);
       },
       error: () => {

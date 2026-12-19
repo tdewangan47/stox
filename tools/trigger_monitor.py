@@ -124,6 +124,11 @@ def evaluate_trigger_cross(
     live_ltp = _to_float((live_quote or {}).get("ltp"))
     if live_ltp is not None and live_ltp <= 0:
         live_ltp = None
+    # Guard against stale live quotes older than the latest candle date
+    if live_ltp is not None and isinstance(live_quote, dict):
+        lq_ts = str(live_quote.get("timestamp") or live_quote.get("fetched_at") or live_quote.get("as_of") or "")[:10]
+        if lq_ts and as_of_date and len(lq_ts) == 10 and lq_ts < as_of_date:
+            live_ltp = None
 
     recent_closes = [
         _to_float(c.get("CLOSE_PRICE") or c.get("close"))
@@ -174,8 +179,10 @@ def evaluate_trigger_cross(
         bar_range = daily_high - daily_low
         clv = ((daily_close - daily_low) / bar_range) if bar_range > 1e-6 else (1.0 if daily_close >= daily_open else 0.5)
     else:
-        day_hi = max(daily_high, eff_price)
-        day_lo = min(daily_low, eff_price)
+        lq_hi = _to_float((live_quote or {}).get("day_high") or (live_quote or {}).get("high"))
+        lq_lo = _to_float((live_quote or {}).get("day_low") or (live_quote or {}).get("low"))
+        day_hi = max(lq_hi, eff_price) if (lq_hi is not None and lq_hi > 0) else max(daily_high, eff_price)
+        day_lo = min(lq_lo, eff_price) if (lq_lo is not None and lq_lo > 0) else min(daily_low, eff_price)
         bar_range = day_hi - day_lo
         clv = ((eff_price - day_lo) / bar_range) if bar_range > 1e-6 else 0.7
     clv = max(0.0, min(1.0, clv))

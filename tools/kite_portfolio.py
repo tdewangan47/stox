@@ -31,8 +31,10 @@ from tools.portfolio_analytics import (
     compute_atr_position_sizing,
     compute_correlation_matrix,
     compute_hhi_concentration,
+    compute_portfolio_heat,
     compute_portfolio_var_cvar,
     compute_stock_beta,
+    compute_trailing_stop_recommendation,
     estimate_indian_tax_and_cost_impact,
     extract_daily_returns,
     run_macro_stress_tests,
@@ -271,6 +273,47 @@ class KitePortfolioEngine:
         # Fallback to local snapshot
         self._last_fetch_source = "Local Snapshot" if os.path.exists(self.local_holdings_path) else "None"
         return self._load_local_snapshot()
+
+    def fetch_live_margins(self) -> Dict[str, Any]:
+        """Strictly READ-ONLY fetch of available equity cash/margins via kite.margins()."""
+        kite = self._init_kite()
+        if not kite:
+            return {"available_cash": None, "utilised_debits": None, "source": "Offline"}
+        try:
+            m = kite.margins() or {}
+            eq = m.get("equity") or {}
+            avail = eq.get("available") or {}
+            util = eq.get("utilised") or {}
+            return {
+                "available_cash": round(float(avail.get("live_balance") or avail.get("cash") or 0.0), 2),
+                "utilised_debits": round(float(util.get("debits") or 0.0), 2),
+                "source": "Live Kite API",
+            }
+        except Exception:
+            return {"available_cash": None, "utilised_debits": None, "source": "Unavailable"}
+
+    def fetch_live_positions(self) -> List[Dict[str, Any]]:
+        """Strictly READ-ONLY fetch of open intraday/MTF/NRML positions via kite.positions()."""
+        kite = self._init_kite()
+        if not kite:
+            return []
+        try:
+            pos = kite.positions() or {}
+            net = pos.get("net") or []
+            return [
+                {
+                    "symbol": str(p.get("tradingsymbol", "")).upper(),
+                    "product": p.get("product", ""),
+                    "quantity": int(p.get("quantity", 0)),
+                    "average_price": float(p.get("average_price", 0.0)),
+                    "last_price": float(p.get("last_price", 0.0)),
+                    "pnl": round(float(p.get("pnl", 0.0)), 2),
+                }
+                for p in net
+                if int(p.get("quantity", 0)) != 0
+            ]
+        except Exception:
+            return []
 
     def _save_local_snapshot(self, holdings: List[Dict[str, Any]]):
         try:
@@ -615,6 +658,11 @@ class KitePortfolioEngine:
                 risk_per_trade_pct=1.0,
                 avg_daily_volume=h.get("adv_20d"),
             )
+            h["trailing_stop"] = compute_trailing_stop_recommendation(
+                entry_price=h["average_price"],
+                current_price=h["last_price"],
+                initial_stop_loss=stop_for_sz,
+            )
 
         weighted_betas = [
             (h["beta_vs_nifty"], h["current_value"])
@@ -629,6 +677,7 @@ class KitePortfolioEngine:
         corr_data = compute_correlation_matrix(returns_by_symbol)
         var_cvar = compute_portfolio_var_cvar(returns_by_symbol, weights, current_value)
         hhi_data = compute_hhi_concentration(weights)
+        portfolio_heat = compute_portfolio_heat(evaluated_holdings, current_value)
 
         cap_totals: Dict[str, float] = {"Large Cap": 0.0, "Mid Cap": 0.0, "Small Cap": 0.0}
         for h in evaluated_holdings:
@@ -665,6 +714,10 @@ class KitePortfolioEngine:
             flags.append(
                 f"⚠️ High HHI Concentration: Herfindahl index {hhi_data['hhi']:.0f} (effective {hhi_data['effective_num_stocks']:.1f} equal-weight stocks)."
             )
+        if portfolio_heat.get("heat_status") in ("WARNING", "CRITICAL"):
+            flags.append(
+                f"🔥 Portfolio Heat {portfolio_heat['heat_status']}: Total open stop-loss risk is {portfolio_heat['portfolio_heat_pct']:.1f}% (Rs. {portfolio_heat['total_open_risk_rs']:,.0f}, limit {portfolio_heat['max_heat_pct']:.0f}%)."
+            )
 
         if not flags:
             flags.append("✅ Well diversified: No single stock >25%, no sector >35%, and low HHI concentration.")
@@ -672,6 +725,7 @@ class KitePortfolioEngine:
         portfolio_analytics = {
             "portfolio_beta_vs_nifty": portfolio_beta,
             "hhi_concentration": hhi_data,
+            "portfolio_heat": portfolio_heat,
             "cap_tier_mix": cap_mix,
             "correlation": corr_data,
             "var_cvar": var_cvar,

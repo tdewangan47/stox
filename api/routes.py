@@ -468,6 +468,18 @@ async def market_scanner_trigger(request: Request) -> Response:
         return _json_response({"status": "error", "message": str(e)}, status_code=500)
 
 
+async def auto_breakout_alerts(request: Request) -> Response:
+    """GET /api/alerts/auto: Automatic breakout, near-pivot, and invalidation alerts for high-conviction setups."""
+    try:
+        from tools.auto_alerts import get_auto_breakout_alerts
+        cache_mgr = _managers["cache_mgr"]
+        tech_engine = _managers["tech_engine"]
+        payload = get_auto_breakout_alerts(cache_mgr, tech_engine)
+        return _json_response(payload)
+    except Exception as e:
+        return _json_response({"error": str(e), "alerts": [], "total": 0}, status_code=500)
+
+
 async def top_patterns(request: Request) -> Response:
     """GET /api/patterns/top: High-conviction technical chart patterns across all analyzed stocks."""
     try:
@@ -1003,6 +1015,7 @@ routes = [
     Route("/api/accuracy", endpoint=accuracy, methods=["GET"]),
     Route("/api/history", endpoint=history, methods=["GET"]),
     Route("/api/valuation-chart", endpoint=valuation_chart, methods=["GET"]),
+    Route("/api/alerts/auto", endpoint=auto_breakout_alerts, methods=["GET"]),
     Route("/api/patterns/top", endpoint=top_patterns, methods=["GET"]),
     Route("/api/patterns/pre-breakout", endpoint=pre_breakout_patterns, methods=["GET"]),
     Route("/api/pattern-screener", endpoint=top_patterns, methods=["GET"]),

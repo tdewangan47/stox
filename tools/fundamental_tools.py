@@ -57,6 +57,11 @@ class FundamentalAnalysisEngine:
             "enterprise_value": "N/A",
             "ebitda": "N/A",
             "roa_pct": "N/A",
+            "roce_pct": "N/A",
+            "promoter_holding_pct": "N/A",
+            "institutional_holding_pct": "N/A",
+            "sales_cagr_3y_pct": "N/A",
+            "profit_cagr_3y_pct": "N/A",
             "shares_outstanding": "N/A",
             "valuation_assessment": "Unavailable",
             "market_cap": "N/A",
@@ -114,58 +119,8 @@ class FundamentalAnalysisEngine:
                 peg_val = _num(raw_peg)
                 eg_val = _num(info.get("earningsGrowth"), 100)
                 rg_val = _num(info.get("revenueGrowth"), 100)
-
-                # Ensure negative PEG from data feed is flagged rather than misconstrued as a bargain multiple
-                if isinstance(peg_val, (int, float)) and peg_val <= 0:
-                    peg_val = "N/A (Negative Growth)"
-                elif isinstance(eg_val, (int, float)) and eg_val <= 0:
-                    peg_val = "N/A (Negative Growth)"
-
-                # Normalize PEG against sustainable long-term earnings growth cap (30% max) so 1-year base spikes don't produce fake 0.08x-0.25x PEGs
-                if isinstance(pe_val, (int, float)) and pe_val > 0:
-                    if isinstance(eg_val, (int, float)):
-                        if eg_val > 2.0:
-                            sust_g = min(eg_val, 24.0 if "financial" in str(info.get("sector") or "").lower() else 32.0)
-                            norm_peg = round(pe_val / sust_g, 2)
-                            if peg_val == "N/A" or not isinstance(peg_val, (int, float)) or peg_val < norm_peg * 0.75 or peg_val < 0.35:
-                                peg_val = norm_peg
-                        elif eg_val <= 0:
-                            peg_val = "N/A (Negative Growth)"
-                    elif (peg_val == "N/A" or not isinstance(peg_val, (int, float))) and isinstance(rg_val, (int, float)) and rg_val > 5.0:
-                        peg_val = round(pe_val / min(rg_val, 30.0), 2)
-
-                # Balance Sheet & Solvency metrics (freely available via market feed)
-                total_debt = _num(info.get("totalDebt"))
-                total_cash = _num(info.get("totalCash"))
-                current_ratio = _num(info.get("currentRatio"))
-                quick_ratio = _num(info.get("quickRatio"))
-                free_cashflow = _num(info.get("freeCashflow"))
-                de_ratio = _num(info.get("debtToEquity"))
-
-                net_debt = "N/A"
-                net_cash_status = "N/A"
-                if isinstance(total_debt, (int, float)) and isinstance(total_cash, (int, float)):
-                    net_debt = round(total_debt - total_cash, 2)
-                    if net_debt <= 0:
-                        net_cash_status = "Net Cash Positive (Debt-Free)"
-                    else:
-                        net_cash_status = f"Net Debt: Rs. {net_debt:,.0f}"
-                elif isinstance(de_ratio, (int, float)):
-                    if de_ratio < 15:
-                        net_cash_status = "Virtually Debt-Free"
-                    elif de_ratio > 150:
-                        net_cash_status = "High Leverage"
-                    else:
-                        net_cash_status = "Moderate Leverage"
-
-                val_status = "Fairly Valued"
-                if pe_val == "N/A" or pe_val <= 0:
-                    # Negative / missing earnings: a P/E-based valuation label would be meaningless
-                    val_status = "Not Assessable (no positive earnings multiple)"
-                elif pe_val < 18:
-                    val_status = "Undervalued / Value Opportunity"
-                elif pe_val > 45:
-                    val_status = "High Growth / Premium Valuation"
+                sector_str = str(info.get("sector") or info.get("industry") or "")
+                sector_l = sector_str.lower()
 
                 forward_pe = _num(info.get("forwardPE"))
                 forward_eps = _num(info.get("forwardEps"))
@@ -178,6 +133,90 @@ class FundamentalAnalysisEngine:
                     else "N/A"
                 )
 
+                # Prefer forward consensus EPS growth over noisy single-quarter YoY earningsGrowth for PEG
+                growth_for_peg = (
+                    forward_eps_growth_pct
+                    if isinstance(forward_eps_growth_pct, (int, float))
+                    else eg_val
+                )
+
+                # Ensure negative PEG from data feed is flagged rather than misconstrued as a bargain multiple
+                if isinstance(peg_val, (int, float)) and peg_val <= 0:
+                    peg_val = "N/A (Negative Growth)"
+                elif isinstance(growth_for_peg, (int, float)) and growth_for_peg <= 0:
+                    peg_val = "N/A (Negative Growth)"
+
+                # Normalize PEG against sustainable long-term earnings growth cap so 1-year base spikes don't produce fake 0.08x-0.25x PEGs
+                if isinstance(pe_val, (int, float)) and pe_val > 0:
+                    if isinstance(growth_for_peg, (int, float)):
+                        if growth_for_peg > 2.0:
+                            sust_g = min(growth_for_peg, 24.0 if "financial" in sector_l else 32.0)
+                            norm_peg = round(pe_val / sust_g, 2)
+                            if peg_val == "N/A" or not isinstance(peg_val, (int, float)) or peg_val < norm_peg * 0.75 or peg_val < 0.35:
+                                peg_val = norm_peg
+                        elif growth_for_peg <= 0:
+                            peg_val = "N/A (Negative Growth)"
+                    elif (peg_val == "N/A" or not isinstance(peg_val, (int, float))) and isinstance(rg_val, (int, float)) and rg_val > 5.0:
+                        peg_val = round(pe_val / min(rg_val, 30.0), 2)
+
+                # Balance Sheet & Solvency metrics (freely available via market feed)
+                total_debt = _num(info.get("totalDebt"))
+                total_cash = _num(info.get("totalCash"))
+                current_ratio = _num(info.get("currentRatio"))
+                quick_ratio = _num(info.get("quickRatio"))
+                free_cashflow = _num(info.get("freeCashflow"))
+                # yfinance returns debtToEquity as a percentage (e.g., 25.0 = 0.25x); normalize once to ratio
+                raw_de = _num(info.get("debtToEquity"))
+                de_ratio = round(raw_de / 100.0, 2) if isinstance(raw_de, (int, float)) else "N/A"
+
+                net_debt = "N/A"
+                net_cash_status = "N/A"
+                if isinstance(total_debt, (int, float)) and isinstance(total_cash, (int, float)):
+                    net_debt = round(total_debt - total_cash, 2)
+                    if net_debt <= 0:
+                        net_cash_status = "Net Cash Positive (Debt-Free)"
+                    else:
+                        net_cash_status = f"Net Debt: Rs. {net_debt:,.0f}"
+                elif isinstance(de_ratio, (int, float)):
+                    if de_ratio < 0.15:
+                        net_cash_status = "Virtually Debt-Free"
+                    elif de_ratio > 1.50:
+                        net_cash_status = "High Leverage"
+                    else:
+                        net_cash_status = "Moderate Leverage"
+
+                # Sector-aware P/E valuation bands (aligned with fundamental_picks.py overvaluation gate)
+                if any(k in sector_l for k in ("bank", "financial", "energy", "oil", "gas", "metal", "mining", "basic materials", "utilities", "steel")):
+                    low_pe, high_pe = 12.0, 28.0
+                elif any(k in sector_l for k in ("consumer", "fmcg", "technology", "it", "healthcare", "pharma", "retail")):
+                    low_pe, high_pe = 22.0, 55.0
+                else:
+                    low_pe, high_pe = 18.0, 42.0
+
+                val_status = "Fairly Valued"
+                if pe_val == "N/A" or pe_val <= 0:
+                    # Negative / missing earnings: a P/E-based valuation label would be meaningless
+                    val_status = "Not Assessable (no positive earnings multiple)"
+                elif pe_val < low_pe:
+                    val_status = "Undervalued / Value Opportunity"
+                elif pe_val > high_pe:
+                    val_status = "Overvalued / High Premium"
+
+                promoter_holding_pct = _num(info.get("heldPercentInsiders"), 100)
+                institutional_holding_pct = _num(info.get("heldPercentInstitutions"), 100)
+
+                # Deterministic ROCE (%) approximation from yfinance info when capital employed fields exist
+                roce_pct = "N/A"
+                ebitda_val = _num(info.get("ebitda"))
+                ev_val = _num(info.get("enterpriseValue"))
+                roa_val = _num(info.get("returnOnAssets"), 100)
+                roe_val = _num(info.get("returnOnEquity"), 100)
+                if isinstance(roe_val, (int, float)) and isinstance(de_ratio, (int, float)) and de_ratio >= 0:
+                    # Unlevered return proxy when EBIT/Capital Employed is unavailable in .info
+                    roce_pct = round(roe_val / (1.0 + de_ratio), 2)
+                elif isinstance(roa_val, (int, float)):
+                    roce_pct = roa_val
+
                 return {
                     "symbol": symbol_clean,
                     "sector": info.get("sector") or info.get("industry") or "",
@@ -186,8 +225,13 @@ class FundamentalAnalysisEngine:
                     "peg_ratio": peg_val,
                     "earnings_growth_pct": eg_val,
                     "pb_ratio": _num(info.get("priceToBook")),
-                    "roe_pct": _num(info.get("returnOnEquity"), 100),
-                    "roa_pct": _num(info.get("returnOnAssets"), 100),
+                    "roe_pct": roe_val,
+                    "roa_pct": roa_val,
+                    "roce_pct": roce_pct,
+                    "promoter_holding_pct": promoter_holding_pct,
+                    "institutional_holding_pct": institutional_holding_pct,
+                    "sales_cagr_3y_pct": "N/A",
+                    "profit_cagr_3y_pct": "N/A",
                     "book_value": _num(info.get("bookValue")),
                     "eps": _num(info.get("trailingEps") or info.get("forwardEps")),
                     "forward_pe": forward_pe,
@@ -196,8 +240,8 @@ class FundamentalAnalysisEngine:
                     "target_mean_price": target_mean_price,
                     "recommendation_key": recommendation_key,
                     "ev_to_ebitda": _num(info.get("enterpriseToEbitda")),
-                    "enterprise_value": _num(info.get("enterpriseValue")),
-                    "ebitda": _num(info.get("ebitda")),
+                    "enterprise_value": ev_val,
+                    "ebitda": ebitda_val,
                     "shares_outstanding": _num(info.get("sharesOutstanding")),
                     "debt_to_equity": de_ratio,
                     "total_debt": total_debt,

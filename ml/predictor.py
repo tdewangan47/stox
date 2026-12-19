@@ -487,6 +487,8 @@ class MLSignalPredictor:
 
 _MARKET_REGIME_LOCK = threading.Lock()
 _MARKET_REGIME_CACHE: Optional[dict[str, float]] = None
+_MARKET_REGIME_CACHE_TS: float = 0.0
+_MARKET_REGIME_TTL_SECONDS: float = 900.0  # Refresh every 15 minutes
 
 
 def _get_default_market_regime(candles_path: Path | str = Path("storage/candles.parquet")) -> Optional[dict[str, float]]:
@@ -499,12 +501,15 @@ def _get_default_market_regime(candles_path: Path | str = Path("storage/candles.
       - `market_ret_63d`: equal-weighted 63-session market return
       - `market_vol_20d`: annualized 20-session volatility of equal-weighted market daily returns
     """
-    global _MARKET_REGIME_CACHE
-    if _MARKET_REGIME_CACHE is not None:
+    global _MARKET_REGIME_CACHE, _MARKET_REGIME_CACHE_TS
+    import time as _time
+    now_mono = _time.monotonic()
+    if _MARKET_REGIME_CACHE is not None and (now_mono - _MARKET_REGIME_CACHE_TS) < _MARKET_REGIME_TTL_SECONDS:
         return _MARKET_REGIME_CACHE
 
     with _MARKET_REGIME_LOCK:
-        if _MARKET_REGIME_CACHE is not None:
+        now_mono = _time.monotonic()
+        if _MARKET_REGIME_CACHE is not None and (now_mono - _MARKET_REGIME_CACHE_TS) < _MARKET_REGIME_TTL_SECONDS:
             return _MARKET_REGIME_CACHE
         p = Path(candles_path)
         if not p.exists():
@@ -539,20 +544,25 @@ def _get_default_market_regime(candles_path: Path | str = Path("storage/candles.
             if len(piv) < 65:
                 return None
 
-            sma20 = piv.rolling(20, min_periods=15).mean()
-            sma50 = piv.rolling(50, min_periods=35).mean()
+            sma20 = piv.rolling(20, min_periods=20).mean()
+            sma50 = piv.rolling(50, min_periods=50).mean()
             latest_close = piv.iloc[-1]
-            b20 = float((latest_close > sma20.iloc[-1]).mean())
-            b50 = float((latest_close > sma50.iloc[-1]).mean())
+            above_20 = (latest_close > sma20.iloc[-1]).where(sma20.iloc[-1].notna())
+            above_50 = (latest_close > sma50.iloc[-1]).where(sma50.iloc[-1].notna())
+            b20 = float(above_20.mean()) if above_20.notna().any() else 0.5
+            b50 = float(above_50.mean()) if above_50.notna().any() else 0.5
 
-            daily_rets = piv.pct_change(fill_method=None)
-            mkt_daily = daily_rets.median(axis=1).dropna()
-            if len(mkt_daily) < 63:
+            # Match ml/features.py compute_market_regime() exactly:
+            # cross-sectional medians of per-stock 20D/63D returns and unannualized 20D daily vol.
+            daily_rets = piv.pct_change(1, fill_method=None)
+            ret_20d = piv.pct_change(20, fill_method=None).iloc[-1].dropna()
+            ret_63d = piv.pct_change(63, fill_method=None).iloc[-1].dropna()
+            vol_20d = daily_rets.rolling(20, min_periods=20).std().iloc[-1].dropna()
+            if ret_20d.empty or ret_63d.empty or vol_20d.empty:
                 return None
-            mkt_idx = (1.0 + mkt_daily).cumprod()
-            m_ret_20 = float(mkt_idx.iloc[-1] / mkt_idx.iloc[-21] - 1.0)
-            m_ret_63 = float(mkt_idx.iloc[-1] / mkt_idx.iloc[-64] - 1.0)
-            m_vol_20 = float(mkt_daily.iloc[-20:].std() * math.sqrt(252.0))
+            m_ret_20 = float(ret_20d.median())
+            m_ret_63 = float(ret_63d.median())
+            m_vol_20 = float(vol_20d.median())
 
             _MARKET_REGIME_CACHE = {
                 "breadth_50": b50,
@@ -561,6 +571,7 @@ def _get_default_market_regime(candles_path: Path | str = Path("storage/candles.
                 "market_ret_63d": m_ret_63,
                 "market_vol_20d": m_vol_20,
             }
+            _MARKET_REGIME_CACHE_TS = _time.monotonic()
             return _MARKET_REGIME_CACHE
         except Exception:
             return None

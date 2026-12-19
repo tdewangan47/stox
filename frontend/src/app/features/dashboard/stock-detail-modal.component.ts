@@ -23,6 +23,8 @@ import { bestPrice, fmtPrice, fmtChg } from '../../core/utils/price';
 import { parseMarkdown } from '../../core/utils/markdown';
 import { formatDate } from '../../core/utils/date';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
+import { TvChartComponent } from '../../shared/tv-chart/tv-chart.component';
+import { PositionSizerComponent } from '../../shared/position-sizer/position-sizer.component';
 
 interface ConfirmationCheckItem {
   label: string;
@@ -98,7 +100,7 @@ interface RecHistorySummary {
 @Component({
   selector: 'app-stock-detail-modal',
   standalone: true,
-  imports: [CommonModule, StoxGridComponent],
+  imports: [CommonModule, StoxGridComponent, TvChartComponent, PositionSizerComponent],
   template: `
     <!-- Recommendation History Grid Cell Templates (outside *ngIf so static ViewChild resolves) -->
     <ng-template #recDateCell let-row>
@@ -435,7 +437,27 @@ interface RecHistorySummary {
           <div class="chart-tooltip-box">
             {{ chartTooltip() || (chartMode() === 'price' ? 'Hover cursor over candles or the 4-week projection cone to inspect OHLC & projected levels' : 'Hover cursor over the chart to inspect historical ' + activeChartTitle() + ' values') }}
           </div>
+
+          <!-- Interactive TradingView Lightweight Charts (Pan/Zoom + Target/SL Lines) -->
+          <div *ngIf="chartMode() === 'price' && candles().length > 0" style="margin-top: 12px;">
+            <app-tv-chart
+              [candles]="candles()"
+              [symbol]="s.symbol"
+              [height]="300"
+              [entryPrice]="parsePriceNum(s.tech_output?.raw_indicators?.last_price)"
+              [targetPrice]="parsePriceNum(s.synth_output?.structured_signal?.when_to_sell_target)"
+              [stopLoss]="parsePriceNum(s.synth_output?.structured_signal?.stop_loss)"
+            ></app-tv-chart>
+          </div>
         </div>
+
+        <!-- Interactive Position Sizer & 1-Click Trade Journal Logger -->
+        <app-position-sizer
+          [symbol]="s.symbol"
+          [defaultEntry]="parsePriceNum(s.tech_output?.raw_indicators?.last_price) ?? 0"
+          [defaultStopLoss]="parsePriceNum(s.synth_output?.structured_signal?.stop_loss) ?? 0"
+          [defaultTarget]="parsePriceNum(s.synth_output?.structured_signal?.when_to_sell_target) ?? 0"
+        ></app-position-sizer>
 
         <!-- 4-Quadrant Analysis Grid -->
         <div class="modal-details-grid">
@@ -4221,6 +4243,14 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
         `[4W Projection • Week ${weekNum}]  Est: Rs.${estPrice.toFixed(2)}  |  ${actWord}: Rs.${proj.triggerPrice.toFixed(2)}  |  4W Target: Rs.${proj.targetPrice.toFixed(2)} (${proj.upsidePct >= 0 ? '+' : ''}${proj.upsidePct.toFixed(1)}%)  |  SL: Rs.${proj.stopLoss.toFixed(2)}`
       );
     }
+  }
+
+  parsePriceNum(val: unknown): number | null {
+    if (val === null || val === undefined) return null;
+    if (typeof val === 'number') return Number.isFinite(val) && val > 0 ? val : null;
+    const cleaned = String(val).replace(/Rs\.?|₹|,/gi, '').trim();
+    const num = Number(cleaned);
+    return Number.isFinite(num) && num > 0 ? num : null;
   }
 
   onChartMouseLeave(): void {
