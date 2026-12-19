@@ -30,8 +30,12 @@ MAX_CONCURRENT_TRIGGERS = int(os.getenv("MAX_CONCURRENT_TRIGGERS", "4"))  # dash
 # Dashboard / live quotes / scheduler
 DASHBOARD_HOST = os.getenv("DASHBOARD_HOST", "127.0.0.1")                    # loopback only; set 0.0.0.0 to expose (not advised)
 QUOTE_SOURCES = os.getenv("QUOTE_SOURCES", "kite,yahoo")                     # provider order; yahoo is always the last resort
+QUOTE_POLL_ENABLED = os.getenv("QUOTE_POLL_ENABLED", "1").lower() in ("1", "true", "yes")  # set 0 on API when dedicated worker polls
 QUOTE_POLL_SECONDS = int(os.getenv("QUOTE_POLL_SECONDS", "300"))             # live quote refresh during market hours
 AUTO_SCHEDULE = os.getenv("AUTO_SCHEDULE", "1").lower() in ("1", "true", "yes")  # automatic pre-market refresh + post-close analysis
+AUTO_RETRAIN_ML = os.getenv("AUTO_RETRAIN_ML", "1").lower() in ("1", "true", "yes")  # automated periodic ML walk-forward retrain in worker
+ML_RETRAIN_MAX_AGE_DAYS = int(os.getenv("ML_RETRAIN_MAX_AGE_DAYS", "30"))    # retrain when model artifact is older than N days
+ML_RETRAIN_INITIAL_DELAY_SECONDS = int(os.getenv("ML_RETRAIN_INITIAL_DELAY_SECONDS", "600"))  # wait 10 min after boot before checking ML retrain
 POSTCLOSE_TWO_TIER = os.getenv("POSTCLOSE_TWO_TIER", "0").lower() in ("1", "true", "yes")  # 0 = analyze ALL active stocks in post-close batch
 CATALYST_AUTO_SCAN = os.getenv("CATALYST_AUTO_SCAN", "0").lower() in ("1", "true", "yes")  # scheduled NSE/BSE/PIB catalyst scan
 CATALYST_POLL_SECONDS = int(os.getenv("CATALYST_POLL_SECONDS", "900"))  # 15 min default catalyst polling interval
@@ -53,6 +57,21 @@ def _resolve_cache_db_path(default_path: str) -> str:
     """
     override = os.getenv("STOX_DB_PATH", "").strip()
     if override:
+        try:
+            parent = os.path.dirname(os.path.abspath(override))
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            if not os.path.exists(override) and os.path.exists(default_path):
+                import shutil
+                tmp_path = f"{override}.{os.getpid()}.seed.tmp"
+                shutil.copy2(default_path, tmp_path)
+                if not os.path.exists(override):
+                    os.replace(tmp_path, override)
+                    print(f"[config] Seeded STOX_DB_PATH={override} from {default_path}", file=sys.stderr)
+                else:
+                    os.remove(tmp_path)
+        except Exception:
+            pass
         return override
     if sys.platform.startswith("linux") and os.path.abspath(default_path).startswith("/mnt/"):
         native_dir = os.path.join(os.path.expanduser("~"), ".local", "share", "stox")

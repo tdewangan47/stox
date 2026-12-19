@@ -22,6 +22,9 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
+      - name: Lint Python (fatal errors)
+        run: uvx ruff check --select E9,F63,F7,F82 api ml storage tools agents worker.py config.py dashboard_server.py stox.py
+
       - name: Run backend unit tests
         run: uv run python -m unittest discover tests
 
@@ -49,3 +52,12 @@ jobs:
 
       - name: Run frontend tests
         run: npm test
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t stox:ci .

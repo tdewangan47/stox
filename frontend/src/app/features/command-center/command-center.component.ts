@@ -1,15 +1,32 @@
 /**
- * Today's Command Center: Single-screen daily briefing & data health overview.
- * Surfaces: Data Freshness, Market Pulse (Nifty/Sensex/BankNifty), Verdict Upgrades,
- * Fresh Corporate Catalysts, and Top Daily Movers — all clickable to open stock detail.
+ * Today's Command Center: Executive daily briefing & actionable trading desk.
+ * Surfaces: Quick Actions, Data Health + Universe Posture, Market Pulse,
+ * Top High-Conviction Setups, Verdict Upgrades, Fresh Catalysts, Top Movers & Sector Heatmap.
  */
 
-import { Component, OnInit, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, signal, ChangeDetectionStrategy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import { stocksStore } from '../../core/stores/stocks.store';
 
 interface CommandCenterResponse {
   generated_at: string;
+  market_bulletin?: string | null;
+  verdict_breakdown?: {
+    buy: number;
+    accumulate: number;
+    hold: number;
+    sell: number;
+    total: number;
+  };
+  top_conviction_picks?: Array<{
+    symbol: string;
+    verdict: string;
+    confidence_pct: number | null;
+    price: number | null;
+    as_of_date: string;
+    chart_pattern: string | null;
+  }>;
   data_health: {
     total_active_stocks: number;
     analyzed_today_count: number;
@@ -79,46 +96,103 @@ interface CommandCenterResponse {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="cc-wrap">
+      <!-- Header & Quick Actions -->
       <div class="cc-header">
         <div>
           <h2 class="cc-title">🧭 Today's Command Center</h2>
-          <div class="cc-sub">Single-screen daily briefing — what changed today, fresh catalysts, and data freshness</div>
+          <div class="cc-sub">
+            Actionable daily briefing — market posture, high-conviction setups, verdict shifts &amp; catalysts
+          </div>
         </div>
-        <button type="button" class="cc-refresh-btn" [disabled]="loading()" (click)="load()">
-          {{ loading() ? '⏳ Refreshing…' : '🔄 Refresh Briefing' }}
-        </button>
+        <div class="cc-actions">
+          <button type="button" class="cc-quick-btn" (click)="go('/analyze')">🔬 Quick Analyze</button>
+          <button type="button" class="cc-quick-btn" (click)="go('/table-quick-picks')">🎯 Quick Picks</button>
+          <button type="button" class="cc-quick-btn" (click)="go('/catalysts')">⚡ Catalysts</button>
+          <button type="button" class="cc-refresh-btn" [disabled]="loading()" (click)="load()">
+            {{ loading() ? '⏳ Refreshing…' : '🔄 Refresh' }}
+          </button>
+        </div>
       </div>
 
       @if (error()) {
         <div class="cc-error">⚠️ {{ error() }}</div>
       } @else if (data(); as d) {
-        <!-- 1. Data Health Strip -->
-        <div class="health-grid">
-          <div class="h-card" [class.h-warn]="d.data_health.analyzed_today_count < d.data_health.total_active_stocks * 0.5">
-            <div class="h-label">📊 Analyzed Today</div>
-            <div class="h-val">{{ d.data_health.analyzed_today_count }} / {{ d.data_health.total_active_stocks }}</div>
-            <div class="h-sub">Latest: {{ shortTs(d.data_health.latest_analysis_at) }}</div>
+        <!-- Market Bulletin Strip (if available) -->
+        @if (bulletinText(d); as bText) {
+          <div class="cc-bulletin">
+            <span class="bul-badge">📡 MACRO BRIEF</span>
+            <span class="bul-text">{{ bText }}</span>
           </div>
-          <div class="h-card" [class.h-warn]="d.data_health.quotes_fresh_today === 0">
-            <div class="h-label">💹 Quotes Fresh Today</div>
-            <div class="h-val">{{ d.data_health.quotes_fresh_today }} / {{ d.data_health.quotes_total }}</div>
-            <div class="h-sub">Latest: {{ shortTs(d.data_health.latest_quote_at) }}</div>
+        }
+
+        <!-- 1. KPI & Universe Posture Strip -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">📊 Analysis Coverage</span>
+              <span class="kpi-pct">{{ coveragePct(d) }}%</span>
+            </div>
+            <div class="kpi-val">{{ d.data_health.analyzed_today_count }} <span class="kpi-denom">/ {{ d.data_health.total_active_stocks }}</span></div>
+            <div class="kpi-bar"><div class="kpi-bar-fill" [style.width.%]="coveragePct(d)"></div></div>
+            <div class="kpi-sub">Latest: {{ shortTs(d.data_health.latest_analysis_at) }}</div>
           </div>
-          <div class="h-card">
-            <div class="h-label">🔥 Catalyst Filings</div>
-            <div class="h-val">{{ d.data_health.catalyst_count }} tracked</div>
-            <div class="h-sub">Last scan: {{ shortTs(d.data_health.latest_catalyst_at) }}</div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">🎯 Universe Posture</span>
+              @if (d.verdict_breakdown; as vb) {
+                <span class="kpi-pct">{{ vb.total }} rated</span>
+              }
+            </div>
+            @if (d.verdict_breakdown; as vb) {
+              <div class="posture-counts">
+                <span class="p-chip p-buy">BUY {{ vb.buy }}</span>
+                <span class="p-chip p-acc">ACC {{ vb.accumulate }}</span>
+                <span class="p-chip p-hold">HOLD {{ vb.hold }}</span>
+                <span class="p-chip p-sell">SELL {{ vb.sell }}</span>
+              </div>
+              <div class="posture-bar" *ngIf="vb.total > 0">
+                <div class="pb-buy" [style.width.%]="(vb.buy / vb.total) * 100"></div>
+                <div class="pb-acc" [style.width.%]="(vb.accumulate / vb.total) * 100"></div>
+                <div class="pb-hold" [style.width.%]="(vb.hold / vb.total) * 100"></div>
+                <div class="pb-sell" [style.width.%]="(vb.sell / vb.total) * 100"></div>
+              </div>
+            }
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">💹 Live Quotes Fresh</span>
+            </div>
+            <div class="kpi-val">{{ d.data_health.quotes_fresh_today }} <span class="kpi-denom">/ {{ d.data_health.quotes_total }}</span></div>
+            <div class="kpi-sub">Updated: {{ shortTs(d.data_health.latest_quote_at) }}</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">🔥 Corporate Catalysts</span>
+            </div>
+            <div class="kpi-val">{{ d.data_health.catalyst_count }} <span class="kpi-denom">tracked</span></div>
+            <div class="kpi-sub">Last scan: {{ shortTs(d.data_health.latest_catalyst_at) }}</div>
           </div>
         </div>
 
-        <!-- 2. Market Pulse -->
+        <!-- 2. Market Pulse (Indices) -->
         @if (d.market_pulse.nifty_50 || d.market_pulse.sensex || d.market_pulse.bank_nifty) {
           <div class="cc-section">
-            <div class="sec-title">📈 Market Pulse (Nifty 50, Sensex &amp; Bank Nifty)</div>
+            <div class="sec-head-row">
+              <div class="sec-title">📈 Market Pulse</div>
+              @if (d.market_pulse.sector_indices && d.market_pulse.sector_indices.length > 0) {
+                <div class="sec-breadth">
+                  <span class="sb-pill sb-up">▲ {{ d.market_pulse.advancing_sectors ?? 0 }} Sectors Up</span>
+                  <span class="sb-pill sb-dn">▼ {{ d.market_pulse.declining_sectors ?? 0 }} Down</span>
+                </div>
+              }
+            </div>
             <div class="pulse-row">
               @for (idx of [d.market_pulse.nifty_50, d.market_pulse.sensex, d.market_pulse.bank_nifty]; track $index) {
                 @if (idx) {
-                  <div class="pulse-card">
+                  <div class="pulse-card" [class.pulse-up]="(idx.day_change_pct ?? 0) >= 0" [class.pulse-dn]="(idx.day_change_pct ?? 0) < 0">
                     <div class="p-name">{{ idx.index_name }} <span class="p-tkr">{{ idx.ticker }}</span></div>
                     <div class="p-lvl">{{ idx.level !== null ? (idx.level | number:'1.2-2') : '—' }}</div>
                     <div class="p-chg" [class.pos]="(idx.day_change_pct ?? 0) >= 0" [class.neg]="(idx.day_change_pct ?? 0) < 0">
@@ -132,203 +206,273 @@ interface CommandCenterResponse {
           </div>
         }
 
-        <!-- 2b. All Sectoral Indices Status for the Day -->
-        @if (d.market_pulse.sector_indices && d.market_pulse.sector_indices.length > 0) {
+        <!-- 3. Top High-Conviction Setups Today -->
+        @if (d.top_conviction_picks && d.top_conviction_picks.length > 0) {
           <div class="cc-section">
             <div class="sec-head-row">
-              <div class="sec-title">🏭 All Sectoral Indices — Today's Status</div>
-              <div class="sec-breadth">
-                <span class="sb-pill sb-up">▲ {{ d.market_pulse.advancing_sectors ?? 0 }} Advancing</span>
-                <span class="sb-pill sb-dn">▼ {{ d.market_pulse.declining_sectors ?? 0 }} Declining</span>
-              </div>
+              <div class="sec-title">🎯 Top High-Conviction Setups</div>
+              <button type="button" class="link-btn" (click)="go('/table-quick-picks')">View All Picks →</button>
             </div>
-            <div class="sector-idx-grid">
-              @for (s of d.market_pulse.sector_indices; track s.ticker || s.index_name) {
-                <div class="sec-idx-card" [class.sec-pos]="(s.day_change_pct ?? 0) > 0" [class.sec-neg]="(s.day_change_pct ?? 0) < 0">
-                  <div class="sec-idx-top">
-                    <span class="sec-idx-name">{{ s.index_name || s.sector }}</span>
-                    <span class="sec-idx-chg" [class.pos]="(s.day_change_pct ?? 0) >= 0" [class.neg]="(s.day_change_pct ?? 0) < 0">
-                      {{ s.day_change_pct !== null ? ((s.day_change_pct >= 0 ? '+' : '') + s.day_change_pct.toFixed(2) + '%') : '—' }}
-                    </span>
+            <div class="picks-grid">
+              @for (p of d.top_conviction_picks; track p.symbol) {
+                <div class="pick-card" (click)="openStock(p.symbol)">
+                  <div class="pick-top">
+                    <span class="sym-pill">{{ p.symbol }}</span>
+                    <span class="verdict-pill" [class.v-buy]="p.verdict.toUpperCase().includes('BUY')">{{ p.verdict }}</span>
                   </div>
-                  <div class="sec-idx-bot">
-                    <span class="sec-idx-lvl">{{ s.level !== null ? (s.level | number:'1.2-2') : '—' }}</span>
-                    @if (s.date) {
-                      <span class="sec-idx-dt">{{ s.date }}</span>
+                  <div class="pick-mid">
+                    <span class="pick-px">{{ p.price !== null ? ('₹' + (p.price | number:'1.2-2')) : '—' }}</span>
+                    @if (p.confidence_pct !== null) {
+                      <span class="score-pill high-score">{{ p.confidence_pct }}% conf</span>
                     }
                   </div>
+                  @if (p.chart_pattern) {
+                    <div class="pick-pat">📐 {{ p.chart_pattern }}</div>
+                  }
                 </div>
               }
             </div>
           </div>
         }
 
-        <!-- 3. Two-Column Grid: Verdict Changes + Fresh Catalysts -->
-        <div class="cc-two-col">
-          <div class="cc-card">
-            <div class="sec-title">⚡ Verdict Changes Since Previous Snapshot</div>
+        <!-- 4. Actionable Feeds (2-Column: Verdict Shifts & Fresh Catalysts) -->
+        <div class="two-col">
+          <div class="cc-section">
+            <div class="sec-title">🔀 Recent Verdict Shifts ({{ d.verdict_changes.length }})</div>
             @if (d.verdict_changes.length === 0) {
               <div class="empty-msg">No verdict changes detected yet.</div>
             } @else {
-              <div class="list-rows">
-                @for (v of d.verdict_changes; track v.symbol) {
-                  <button type="button" class="list-row" (click)="openStock(v.symbol)">
-                    <span class="lr-sym">{{ v.symbol }}</span>
-                    <span class="lr-delta">
-                      <span class="v-old">{{ v.old_verdict }}</span>
-                      →
-                      <span class="v-new" [class.pos]="v.new_verdict.includes('BUY') || v.new_verdict.includes('ACCUM')" [class.neg]="v.new_verdict.includes('SELL') || v.new_verdict.includes('REDUCE')">
-                        {{ v.new_verdict }}
-                      </span>
+              <div class="list-stack">
+                @for (v of d.verdict_changes.slice(0, 8); track v.symbol + v.as_of_date) {
+                  <div class="list-row clickable" (click)="openStock(v.symbol)">
+                    <span class="sym-pill">{{ v.symbol }}</span>
+                    <span class="shift-flow">
+                      <span class="old-v">{{ v.old_verdict }}</span>
+                      <span class="arrow">→</span>
+                      <span class="new-v">{{ v.new_verdict }}</span>
                     </span>
-                    <span class="lr-meta">{{ v.price ? ('₹' + v.price) : '' }}</span>
-                  </button>
+                    <span class="row-right">
+                      @if (v.price !== null) { ₹{{ v.price | number:'1.1-1' }} }
+                    </span>
+                  </div>
                 }
               </div>
             }
           </div>
 
-          <div class="cc-card">
-            <div class="sec-title">🔥 Latest Corporate Catalysts</div>
+          <div class="cc-section">
+            <div class="sec-head-row">
+              <div class="sec-title">⚡ Fresh Corporate Catalysts ({{ d.fresh_catalysts.length }})</div>
+              <button type="button" class="link-btn" (click)="go('/catalysts')">Radar →</button>
+            </div>
             @if (d.fresh_catalysts.length === 0) {
-              <div class="empty-msg">No catalysts scanned yet. Run Catalyst Scan in Catalyst Radar.</div>
+              <div class="empty-msg">No fresh high-impact filings scanned yet.</div>
             } @else {
-              <div class="list-rows">
-                @for (c of d.fresh_catalysts; track c.symbol + c.title) {
-                  <button type="button" class="list-row list-row--col" (click)="openStock(c.symbol)">
-                    <div class="lr-top">
-                      <span class="lr-sym">{{ c.symbol }}</span>
-                      <span class="cat-badge">{{ c.tier || c.category }}</span>
+              <div class="list-stack">
+                @for (c of d.fresh_catalysts.slice(0, 6); track c.symbol + c.title) {
+                  <div class="cat-row clickable" (click)="openStock(c.symbol)">
+                    <div class="cat-top">
+                      <span class="sym-pill">{{ c.symbol }}</span>
+                      <span class="cat-tier">{{ c.tier || c.category }}</span>
+                      @if (c.total_score !== null) {
+                        <span class="cat-score">Score {{ c.total_score }}</span>
+                      }
                     </div>
-                    <div class="lr-title">{{ c.title }}</div>
-                  </button>
+                    <div class="cat-title">{{ c.title }}</div>
+                  </div>
                 }
               </div>
             }
           </div>
         </div>
 
-        <!-- 4. Top Movers -->
-        <div class="cc-two-col">
-          <div class="cc-card">
-            <div class="sec-title">🚀 Top Gainers (Latest Quotes)</div>
-            <div class="list-rows">
-              @for (m of d.top_gainers; track m.symbol) {
-                <button type="button" class="list-row" (click)="openStock(m.symbol)">
-                  <span class="lr-sym">{{ m.symbol }}</span>
-                  <span class="lr-name">{{ m.name }}</span>
-                  <span class="lr-px">₹{{ m.ltp | number:'1.1-2' }}</span>
-                  <span class="lr-pct pos">+{{ m.change_pct | number:'1.2-2' }}%</span>
-                </button>
-              }
-            </div>
+        <!-- 5. Top Movers (Gainers & Losers) -->
+        <div class="two-col">
+          <div class="cc-section">
+            <div class="sec-title">🚀 Top Gainers Today</div>
+            @if (d.top_gainers.length === 0) {
+              <div class="empty-msg">No live mover data available.</div>
+            } @else {
+              <div class="list-stack">
+                @for (m of d.top_gainers.slice(0, 6); track m.symbol) {
+                  <div class="list-row clickable" (click)="openStock(m.symbol)">
+                    <span class="sym-pill">{{ m.symbol }}</span>
+                    <span class="mover-name">{{ m.name }}</span>
+                    <span class="mover-px">₹{{ m.ltp | number:'1.2-2' }}</span>
+                    <span class="pos mover-chg">+{{ m.change_pct.toFixed(2) }}%</span>
+                  </div>
+                }
+              </div>
+            }
           </div>
 
-          <div class="cc-card">
-            <div class="sec-title">🔻 Top Losers (Latest Quotes)</div>
-            <div class="list-rows">
-              @for (m of d.top_losers; track m.symbol) {
-                <button type="button" class="list-row" (click)="openStock(m.symbol)">
-                  <span class="lr-sym">{{ m.symbol }}</span>
-                  <span class="lr-name">{{ m.name }}</span>
-                  <span class="lr-px">₹{{ m.ltp | number:'1.1-2' }}</span>
-                  <span class="lr-pct neg">{{ m.change_pct | number:'1.2-2' }}%</span>
-                </button>
-              }
-            </div>
+          <div class="cc-section">
+            <div class="sec-title">📉 Top Losers Today</div>
+            @if (d.top_losers.length === 0) {
+              <div class="empty-msg">No live mover data available.</div>
+            } @else {
+              <div class="list-stack">
+                @for (m of d.top_losers.slice(0, 6); track m.symbol) {
+                  <div class="list-row clickable" (click)="openStock(m.symbol)">
+                    <span class="sym-pill">{{ m.symbol }}</span>
+                    <span class="mover-name">{{ m.name }}</span>
+                    <span class="mover-px">₹{{ m.ltp | number:'1.2-2' }}</span>
+                    <span class="neg mover-chg">{{ m.change_pct.toFixed(2) }}%</span>
+                  </div>
+                }
+              </div>
+            }
           </div>
         </div>
+
+        <!-- 6. Collapsible Sectoral Indices Heatmap -->
+        @if (d.market_pulse.sector_indices && d.market_pulse.sector_indices.length > 0) {
+          <div class="cc-section">
+            <div class="sec-head-row">
+              <div class="sec-title">🏭 Sectoral Indices Heatmap ({{ d.market_pulse.sector_indices.length }})</div>
+              <button type="button" class="link-btn" (click)="showSectors.set(!showSectors())">
+                {{ showSectors() ? 'Collapse ▲' : 'Expand ▼' }}
+              </button>
+            </div>
+            @if (showSectors()) {
+              <div class="sector-idx-grid">
+                @for (s of d.market_pulse.sector_indices; track s.ticker || s.index_name) {
+                  <div class="sec-idx-card" [class.sec-pos]="(s.day_change_pct ?? 0) > 0" [class.sec-neg]="(s.day_change_pct ?? 0) < 0">
+                    <div class="sec-idx-top">
+                      <span class="sec-idx-name">{{ s.index_name || s.sector }}</span>
+                      <span class="sec-idx-chg" [class.pos]="(s.day_change_pct ?? 0) >= 0" [class.neg]="(s.day_change_pct ?? 0) < 0">
+                        {{ s.day_change_pct !== null ? ((s.day_change_pct >= 0 ? '+' : '') + s.day_change_pct.toFixed(2) + '%') : '—' }}
+                      </span>
+                    </div>
+                    <div class="sec-idx-bot">
+                      <span class="sec-idx-lvl">{{ s.level !== null ? (s.level | number:'1.2-2') : '—' }}</span>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      } @else if (loading()) {
+        <div class="cc-loading">⏳ Loading today's command center briefing…</div>
       }
     </div>
   `,
   styles: [`
-    .cc-wrap { padding: 12px; width: 100%; max-width: 100%; margin: 0; box-sizing: border-box; }
-    .cc-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
-    .cc-title { margin: 0; font-size: 1.25rem; font-weight: 800; color: #f8fafc; }
-    .cc-sub { font-size: 0.8rem; color: #94a3b8; margin-top: 2px; }
-    .cc-refresh-btn {
-      background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.45);
-      color: #e0f2fe; padding: 7px 14px; border-radius: 9px; font-weight: 700; font-size: 0.8rem; cursor: pointer;
+    .cc-wrap { padding: 16px 20px; max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .cc-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .cc-title { margin: 0; font-size: 20px; font-weight: 700; color: var(--text-main); }
+    .cc-sub { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+    .cc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .cc-quick-btn, .cc-refresh-btn {
+      padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+      background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border-card);
     }
-    .cc-refresh-btn:hover:not(:disabled) { background: rgba(56, 189, 248, 0.28); }
-    .cc-error { padding: 12px 16px; border-radius: 10px; background: rgba(244, 63, 94, 0.14); border: 1px solid #f43f5e; color: #fda4af; }
-    .health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .h-card { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px; padding: 12px 14px; }
-    .h-card.h-warn { border-color: #f59e0b; background: rgba(245, 158, 11, 0.08); }
-    .h-label { font-size: 0.74rem; color: #94a3b8; font-weight: 600; }
-    .h-val { font-size: 1.15rem; font-weight: 800; color: #f8fafc; font-family: 'JetBrains Mono', monospace; margin: 3px 0; }
-    .h-sub { font-size: 0.7rem; color: #64748b; }
-    .cc-section, .cc-card { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
-    .sec-title { font-size: 0.88rem; font-weight: 700; color: #7dd3fc; margin-bottom: 10px; }
-    .pulse-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
-    .pulse-card { background: rgba(30, 41, 59, 0.65); border: 1px solid rgba(148, 163, 184, 0.16); border-radius: 10px; padding: 10px 12px; }
-    .p-name { font-size: 0.8rem; font-weight: 700; color: #e2e8f0; }
-    .p-tkr { font-size: 0.68rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace; }
-    .p-lvl { font-size: 1.15rem; font-weight: 800; color: #f8fafc; font-family: 'JetBrains Mono', monospace; margin: 2px 0; }
-    .p-chg { font-size: 0.78rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
-    .p-dt { font-size: 0.68rem; color: #94a3b8; font-weight: 400; }
-    .sec-head-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .cc-refresh-btn { background: rgba(3, 105, 161, 0.14); color: var(--accent-blue); border-color: rgba(3, 105, 161, 0.35); }
+    .cc-bulletin {
+      display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px;
+      background: var(--bg-card); border: 1px solid var(--border-card); font-size: 13px; color: var(--text-main);
+    }
+    .bul-badge { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(3,105,161,0.14); color: var(--accent-blue); white-space: nowrap; }
+    .bul-text { line-height: 1.45; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    .kpi-card {
+      background: var(--bg-card); border: 1px solid var(--border-card); border-radius: 12px;
+      padding: 14px 16px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .kpi-top { display: flex; justify-content: space-between; align-items: center; }
+    .kpi-label { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .kpi-pct { font-size: 11.5px; font-weight: 700; color: var(--accent-blue); }
+    .kpi-val { font-size: 22px; font-weight: 700; color: var(--text-main); line-height: 1.2; }
+    .kpi-denom { font-size: 13px; font-weight: 500; color: var(--text-muted); }
+    .kpi-sub { font-size: 11.5px; color: var(--text-muted); }
+    .kpi-bar { height: 5px; border-radius: 999px; background: rgba(148,163,184,0.2); overflow: hidden; }
+    .kpi-bar-fill { height: 100%; background: var(--accent-green); border-radius: 999px; }
+    .posture-counts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+    .p-chip { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; }
+    .p-buy { background: rgba(16,185,129,0.16); color: var(--accent-green); }
+    .p-acc { background: rgba(56,189,248,0.16); color: var(--accent-blue); }
+    .p-hold { background: rgba(245,158,11,0.16); color: var(--accent-amber); }
+    .p-sell { background: rgba(239,68,68,0.16); color: var(--accent-red); }
+    .posture-bar { display: flex; height: 6px; border-radius: 999px; overflow: hidden; margin-top: 4px; background: rgba(148,163,184,0.2); }
+    .pb-buy { background: var(--accent-green); }
+    .pb-acc { background: var(--accent-blue); }
+    .pb-hold { background: var(--accent-amber); }
+    .pb-sell { background: var(--accent-red); }
+    .cc-section {
+      background: var(--bg-card); border: 1px solid var(--border-card); border-radius: 12px; padding: 14px 16px;
+    }
+    .sec-head-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; }
+    .sec-title { font-size: 14px; font-weight: 700; color: var(--text-main); margin-bottom: 10px; }
     .sec-head-row .sec-title { margin-bottom: 0; }
-    .sec-breadth { display: inline-flex; gap: 6px; align-items: center; }
-    .sb-pill { font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
-    .sb-up { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.35); }
-    .sb-dn { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
-    .sector-idx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 8px; }
-    .sec-idx-card {
-      background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(148, 163, 184, 0.18);
-      border-left: 3px solid #64748b; border-radius: 9px; padding: 9px 11px;
-      display: flex; flex-direction: column; gap: 4px;
+    .link-btn { background: transparent; border: none; color: var(--accent-blue); font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 6px; }
+    .pulse-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .pulse-card {
+      padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border-card);
+      background: rgba(148,163,184,0.06);
     }
-    .sec-idx-card.sec-pos { border-left-color: #10b981; background: rgba(16, 185, 129, 0.06); }
-    .sec-idx-card.sec-neg { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.06); }
-    .sec-idx-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-    .sec-idx-name { font-size: 0.76rem; font-weight: 700; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sec-idx-chg { font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; font-weight: 800; white-space: nowrap; }
-    .sec-idx-bot { display: flex; justify-content: space-between; align-items: center; font-size: 0.69rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace; }
-    .sec-idx-dt { color: #64748b; font-size: 0.65rem; }
-    :host-context([data-theme='light']) .sec-idx-card { background: #ffffff; border-color: #e2e8f0; }
-    :host-context([data-theme='light']) .sec-idx-card.sec-pos { background: #f0fdf4; border-left-color: #059669; }
-    :host-context([data-theme='light']) .sec-idx-card.sec-neg { background: #fef2f2; border-left-color: #dc2626; }
-    :host-context([data-theme='light']) .sec-idx-name { color: #0f172a; }
-    .cc-two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
-    .list-rows { display: flex; flex-direction: column; gap: 6px; }
+    .pulse-up { border-left: 3px solid var(--accent-green); }
+    .pulse-dn { border-left: 3px solid var(--accent-red); }
+    .p-name { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+    .p-tkr { font-size: 10.5px; opacity: 0.7; }
+    .p-lvl { font-size: 19px; font-weight: 700; color: var(--text-main); margin: 3px 0; }
+    .p-chg { font-size: 12.5px; font-weight: 700; }
+    .p-dt { font-size: 11px; font-weight: 400; color: var(--text-muted); }
+    .picks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+    .pick-card {
+      padding: 12px; border-radius: 10px; border: 1px solid var(--border-card);
+      background: rgba(148,163,184,0.06); cursor: pointer; display: flex; flex-direction: column; gap: 8px;
+      transition: border-color 0.15s, transform 0.15s;
+    }
+    .pick-card:hover { border-color: var(--accent-blue); transform: translateY(-1px); }
+    .pick-top, .pick-mid { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .pick-px { font-size: 14px; font-weight: 700; color: var(--text-main); }
+    .pick-pat { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+    .list-stack { display: flex; flex-direction: column; gap: 6px; }
     .list-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left;
-      background: rgba(30, 41, 59, 0.55); border: 1px solid rgba(148, 163, 184, 0.14); border-radius: 8px;
-      padding: 8px 10px; cursor: pointer; color: #e2e8f0; font-size: 0.78rem;
+      display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px;
+      background: rgba(148,163,184,0.06); font-size: 12.5px;
     }
-    .list-row:hover { border-color: rgba(56, 189, 248, 0.5); background: rgba(56, 189, 248, 0.1); }
-    .list-row--col { flex-direction: column; align-items: flex-start; gap: 4px; }
-    .lr-top { display: flex; justify-content: space-between; width: 100%; align-items: center; }
-    .lr-sym { font-family: 'JetBrains Mono', monospace; font-weight: 800; color: #38bdf8; min-width: 90px; }
-    .lr-name { flex: 1; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .lr-title { font-size: 0.76rem; color: #cbd5e1; line-height: 1.3; }
-    .lr-delta { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
-    .v-old { color: #94a3b8; }
-    .lr-px, .lr-pct, .lr-meta { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
-    .cat-badge { font-size: 0.66rem; padding: 1px 7px; border-radius: 999px; background: rgba(245, 158, 11, 0.18); color: #fbbf24; font-weight: 700; }
-    .empty-msg { font-size: 0.78rem; color: #64748b; padding: 8px 0; }
-    .pos { color: #34d399 !important; }
-    .neg { color: #fb7185 !important; }
-    :host-context([data-theme='light']) .cc-title,
-    :host-context([data-theme='light']) .h-val,
-    :host-context([data-theme='light']) .p-lvl,
-    :host-context([data-theme='light']) .p-name { color: #0f172a; }
-    :host-context([data-theme='light']) .h-card,
-    :host-context([data-theme='light']) .cc-section,
-    :host-context([data-theme='light']) .cc-card { background: #ffffff; border-color: #cbd5e1; }
-    :host-context([data-theme='light']) .pulse-card,
-    :host-context([data-theme='light']) .list-row { background: #f8fafc; border-color: #e2e8f0; color: #0f172a; }
-    :host-context([data-theme='light']) .lr-title { color: #334155; }
-  `],
+    .clickable { cursor: pointer; transition: background 0.15s; }
+    .clickable:hover { background: rgba(56,189,248,0.1); }
+    .shift-flow { flex: 1; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+    .old-v { color: var(--text-muted); font-size: 11.5px; }
+    .new-v { color: var(--accent-green); }
+    .row-right { font-weight: 600; color: var(--text-main); }
+    .cat-row { padding: 8px 10px; border-radius: 8px; background: rgba(148,163,184,0.06); display: flex; flex-direction: column; gap: 4px; }
+    .cat-top { display: flex; align-items: center; gap: 8px; }
+    .cat-tier { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: rgba(245,158,11,0.16); color: var(--accent-amber); }
+    .cat-score { margin-left: auto; font-size: 11px; font-weight: 700; color: var(--accent-blue); }
+    .cat-title { font-size: 12px; color: var(--text-main); line-height: 1.35; }
+    .mover-name { flex: 1; font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mover-px { font-weight: 600; color: var(--text-main); }
+    .mover-chg { font-weight: 700; min-width: 60px; text-align: right; }
+    .pos { color: var(--accent-green); }
+    .neg { color: var(--accent-red); }
+    .sec-breadth { display: flex; gap: 6px; }
+    .sb-pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+    .sb-up { background: rgba(16,185,129,0.14); color: var(--accent-green); }
+    .sb-dn { background: rgba(239,68,68,0.14); color: var(--accent-red); }
+    .sector-idx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; margin-top: 6px; }
+    .sec-idx-card { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-card); background: rgba(148,163,184,0.06); }
+    .sec-pos { border-left: 3px solid var(--accent-green); }
+    .sec-neg { border-left: 3px solid var(--accent-red); }
+    .sec-idx-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-main); }
+    .sec-idx-bot { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+    .empty-msg, .cc-loading { font-size: 13px; color: var(--text-muted); padding: 12px 4px; }
+    .cc-error { padding: 12px 16px; border-radius: 10px; background: rgba(239,68,68,0.12); color: var(--accent-red); font-size: 13px; }
+  `]
 })
 export class CommandCenterComponent implements OnInit {
+  private router = inject(Router);
+  data = signal<CommandCenterResponse | null>(null);
   loading = signal(false);
   error = signal<string | null>(null);
-  data = signal<CommandCenterResponse | null>(null);
+  showSectors = signal(true);
 
   ngOnInit(): void {
-    void this.load();
+    this.load();
   }
 
   async load(): Promise<void> {
@@ -337,20 +481,43 @@ export class CommandCenterComponent implements OnInit {
     try {
       const resp = await fetch('/api/command-center');
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      this.data.set((await resp.json()) as CommandCenterResponse);
+      const json = (await resp.json()) as CommandCenterResponse;
+      this.data.set(json);
     } catch (e: any) {
-      this.error.set(e?.message || 'Failed to load Command Center');
+      this.error.set(e?.message || 'Failed to load command center');
     } finally {
       this.loading.set(false);
     }
+  }
+
+  bulletinText(d: CommandCenterResponse): string | null {
+    const b: any = d.market_bulletin;
+    if (!b) return null;
+    if (typeof b === 'string') return b.trim() || null;
+    if (typeof b === 'object') {
+      const summary = String(b.macro_summary || b.summary || '').trim();
+      const sent = String(b.sentiment_label || '').trim();
+      return sent && summary ? `[${sent}] ${summary}` : (summary || null);
+    }
+    return null;
+  }
+
+  coveragePct(d: CommandCenterResponse): number {
+    const total = d.data_health.total_active_stocks || 0;
+    if (!total) return 0;
+    return Math.min(100, Math.round((d.data_health.analyzed_today_count / total) * 100));
+  }
+
+  shortTs(ts: string | null): string {
+    if (!ts) return '—';
+    return ts.replace('T', ' ').slice(0, 16);
   }
 
   openStock(symbol: string): void {
     stocksStore.selectSymbol(symbol);
   }
 
-  shortTs(ts: string | null): string {
-    if (!ts) return 'Never';
-    return String(ts).replace('T', ' ').slice(0, 16);
+  go(path: string): void {
+    void this.router.navigate([path]);
   }
 }

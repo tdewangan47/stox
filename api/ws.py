@@ -84,12 +84,20 @@ async def websocket_endpoint(websocket: WebSocket):
 
         if all([cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine]):
             from api.services import get_all_stock_data
-            snapshot = get_all_stock_data(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine)
-            await websocket.send_json({
+            snapshot = await asyncio.to_thread(
+                get_all_stock_data,
+                cache_mgr,
+                queue_mgr,
+                hist_engine,
+                tech_engine,
+                events_engine,
+                summary_only=True,
+            )
+            await websocket.send_text(safe_json_dumps({
                 "type": "snapshot",
                 "data": snapshot,
                 "timestamp": datetime.now().isoformat()
-            })
+            }))
     except Exception as e:
         print(f"⚠️ [WebSocket] Error sending snapshot: {e}", flush=True)
 

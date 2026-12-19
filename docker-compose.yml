@@ -1,11 +1,29 @@
 services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    mem_limit: 96m
+    cpus: 0.25
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
   api:
+    image: stox:local
     build: .
     ports:
       - "127.0.0.1:8765:8765"
+    mem_limit: 768m
+    cpus: 1.5
     environment:
       DASHBOARD_HOST: "0.0.0.0"
       AUTO_SCHEDULE: "0"
+      QUOTE_POLL_ENABLED: "0"
+      REDIS_URL: "redis://redis:6379/0"
+      STOX_DB_PATH: "/app/db/cache.db"
       PYTHONUNBUFFERED: "1"
     env_file:
       - path: .env
@@ -13,13 +31,33 @@ services:
     volumes:
       - ./storage:/app/storage
       - ./logs:/app/logs
+      - stox_cache_db:/app/db
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     restart: unless-stopped
 
   worker:
+    image: stox:local
     build: .
     command: ["python", "worker.py"]
+    mem_limit: 1536m
+    cpus: 1.0
     environment:
       AUTO_SCHEDULE: "1"
+      QUOTE_POLL_ENABLED: "1"
+      AUTO_RETRAIN_ML: "1"
+      ML_RETRAIN_INITIAL_DELAY_SECONDS: "600"
+      MAX_SYMBOL_WORKERS: "1"
+      MAX_PARALLEL_WORKERS: "1"
+      REDIS_URL: "redis://redis:6379/0"
+      STOX_DB_PATH: "/app/db/cache.db"
       PYTHONUNBUFFERED: "1"
     env_file:
       - path: .env
@@ -27,4 +65,11 @@ services:
     volumes:
       - ./storage:/app/storage
       - ./logs:/app/logs
+      - stox_cache_db:/app/db
+    depends_on:
+      redis:
+        condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  stox_cache_db:

@@ -57,16 +57,37 @@ class CacheManager:
         return open_db(self.db_path)
 
     def _init_db(self):
-        """Initializes tables for incremental storage."""
-        with self._get_connection() as conn:
-            # WAL is unsafe on WSL /mnt/* (9P) mounts due to missing mmap locking; use DELETE there
-            _jmode = "DELETE" if os.path.abspath(self.db_path).startswith("/mnt/") else "WAL"
-            try:
-                conn.execute(f"PRAGMA journal_mode={_jmode}").fetchall()
-            except sqlite3.OperationalError:
-                pass
+        """Initializes tables for incremental storage, self-healing if cache.db is malformed."""
+        def _setup():
+            with self._get_connection() as conn:
+                # WAL is unsafe on WSL /mnt/* (9P) mounts due to missing mmap locking; use DELETE there
+                _jmode = "DELETE" if os.path.abspath(self.db_path).startswith("/mnt/") else "WAL"
+                try:
+                    conn.execute(f"PRAGMA journal_mode={_jmode}").fetchall()
+                except sqlite3.OperationalError:
+                    pass
+                init_schema(conn)
 
-            init_schema(conn)
+        try:
+            _setup()
+        except sqlite3.DatabaseError as exc:
+            if "malformed" not in str(exc).lower() and "not a database" not in str(exc).lower():
+                raise
+            # Quarantine corrupt ephemeral cache.db + stale WAL/SHM and recreate cleanly
+            ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+            try:
+                if os.path.exists(self.db_path):
+                    os.replace(self.db_path, f"{self.db_path}.corrupt.{ts}")
+            except OSError:
+                pass
+            for suffix in ("-wal", "-shm"):
+                try:
+                    if os.path.exists(self.db_path + suffix):
+                        os.remove(self.db_path + suffix)
+                except OSError:
+                    pass
+            print(f"⚠️ [CacheManager] Quarantined malformed cache.db and recreating clean DB", flush=True)
+            _setup()
 
     # --- Shared Market Bulletin API ---
     def get_latest_market_bulletin(self) -> Optional[Dict[str, Any]]:

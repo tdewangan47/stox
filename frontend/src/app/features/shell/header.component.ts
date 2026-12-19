@@ -12,6 +12,7 @@ import { ApiService } from '../../core/services/api.service';
 export type AppView =
   | 'command-center'
   | 'watchlist'
+  | 'analyze'
   | 'screener'
   | 'swing5d'
   | 'table-triggers'
@@ -61,6 +62,16 @@ export type AppView =
         >
           <span>📋</span> Stocks
           <span class="nav-badge" *ngIf="totalStocksCount() > 0">{{ totalStocksCount() }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="header-btn"
+          [class.active-menu]="activeView === 'analyze'"
+          (click)="switchView('analyze'); closeMenu()"
+          title="Analyze any NSE stock without adding it to your catalog"
+        >
+          <span>🔬</span> Quick Analyze
         </button>
 
         <!-- More Views Dropdown -->
@@ -162,6 +173,9 @@ export type AppView =
             <div class="dropdown-group-label">Portfolio &amp; Discovery</div>
             <button type="button" class="dropdown-item" (click)="openPortfolio.emit(); closeMenu()">
               <span>💼</span> My Portfolio
+            </button>
+            <button type="button" class="dropdown-item" (click)="openKiteSession.emit(); closeMenu()">
+              <span>🔑</span> Kite Session (Read-Only)
             </button>
             <button type="button" class="dropdown-item" (click)="switchView('journal'); closeMenu()">
               <span>📓</span> Trade Journal
@@ -286,11 +300,34 @@ export type AppView =
           </ng-template>
         </div>
 
-        <!-- Theme Toggle pinned on the far right -->
-        <button class="header-btn btn-theme" (click)="toggleTheme()" title="Switch between Light and Dark mode">
-          <span>{{ theme() === 'light' ? '🌙' : '☀️' }}</span>
-          <span>{{ theme() === 'light' ? 'Dark' : 'Light' }}</span>
-        </button>
+        <!-- Theme Picker Dropdown pinned on the far right -->
+        <div class="menu-dropdown">
+          <button
+            type="button"
+            class="header-btn btn-theme menu-trigger"
+            [class.active-menu]="openMenu() === 'theme'"
+            (click)="toggleMenu('theme', $event)"
+            title="Choose Dark or Light theme preset"
+          >
+            <span>{{ activeThemeOption().icon }}</span>
+            <span>{{ activeThemeOption().label }}</span>
+            <span class="caret">▾</span>
+          </button>
+          <div class="dropdown-panel dropdown-panel-right" *ngIf="openMenu() === 'theme'">
+            <div class="dropdown-group-label">Appearance &amp; Eye Comfort</div>
+            <button
+              type="button"
+              class="dropdown-item"
+              *ngFor="let opt of themeOptions"
+              [class.active-item]="theme() === opt.id"
+              (click)="selectTheme(opt.id); closeMenu()"
+            >
+              <span class="theme-swatch" [style.background]="opt.swatch"></span>
+              <span>{{ opt.icon }} {{ opt.label }}</span>
+              <span class="nav-badge" *ngIf="theme() === opt.id">ACTIVE</span>
+            </button>
+          </div>
+        </div>
       </div>
     </header>
   `,
@@ -595,10 +632,19 @@ export type AppView =
       color: #7dd3fc;
     }
 
+    .theme-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
     :host-context([data-theme='light']) .dropdown-panel {
-      background: #ffffff;
-      border-color: #cbd5e1;
-      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.15);
+      background: var(--bg-card, #f4f2ec);
+      border-color: var(--border-card, rgba(41, 37, 36, 0.14));
+      box-shadow: 0 14px 30px rgba(41, 37, 36, 0.14);
     }
 
     :host-context([data-theme='light']) .dropdown-item {
@@ -642,15 +688,25 @@ export class HeaderComponent implements OnInit {
   @Input()  activeView: AppView = 'watchlist';
   @Output() viewChange = new EventEmitter<AppView>();
   @Output() openPortfolio = new EventEmitter<void>();
+  @Output() openKiteSession = new EventEmitter<void>();
 
   constructor(public appStore: AppStore, private elRef: ElementRef) {
     this.applyTheme(this.theme());
   }
 
+  readonly themeOptions: Array<{ id: string; label: string; icon: string; swatch: string }> = [
+    { id: 'dark', label: 'Dark', icon: '🌙', swatch: '#0f172a' },
+    { id: 'light-nse', label: 'NSE Calm Blue', icon: '🔷', swatch: '#dce6f4' },
+    { id: 'light', label: 'Warm Paper', icon: '📄', swatch: '#eae8e1' },
+    { id: 'light-sage', label: 'Soft Sage', icon: '🌿', swatch: '#dce6de' },
+    { id: 'light-mist', label: 'Cool Mist', icon: '🌫️', swatch: '#dde4ee' },
+    { id: 'light-sepia', label: 'Sepia Sand', icon: '📜', swatch: '#e6dcc8' },
+  ];
+
   currentUniverse = stocksStore.activeUniverse;
   totalStocksCount = () => stocksStore.stocks().length;
-  theme = signal<'dark' | 'light'>(HeaderComponent.readStoredTheme());
-  openMenu = signal<'views' | 'tables' | 'tools' | 'reports' | 'alerts' | null>(null);
+  theme = signal<string>(HeaderComponent.readStoredTheme());
+  openMenu = signal<'views' | 'tables' | 'tools' | 'reports' | 'alerts' | 'theme' | null>(null);
   autoAlerts = signal<Array<{
     id: string;
     symbol: string;
@@ -664,7 +720,7 @@ export class HeaderComponent implements OnInit {
   notifPermission = signal<string>(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
   private alertsTimer: any;
 
-  toggleMenu(menu: 'views' | 'tables' | 'tools' | 'reports' | 'alerts', event: Event): void {
+  toggleMenu(menu: 'views' | 'tables' | 'tools' | 'reports' | 'alerts' | 'theme', event: Event): void {
     event.stopPropagation();
     this.openMenu.set(this.openMenu() === menu ? null : menu);
   }
@@ -745,27 +801,43 @@ export class HeaderComponent implements OnInit {
     }
   }
 
-  private static readStoredTheme(): 'dark' | 'light' {
+  private static readStoredTheme(): string {
     try {
-      return localStorage.getItem('stox_theme') === 'light' ? 'light' : 'dark';
+      const val = localStorage.getItem('stox_theme') || 'dark';
+      return ['dark', 'light-nse', 'light', 'light-sage', 'light-mist', 'light-sepia'].includes(val) ? val : 'dark';
     } catch {
       return 'dark';
     }
   }
 
-  private applyTheme(mode: 'dark' | 'light'): void {
+  activeThemeOption() {
+    const cur = this.theme();
+    return this.themeOptions.find(o => o.id === cur) || this.themeOptions[0];
+  }
+
+  private applyTheme(mode: string): void {
     try {
-      document.documentElement.setAttribute('data-theme', mode);
+      if (mode === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        document.documentElement.removeAttribute('data-light-variant');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+        const variant = mode.startsWith('light-') ? mode.slice(6) : 'paper';
+        document.documentElement.setAttribute('data-light-variant', variant);
+      }
     } catch {}
   }
 
-  toggleTheme(): void {
-    const next: 'dark' | 'light' = this.theme() === 'light' ? 'dark' : 'light';
+  selectTheme(next: string): void {
     this.theme.set(next);
     this.applyTheme(next);
     try {
       localStorage.setItem('stox_theme', next);
     } catch {}
+  }
+
+  toggleTheme(): void {
+    this.selectTheme(this.theme() === 'dark' ? 'light-nse' : 'dark');
   }
 
   get status() { return this.appStore.status(); }

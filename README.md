@@ -141,12 +141,7 @@ Run `crontab -e` and add (replace `/path/to/stox-main` with your repo path):
 
 ## 🔧 Optional Setup
 
-### 1. Valkey Queue via Docker (Recommended; auto-falls back to SQLite)
-```bash
-docker run -d --name stox-valkey --restart unless-stopped -p 127.0.0.1:6379:6379 -v stox-valkey-data:/data valkey/valkey:8-alpine valkey-server --appendonly yes
-```
-
-### 2. Zerodha Kite Connect (Read-Only Quotes & Holdings)
+### Zerodha Kite Connect (Read-Only Quotes & Holdings)
 1. Create an app at [developers.kite.trade](https://developers.kite.trade/) with Redirect URL `http://127.0.0.1:8765`.
 2. Install `kiteconnect` in `.venv` and set `KITE_API_KEY` and `KITE_API_SECRET` as environment variables.
 3. Refresh the daily access token each morning (expires ~06:00 IST):
@@ -168,7 +163,6 @@ docker run -d --name stox-valkey --restart unless-stopped -p 127.0.0.1:6379:6379
 | `QUOTE_SOURCES` | `kite,yahoo` | Quote provider priority (`yahoo` is final fallback) |
 | `QUOTE_POLL_SECONDS` | `300` | Live quote polling interval during market hours |
 | `DASHBOARD_HOST` | `127.0.0.1` | Bind host (loopback recommended) |
-| `VALKEY_HOST` / `VALKEY_PORT` | `127.0.0.1` / `6379` | Optional Valkey queue connection |
 | `KITE_API_KEY` / `KITE_API_SECRET` | *(unset)* | Optional Zerodha Kite Connect credentials (read-only) |
 
 ---

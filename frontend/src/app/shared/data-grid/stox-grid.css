@@ -1319,7 +1319,70 @@ app-stox-grid {
 }
 
 [data-theme='light'] .stox-sym-sub {
-  color: #475569;
+  color: #6b655e;
+}
+
+/* ---- Warm Paper / Multi-Preset Light Mode Harmonization ---- */
+[data-theme='light'] .stox-banner-card {
+  background: var(--bg-card, #f4f2ec);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.12));
+  color: var(--text-main, #292524);
+  box-shadow: 0 2px 6px rgba(41, 37, 36, 0.04);
+}
+[data-theme='light'] .stox-banner-card--emerald {
+  background: var(--bg-card, #eff3ee);
+  border-color: rgba(6, 95, 70, 0.24);
+}
+[data-theme='light'] .stox-banner-heading {
+  color: var(--text-main, #292524);
+}
+[data-theme='light'] .stox-banner-sub {
+  color: var(--text-muted, #57534e);
+}
+[data-theme='light'] .stox-banner-toggle,
+[data-theme='light'] .stox-banner-select {
+  background: var(--bg-surface, #efede6);
+  color: var(--text-main, #292524);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.16));
+}
+[data-theme='light'] .stox-grid-wrap,
+[data-theme='light'] .stox-grid-scroll,
+[data-theme='light'] .stox-grid-table {
+  background: var(--bg-card, #f4f2ec);
+  color: var(--text-main, #292524);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.11));
+}
+[data-theme='light'] .stox-grid-table thead th {
+  background: var(--bg-surface, #e7e4dc);
+  color: var(--text-secondary, #44403c);
+  border-bottom-color: var(--border-card, rgba(41, 37, 36, 0.14));
+}
+[data-theme='light'] .stox-grid-table tbody tr {
+  background: var(--bg-card, #f4f2ec);
+  border-bottom-color: var(--border-card, rgba(41, 37, 36, 0.08));
+}
+[data-theme='light'] .stox-grid-table tbody tr:nth-child(even) {
+  background: var(--bg-surface, #efede6);
+}
+[data-theme='light'] .stox-grid-table tbody tr:hover {
+  background: rgba(7, 89, 133, 0.08);
+}
+[data-theme='light'] .stox-filter-bar,
+[data-theme='light'] .stox-filter-select,
+[data-theme='light'] .stox-filter-search {
+  background: var(--bg-surface, #efede6);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.15));
+  color: var(--text-main, #292524);
+}
+[data-theme='light'] .stox-filter-pill {
+  background: var(--bg-surface, #efede6);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.14));
+  color: var(--text-secondary, #44403c);
+}
+[data-theme='light'] .stox-grid-copy-btn {
+  background: var(--bg-surface, #e7e4dc);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.15));
+  color: var(--text-secondary, #44403c);
 }
 
 /* ---- Centralized Banner Select & Symbol+Sector Cell ---- */
@@ -1357,5 +1420,68 @@ app-stox-grid {
 }
 
 [data-theme='light'] .stox-sym-sub {
-  color: #475569;
+  color: #6b655e;
+}
+
+/* ---- Warm Paper / Multi-Preset Light Mode Harmonization ---- */
+[data-theme='light'] .stox-banner-card {
+  background: var(--bg-card, #f4f2ec);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.12));
+  color: var(--text-main, #292524);
+  box-shadow: 0 2px 6px rgba(41, 37, 36, 0.04);
+}
+[data-theme='light'] .stox-banner-card--emerald {
+  background: var(--bg-card, #eff3ee);
+  border-color: rgba(6, 95, 70, 0.24);
+}
+[data-theme='light'] .stox-banner-heading {
+  color: var(--text-main, #292524);
+}
+[data-theme='light'] .stox-banner-sub {
+  color: var(--text-muted, #57534e);
+}
+[data-theme='light'] .stox-banner-toggle,
+[data-theme='light'] .stox-banner-select {
+  background: var(--bg-surface, #efede6);
+  color: var(--text-main, #292524);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.16));
+}
+[data-theme='light'] .stox-grid-wrap,
+[data-theme='light'] .stox-grid-scroll,
+[data-theme='light'] .stox-grid-table {
+  background: var(--bg-card, #f4f2ec);
+  color: var(--text-main, #292524);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.11));
+}
+[data-theme='light'] .stox-grid-table thead th {
+  background: var(--bg-surface, #e7e4dc);
+  color: var(--text-secondary, #44403c);
+  border-bottom-color: var(--border-card, rgba(41, 37, 36, 0.14));
+}
+[data-theme='light'] .stox-grid-table tbody tr {
+  background: var(--bg-card, #f4f2ec);
+  border-bottom-color: var(--border-card, rgba(41, 37, 36, 0.08));
+}
+[data-theme='light'] .stox-grid-table tbody tr:nth-child(even) {
+  background: var(--bg-surface, #efede6);
+}
+[data-theme='light'] .stox-grid-table tbody tr:hover {
+  background: rgba(7, 89, 133, 0.08);
+}
+[data-theme='light'] .stox-filter-bar,
+[data-theme='light'] .stox-filter-select,
+[data-theme='light'] .stox-filter-search {
+  background: var(--bg-surface, #efede6);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.15));
+  color: var(--text-main, #292524);
+}
+[data-theme='light'] .stox-filter-pill {
+  background: var(--bg-surface, #efede6);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.14));
+  color: var(--text-secondary, #44403c);
+}
+[data-theme='light'] .stox-grid-copy-btn {
+  background: var(--bg-surface, #e7e4dc);
+  border-color: var(--border-card, rgba(41, 37, 36, 0.15));
+  color: var(--text-secondary, #44403c);
 }

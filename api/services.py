@@ -52,6 +52,16 @@ MAX_PATTERN_MEMO = 3000
 _stocks_lock = threading.Lock()
 _stocks_cache = {}
 _stocks_build_locks: Dict[str, threading.Lock] = {}
+_cc_cache: Dict[str, Any] = {"ts": 0.0, "data": None}
+_CC_CACHE_TTL_SECONDS = 20.0
+
+
+def invalidate_stocks_cache() -> None:
+    """Clear in-memory serialized /api/stocks and /api/command-center responses."""
+    with _stocks_lock:
+        _stocks_cache.clear()
+        _cc_cache["ts"] = 0.0
+        _cc_cache["data"] = None
 _pattern_memo: OrderedDict = OrderedDict()  # (symbol, newest candle date) -> detected patterns (bounded LRU)
 _pattern_memo_lock = threading.Lock()
 _symbols_cache: Dict[str, Dict[str, Any]] = {}
@@ -2129,6 +2139,11 @@ def get_command_center_summary(cache_mgr) -> Dict[str, Any]:
       - verdict_changes: stocks whose verdict upgraded/changed vs previous snapshot
       - top_movers: biggest daily % gainers/losers from quotes table
     """
+    now_mono = time.monotonic()
+    with _stocks_lock:
+        if _cc_cache["data"] is not None and (now_mono - _cc_cache["ts"]) < _CC_CACHE_TTL_SECONDS:
+            return _cc_cache["data"]
+
     today_iso = datetime.now().strftime("%Y-%m-%d")
     data_health: Dict[str, Any] = {
         "total_active_stocks": 0,
@@ -2287,12 +2302,75 @@ def get_command_center_summary(cache_mgr) -> Dict[str, Any]:
     except Exception:
         pass
 
-    return {
+    verdict_breakdown: Dict[str, int] = {"buy": 0, "accumulate": 0, "hold": 0, "sell": 0, "total": 0}
+    top_conviction_picks: List[Dict[str, Any]] = []
+    market_bulletin: Optional[str] = None
+    try:
+        raw_bul = cache_mgr.get_latest_market_bulletin()
+        if isinstance(raw_bul, dict):
+            summary = str(raw_bul.get("macro_summary") or "").strip()
+            sent = str(raw_bul.get("sentiment_label") or "").strip()
+            market_bulletin = f"[{sent}] {summary}" if (sent and summary) else (summary or None)
+        elif isinstance(raw_bul, str) and raw_bul.strip():
+            market_bulletin = raw_bul.strip()
+    except Exception:
+        market_bulletin = None
+
+    try:
+        with cache_mgr._get_connection() as conn:
+            cur = conn.cursor()
+            # 6. Latest verdict distribution & top conviction BUY/ACCUMULATE setups
+            latest_rows = cur.execute(
+                """
+                WITH latest AS (
+                    SELECT s.symbol, s.verdict, s.confidence_pct, s.price, s.as_of_date, s.chart_pattern,
+                           ROW_NUMBER() OVER (PARTITION BY s.symbol ORDER BY s.as_of_date DESC, s.id DESC) AS rn
+                    FROM signal_snapshots s
+                    INNER JOIN stocks st ON st.symbol = s.symbol AND st.active = 1
+                )
+                SELECT symbol, verdict, confidence_pct, price, as_of_date, chart_pattern
+                FROM latest
+                WHERE rn = 1
+                ORDER BY confidence_pct DESC
+                """
+            ).fetchall()
+            for sym, verd, conf, px, dt, pat in latest_rows:
+                v_up = str(verd or "").upper()
+                verdict_breakdown["total"] += 1
+                if "BUY" in v_up:
+                    verdict_breakdown["buy"] += 1
+                elif "ACCUMULATE" in v_up:
+                    verdict_breakdown["accumulate"] += 1
+                elif "SELL" in v_up or "AVOID" in v_up:
+                    verdict_breakdown["sell"] += 1
+                else:
+                    verdict_breakdown["hold"] += 1
+
+                if ("BUY" in v_up or "ACCUMULATE" in v_up) and len(top_conviction_picks) < 6:
+                    top_conviction_picks.append({
+                        "symbol": sym,
+                        "verdict": verd,
+                        "confidence_pct": round(float(conf), 1) if conf is not None else None,
+                        "price": round(float(px), 2) if px is not None else None,
+                        "as_of_date": dt,
+                        "chart_pattern": pat,
+                    })
+    except Exception:
+        pass
+
+    result = {
         "generated_at": datetime.now().isoformat(),
         "data_health": data_health,
         "market_pulse": market_pulse,
+        "market_bulletin": market_bulletin,
+        "verdict_breakdown": verdict_breakdown,
+        "top_conviction_picks": top_conviction_picks,
         "fresh_catalysts": fresh_catalysts,
         "verdict_changes": verdict_changes,
         "top_gainers": top_gainers,
         "top_losers": top_losers,
     }
+    with _stocks_lock:
+        _cc_cache["ts"] = time.monotonic()
+        _cc_cache["data"] = result
+    return result

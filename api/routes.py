@@ -67,6 +67,17 @@ def set_managers(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, 
     }
 
 
+def _get_manager(request: Request, name: str) -> Any:
+    """Resolve a runtime dependency from request.app.state first, falling back to _managers."""
+    app = getattr(request, "app", None)
+    state = getattr(app, "state", None) if app is not None else None
+    if state is not None and hasattr(state, name):
+        val = getattr(state, name)
+        if val is not None:
+            return val
+    return _managers.get(name)
+
+
 # ===================================================================================== Routes
 
 async def healthz(request: Request) -> Response:
@@ -81,7 +92,7 @@ async def healthz(request: Request) -> Response:
 async def readyz(request: Request) -> Response:
     """GET /readyz: Readiness probe verifying SQLite connectivity and symbols parquet."""
     sqlite_ok = False
-    cache_mgr = _managers.get("cache_mgr")
+    cache_mgr = _get_manager(request, "cache_mgr")
     if cache_mgr is not None:
         try:
             with cache_mgr._get_connection() as conn:
@@ -106,8 +117,8 @@ async def readyz(request: Request) -> Response:
 async def status(request: Request) -> Response:
     """GET /api/status: Server status, queue, and macro indicators."""
     try:
-        cache_mgr = _managers["cache_mgr"]
-        queue_mgr = _managers["queue_mgr"]
+        cache_mgr = _get_manager(request, "cache_mgr")
+        queue_mgr = _get_manager(request, "queue_mgr")
 
         q_status = queue_mgr.get_queue_status()
         shared_bulletin = cache_mgr.get_latest_market_bulletin()
@@ -363,6 +374,196 @@ async def trigger(request: Request) -> Response:
         return _json_response({"status": "triggered", "symbol": symbol})
     except Exception as e:
         return _json_response({"status": "error", "message": str(e)}, status_code=500)
+
+
+async def analyze_preview(request: Request) -> Response:
+    """POST /api/analyze-preview: Run full multi-agent analysis on any symbol WITHOUT adding it to the catalog."""
+    try:
+        cache_mgr = _get_manager(request, "cache_mgr")
+        queue_mgr = _get_manager(request, "queue_mgr")
+        hist_engine = _get_manager(request, "hist_engine")
+        tech_engine = _get_manager(request, "tech_engine")
+        events_engine = _get_manager(request, "events_engine")
+        get_workflow = _get_manager(request, "get_workflow")
+
+        data = await request.json()
+        symbol = str(data.get("symbol", "")).upper().strip()
+        c_name = str(data.get("name", "")).strip()[:120]
+        c_sec = str(data.get("sector", "")).strip()[:80]
+
+        if not symbol:
+            return _json_response({"status": "error", "message": "Missing symbol"}, status_code=400)
+        if not valid_symbol(symbol):
+            return _json_response({"status": "error", "message": "Invalid symbol"}, status_code=400)
+
+        # Check whether the symbol is already in the catalog (read-only lookup, never mutates catalog)
+        catalog_syms = {str(s.get("symbol", "")).upper() for s in _load_symbols_list(universe="catalog")}
+        in_catalog = symbol in catalog_syms
+
+        if not c_name:
+            for univ in ("catalog", "curated", "midcap250", "all_nse"):
+                for s_item in _load_symbols_list(universe=univ):
+                    if s_item.get("symbol", "").upper() == symbol:
+                        c_name = s_item.get("name", "")
+                        c_sec = c_sec or s_item.get("sector", "")
+                        break
+                if c_name:
+                    break
+
+        with _running_lock:
+            if symbol in _running_symbols:
+                return _json_response({
+                    "status": "already_running",
+                    "symbol": symbol,
+                    "message": f"{symbol} is already being analyzed.",
+                }, status_code=409)
+            if not _trigger_slots.acquire(blocking=False):
+                return _json_response({
+                    "status": "busy",
+                    "symbol": symbol,
+                    "message": f"{MAX_CONCURRENT_TRIGGERS} analyses are already running. Try again shortly.",
+                }, status_code=429)
+            _running_symbols.add(symbol)
+
+        def _run_preview():
+            try:
+                get_workflow().run_analysis(
+                    symbol,
+                    company_name=c_name or symbol,
+                    sector=c_sec or "NSE",
+                    force_refresh=True,
+                )
+                return get_single_stock_data(
+                    symbol, cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine
+                )
+            finally:
+                with _running_lock:
+                    _running_symbols.discard(symbol)
+                _trigger_slots.release()
+
+        payload = await asyncio.to_thread(_run_preview)
+        if not payload:
+            return _json_response({
+                "status": "error",
+                "symbol": symbol,
+                "message": f"Unable to produce analysis for {symbol}. Verify the NSE ticker.",
+            }, status_code=404)
+
+        return _json_response({
+            "status": "ok",
+            "symbol": symbol,
+            "in_catalog": in_catalog,
+            "stock": payload,
+        })
+    except Exception as e:
+        return _json_response({"status": "error", "message": str(e)}, status_code=500)
+
+
+async def kite_status(request: Request) -> Response:
+    """GET /api/kite/status: Non-secret Kite Connect read-only session status."""
+    try:
+        import json as _json
+        from tools.quote_tools import KITE_TOKEN_PATH
+
+        api_key = os.getenv("KITE_API_KEY", "").strip()
+        has_secret = bool(os.getenv("KITE_API_SECRET", "").strip())
+        has_token = False
+        token_created = None
+        token_user = None
+        token_valid_today = False
+
+        if os.path.exists(KITE_TOKEN_PATH):
+            try:
+                with open(KITE_TOKEN_PATH, "r", encoding="utf-8") as fh:
+                    tdata = _json.load(fh)
+                if isinstance(tdata, dict):
+                    has_token = bool(str(tdata.get("access_token", "")).strip())
+                    token_created = tdata.get("created")
+                    token_user = tdata.get("user_id")
+                    if not api_key and tdata.get("api_key"):
+                        api_key = str(tdata["api_key"]).strip()
+                    if has_token and isinstance(token_created, str):
+                        token_valid_today = token_created.startswith(datetime.now().strftime("%Y-%m-%d"))
+            except Exception:
+                pass
+
+        login_url = f"https://kite.zerodha.com/connect/login?api_key={urllib.parse.quote(api_key)}&v=3" if api_key else None
+        return _json_response({
+            "configured": bool(api_key and has_secret),
+            "has_api_key": bool(api_key),
+            "has_api_secret": has_secret,
+            "has_token": has_token,
+            "token_created": token_created,
+            "token_user": token_user,
+            "token_valid_today": token_valid_today,
+            "login_url": login_url,
+            "mode": "READ_ONLY_ADVISORY",
+        })
+    except Exception as e:
+        return _json_response({"error": str(e)}, status_code=500)
+
+
+async def kite_session_exchange(request: Request) -> Response:
+    """POST /api/kite/session: Exchange Zerodha request_token for daily read-only access_token.
+    API secret is read from env (or one-time request body) and is NEVER written to disk or logged.
+    """
+    try:
+        import json as _json
+        from tools.quote_tools import KITE_TOKEN_PATH
+
+        data = await request.json()
+        raw_token = str(data.get("request_token", "")).strip()
+        if not raw_token:
+            return _json_response({"status": "error", "message": "Missing request_token or redirect URL."}, status_code=400)
+
+        # Allow pasting either raw request_token or full Zerodha redirect URL
+        if "request_token=" in raw_token:
+            parsed = urllib.parse.urlparse(raw_token)
+            qs = urllib.parse.parse_qs(parsed.query)
+            raw_token = (qs.get("request_token") or [""])[0].strip()
+        if not raw_token or len(raw_token) > 128:
+            return _json_response({"status": "error", "message": "Could not extract a valid request_token."}, status_code=400)
+
+        api_key = str(data.get("api_key", "")).strip() or os.getenv("KITE_API_KEY", "").strip()
+        api_secret = str(data.get("api_secret", "")).strip() or os.getenv("KITE_API_SECRET", "").strip()
+        if not api_key or not api_secret:
+            return _json_response({
+                "status": "error",
+                "message": "KITE_API_KEY and KITE_API_SECRET are required (set in .env or provide once below).",
+            }, status_code=400)
+
+        def _exchange():
+            from kiteconnect import KiteConnect
+            kite = KiteConnect(api_key=api_key)
+            session = kite.generate_session(raw_token, api_secret=api_secret)
+            access_token = session.get("access_token")
+            if not access_token:
+                raise RuntimeError("Kite did not return an access_token")
+            os.makedirs(os.path.dirname(os.path.abspath(KITE_TOKEN_PATH)), exist_ok=True)
+            tmp_path = f"{KITE_TOKEN_PATH}.{os.getpid()}.tmp"
+            payload = {
+                "access_token": access_token,
+                "api_key": api_key,
+                "user_id": session.get("user_id", ""),
+                "created": datetime.now().isoformat(),
+            }
+            with open(tmp_path, "w", encoding="utf-8") as fh:
+                _json.dump(payload, fh)
+            os.replace(tmp_path, KITE_TOKEN_PATH)
+            return payload["user_id"], payload["created"]
+
+        user_id, created = await asyncio.to_thread(_exchange)
+        return _json_response({
+            "status": "ok",
+            "message": "Kite read-only session activated for today.",
+            "token_user": user_id,
+            "token_created": created,
+            "token_valid_today": True,
+        })
+    except ImportError:
+        return _json_response({"status": "error", "message": "kiteconnect package is not installed."}, status_code=500)
+    except Exception as e:
+        return _json_response({"status": "error", "message": f"Kite session exchange failed: {e}"}, status_code=400)
 
 
 async def add_symbol(request: Request) -> Response:
@@ -1123,6 +1324,9 @@ routes = [
     Route("/api/financial/{ticker}/balance", endpoint=financial_balance, methods=["GET"]),
     Route("/api/financial/{ticker}/cashflow", endpoint=financial_cashflow, methods=["GET"]),
     Route("/api/trigger", endpoint=trigger, methods=["POST"]),
+    Route("/api/analyze-preview", endpoint=analyze_preview, methods=["POST"]),
+    Route("/api/kite/status", endpoint=kite_status, methods=["GET"]),
+    Route("/api/kite/session", endpoint=kite_session_exchange, methods=["POST"]),
     Route("/api/add-symbol", endpoint=add_symbol, methods=["POST"]),
     Route("/api/remove-symbol", endpoint=remove_symbol, methods=["POST"]),
     Route("/api/sector-cycles", endpoint=sector_cycles_get, methods=["GET"]),

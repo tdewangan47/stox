@@ -32,7 +32,7 @@ redirect_null_streams_to_rotating_log(os.path.join(PROJECT_ROOT, "storage", "ser
 
 from config import (
     CACHE_DB_PATH, ENGINE_LABEL, SYMBOLS_PARQUET_PATH, DASHBOARD_HOST,
-    QUOTE_SOURCES, QUOTE_POLL_SECONDS, AUTO_SCHEDULE, MAX_SYMBOL_WORKERS
+    QUOTE_SOURCES, QUOTE_POLL_ENABLED, QUOTE_POLL_SECONDS, AUTO_SCHEDULE, MAX_SYMBOL_WORKERS
 )
 from storage.cache_manager import CacheManager
 from storage.queue_manager import QueueManager
@@ -47,7 +47,7 @@ from tools.scheduler import Scheduler
 from tools import events_bus
 from api.observability import ObservabilityMiddleware
 from api.routes import routes, set_managers
-from api.services import load_active_monitored_symbols
+from api.services import load_active_monitored_symbols, invalidate_stocks_cache
 from api.security import SecurityMiddleware, WebSocketSecurityMiddleware
 from api.ws import websocket_endpoint, manager as ws_manager
 
@@ -100,9 +100,12 @@ async def lifespan(app: Starlette):
     # Enable optional cross-process Redis events bridge (no-op when REDIS_URL is unset)
     events_bus.enable_redis_bridge()
 
-    # Start quote poller
-    quote_poller.start()
-    print(f"📊 [QuotePoller] Started (polls every {QUOTE_POLL_SECONDS}s while market is open)", flush=True)
+    # Start quote poller only when enabled (disable on API when dedicated worker polls)
+    if QUOTE_POLL_ENABLED:
+        quote_poller.start()
+        print(f"📊 [QuotePoller] Started (polls every {QUOTE_POLL_SECONDS}s while market is open)", flush=True)
+    else:
+        print("📊 [QuotePoller] Disabled on API (delegated to worker)", flush=True)
 
     # Start scheduler & market-hours aware macro sentinel if enabled
     if AUTO_SCHEDULE:
@@ -121,8 +124,16 @@ async def lifespan(app: Starlette):
     # Subscribe to events_bus for WebSocket broadcast
     event_loop = asyncio.get_event_loop()
 
+    _CACHE_INVALIDATION_EVENTS = {
+        "analysis_done", "symbol_done", "batch_done",
+        "symbol_added", "symbol_removed", "cache_invalidated",
+    }
+
     def event_handler(event_type: str, payload: dict):
-        """Broadcast events from backend threads to WebSocket clients."""
+        """Broadcast events from backend threads/Redis to WebSocket clients & invalidate stale cache."""
+        if event_type in _CACHE_INVALIDATION_EVENTS:
+            invalidate_stocks_cache()
+
         async def broadcast():
             await ws_manager.broadcast({
                 "type": event_type,
@@ -141,26 +152,12 @@ async def lifespan(app: Starlette):
     # Shutdown
     print("🛑 [Starlette] Shutting down...", flush=True)
     events_bus.disable_redis_bridge()
-    quote_poller.stop()
+    if QUOTE_POLL_ENABLED:
+        quote_poller.stop()
     if _scheduler_instance:
         _scheduler_instance.stop()
     if _sentinel_instance:
         _sentinel_instance.stop()
-
-
-# ===================================================================================== Middleware
-
-
-class HostOnlyMiddleware(BaseHTTPMiddleware):
-    """Return 403 for non-loopback Host headers when DASHBOARD_HOST is loopback."""
-    async def dispatch(self, request: Request, call_next):
-        from tools.web_security import host_header_ok, LOOPBACK_NAMES
-        enforce = DASHBOARD_HOST in LOOPBACK_NAMES
-        if enforce:
-            host = request.headers.get("host", "")
-            if not host_header_ok(host, enforce):
-                return JSONResponse({"error": "Forbidden host"}, status_code=403)
-        return await call_next(request)
 
 
 # ===================================================================================== App Factory
@@ -214,6 +211,16 @@ def create_app() -> Starlette:
         lifespan=lifespan,
         debug=False
     )
+
+    # Populate app.state eagerly so DI works both with and without lifespan
+    app.state.cache_mgr = cache_mgr
+    app.state.queue_mgr = queue_mgr
+    app.state.hist_engine = hist_engine
+    app.state.tech_engine = tech_engine
+    app.state.events_engine = events_engine
+    app.state.quote_service = quote_service
+    app.state.quote_poller = quote_poller
+    app.state.get_workflow = get_workflow
 
     # Add middleware (observability + loopback Host check and POST CSRF/Content-Type guard)
     app.add_middleware(ObservabilityMiddleware)

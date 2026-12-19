@@ -190,83 +190,146 @@ pre code {
 
 /* =====================================================================================
  * Light Mode Theme Overrides (activated via data-theme="light" on <html>)
+ * Eye-friendly Warm Paper / Soft Stone Daylight Palette (zero pure-#fff glare)
  * ===================================================================================== */
 :root[data-theme='light'] {
   color-scheme: light;
-  --bg-dark: #f1f5f9;
-  --bg-card: #ffffff;
-  --border-card: rgba(15, 23, 42, 0.12);
-  --border-glow: rgba(2, 132, 199, 0.35);
-  --accent-blue: #0284c7;
-  --accent-green: #059669;
-  --accent-purple: #7c3aed;
-  --accent-red: #dc2626;
-  --accent-amber: #d97706;
-  --text-main: #0f172a;
-  --text-muted: #475569;
+  --bg-dark: #eae8e1;
+  --bg-card: #f4f2ec;
+  --bg-surface: #e8e5dc;
+  --bg-input: #f8f7f3;
+  --border-card: rgba(41, 37, 36, 0.12);
+  --border-color: rgba(41, 37, 36, 0.13);
+  --border-glow: rgba(3, 105, 161, 0.3);
+  --accent-blue: #075985;
+  --accent-green: #065f46;
+  --accent-purple: #5b21b6;
+  --accent-red: #991b1b;
+  --accent-amber: #92400e;
+  --text-main: #292524;
+  --text-primary: #292524;
+  --text-muted: #57534e;
+  --text-secondary: #44403c;
+}
+
+/* Light Preset: NSE Calm Blue (institutional soft slate-blue daylight) */
+:root[data-theme='light'][data-light-variant='nse'] {
+  --bg-dark: #e6edf6;
+  --bg-card: #f5f8fc;
+  --bg-surface: #dce5f2;
+  --bg-input: #f8fafd;
+  --border-card: rgba(27, 42, 74, 0.13);
+  --border-color: rgba(27, 42, 74, 0.15);
+  --border-glow: rgba(29, 78, 216, 0.28);
+  --accent-blue: #1e40af;
+  --text-main: #1b2a4a;
+  --text-primary: #1b2a4a;
+  --text-secondary: #33476b;
+  --text-muted: #586d8f;
+}
+
+/* Light Preset: Soft Sage (calm botanical daylight) */
+:root[data-theme='light'][data-light-variant='sage'] {
+  --bg-dark: #e2e9e3;
+  --bg-card: #eef3ef;
+  --bg-surface: #dae3dc;
+  --bg-input: #f5f8f5;
+  --border-card: rgba(24, 48, 34, 0.12);
+  --border-color: rgba(24, 48, 34, 0.14);
+  --text-main: #1d2b22;
+  --text-primary: #1d2b22;
+  --text-secondary: #34473b;
+  --text-muted: #52665a;
+}
+
+/* Light Preset: Cool Mist (soft neutral slate daylight) */
+:root[data-theme='light'][data-light-variant='mist'] {
+  --bg-dark: #e2e7ef;
+  --bg-card: #edf1f7;
+  --bg-surface: #d9e0eb;
+  --bg-input: #f4f7fb;
+  --border-card: rgba(30, 41, 59, 0.12);
+  --border-color: rgba(30, 41, 59, 0.14);
+  --text-main: #1e293b;
+  --text-primary: #1e293b;
   --text-secondary: #334155;
+  --text-muted: #526175;
+}
+
+/* Light Preset: Sepia Sand (e-ink warm parchment) */
+:root[data-theme='light'][data-light-variant='sepia'] {
+  --bg-dark: #e8dfd0;
+  --bg-card: #f2ebde;
+  --bg-surface: #dfd4c1;
+  --bg-input: #f7f2e8;
+  --border-card: rgba(56, 42, 26, 0.14);
+  --border-color: rgba(56, 42, 26, 0.16);
+  --text-main: #30261b;
+  --text-primary: #30261b;
+  --text-secondary: #4a3c2c;
+  --text-muted: #695845;
 }
 
 :root[data-theme='light'] body {
-  background-color: #f1f5f9;
-  background-image:
-    radial-gradient(at 10% 10%, rgba(14, 165, 233, 0.08) 0px, transparent 50%),
-    radial-gradient(at 90% 90%, rgba(124, 58, 237, 0.06) 0px, transparent 50%);
-  color: #0f172a;
+  background-color: var(--bg-dark);
+  background-image: none;
+  color: var(--text-main);
+}
+
+:root[data-theme='light'] p {
+  color: #44403c;
 }
 
 :root[data-theme='light'] input,
 :root[data-theme='light'] select,
 :root[data-theme='light'] textarea {
-  background-color: #ffffff;
-  color: #0f172a;
-  border-color: rgba(15, 23, 42, 0.2);
+  background-color: #f8f7f3;
+  color: #292524;
+  border-color: rgba(41, 37, 36, 0.18);
 }
 
 :root[data-theme='light'] select option,
 :root[data-theme='light'] select optgroup {
-  background-color: #ffffff;
-  color: #0f172a;
+  background-color: #f4f2ec;
+  color: #292524;
 }
 
 :root[data-theme='light'] select option:checked {
-  background-color: #e0f2fe;
+  background-color: #dbeafe;
   color: #0369a1;
 }
 
 /* Shell, Header, Ticker & Footer */
 :root[data-theme='light'] .app-container {
-  background-color: #f1f5f9 !important;
-  background-image:
-    radial-gradient(at 10% 10%, rgba(14, 165, 233, 0.08) 0px, transparent 50%),
-    radial-gradient(at 90% 90%, rgba(124, 58, 237, 0.06) 0px, transparent 50%) !important;
+  background-color: var(--bg-dark) !important;
+  background-image: none !important;
 }
 
 :root[data-theme='light'] .ticker-ribbon,
 :root[data-theme='light'] .ticker-bar {
-  background: #e2e8f0 !important;
-  border-bottom-color: rgba(15, 23, 42, 0.1) !important;
-  color: #1e293b !important;
+  background: var(--bg-surface) !important;
+  border-bottom: 1px solid var(--border-card) !important;
+  color: var(--text-main) !important;
 }
 
 :root[data-theme='light'] .top-bar {
-  background: rgba(255, 255, 255, 0.94) !important;
-  border-bottom-color: rgba(15, 23, 42, 0.1) !important;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05) !important;
+  background: var(--bg-card) !important;
+  border-bottom-color: var(--border-card) !important;
+  box-shadow: 0 2px 8px rgba(41, 37, 36, 0.05) !important;
 }
 
 :root[data-theme='light'] .top-bar .title,
 :root[data-theme='light'] .page-title,
 :root[data-theme='light'] .grid-title,
 :root[data-theme='light'] .sidebar-title {
-  color: #0f172a !important;
+  color: var(--text-main) !important;
 }
 
 :root[data-theme='light'] .top-bar .subtitle,
 :root[data-theme='light'] .page-subtitle,
 :root[data-theme='light'] .stock-sector,
 :root[data-theme='light'] .sidebar-name {
-  color: #475569 !important;
+  color: var(--text-muted) !important;
 }
 
 :root[data-theme='light'] .nav-tab,
@@ -274,139 +337,163 @@ pre code {
 :root[data-theme='light'] .filter-tab,
 :root[data-theme='light'] .pill,
 :root[data-theme='light'] .sidebar-filter-chip {
-  background: #f8fafc !important;
-  color: #334155 !important;
-  border-color: rgba(15, 23, 42, 0.14) !important;
+  background: var(--bg-surface) !important;
+  color: var(--text-secondary) !important;
+  border-color: rgba(41, 37, 36, 0.14) !important;
 }
 
 :root[data-theme='light'] .nav-tab:hover,
 :root[data-theme='light'] .header-btn:hover,
 :root[data-theme='light'] .filter-tab:hover,
 :root[data-theme='light'] .pill:hover {
-  background: #e0f2fe !important;
+  background: #e3e8ec !important;
   color: #0369a1 !important;
-  border-color: rgba(2, 132, 199, 0.35) !important;
+  border-color: rgba(3, 105, 161, 0.32) !important;
 }
 
 :root[data-theme='light'] .nav-tab.active,
+:root[data-theme='light'] .header-btn.active-menu,
 :root[data-theme='light'] .filter-tab.active,
 :root[data-theme='light'] .pill.active,
 :root[data-theme='light'] .sidebar-filter-chip.active {
-  background: rgba(2, 132, 199, 0.14) !important;
+  background: rgba(3, 105, 161, 0.12) !important;
   color: #0369a1 !important;
-  border-color: #0284c7 !important;
+  border-color: rgba(3, 105, 161, 0.45) !important;
+}
+
+:root[data-theme='light'] .dropdown-panel {
+  background: var(--bg-card) !important;
+  border-color: rgba(41, 37, 36, 0.14) !important;
+  box-shadow: 0 10px 24px rgba(41, 37, 36, 0.12) !important;
+}
+
+:root[data-theme='light'] .dropdown-item {
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='light'] .dropdown-item:hover {
+  background: var(--bg-surface) !important;
 }
 
 :root[data-theme='light'] .status-badge {
-  background: #f8fafc !important;
-  border-color: rgba(15, 23, 42, 0.12) !important;
-  color: #334155 !important;
+  background: var(--bg-surface) !important;
+  border-color: rgba(41, 37, 36, 0.12) !important;
+  color: var(--text-secondary) !important;
 }
 
 :root[data-theme='light'] .app-footer {
-  background: rgba(255, 255, 255, 0.92) !important;
-  border-top-color: rgba(15, 23, 42, 0.1) !important;
-  color: #475569 !important;
+  background: rgba(244, 242, 236, 0.94) !important;
+  border-top-color: rgba(41, 37, 36, 0.11) !important;
+  color: var(--text-muted) !important;
 }
 
 :root[data-theme='light'] .bulletin-bar,
 :root[data-theme='light'] .catalysts-banner {
-  background: #ffffff !important;
-  border-color: rgba(15, 23, 42, 0.1) !important;
-  color: #1e293b !important;
+  background: var(--bg-card) !important;
+  border-color: rgba(41, 37, 36, 0.11) !important;
+  color: var(--text-main) !important;
 }
 
 /* Sidebar */
 :root[data-theme='light'] .sidebar-watchlist-panel {
-  background: #ffffff !important;
-  border-right-color: rgba(15, 23, 42, 0.1) !important;
+  background: var(--bg-card) !important;
+  border-right-color: rgba(41, 37, 36, 0.11) !important;
 }
 
 :root[data-theme='light'] .sidebar-header {
-  background: #f8fafc !important;
-  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+  background: var(--bg-surface) !important;
+  border-bottom-color: rgba(41, 37, 36, 0.09) !important;
 }
 
 :root[data-theme='light'] .sidebar-search-input {
-  background: #ffffff !important;
-  color: #0f172a !important;
-  border-color: rgba(15, 23, 42, 0.18) !important;
+  background: var(--bg-input) !important;
+  color: var(--text-main) !important;
+  border-color: rgba(41, 37, 36, 0.16) !important;
 }
 
 :root[data-theme='light'] .sidebar-stock-item {
-  border-bottom-color: rgba(15, 23, 42, 0.06) !important;
+  border-bottom-color: rgba(41, 37, 36, 0.07) !important;
 }
 
 :root[data-theme='light'] .sidebar-stock-item:hover {
-  background: #f1f5f9 !important;
+  background: var(--bg-dark) !important;
 }
 
 :root[data-theme='light'] .sidebar-symbol {
-  color: #0f172a !important;
+  color: var(--text-main) !important;
 }
 
-/* Dashboard Cards, Tables & Screener */
+/* Dashboard Cards, Tables, Preview & Screener */
 :root[data-theme='light'] .grid-header,
 :root[data-theme='light'] .filter-bar,
 :root[data-theme='light'] .table-wrapper,
 :root[data-theme='light'] .table-scroll-box,
 :root[data-theme='light'] .quick-picks-card,
 :root[data-theme='light'] .fund-picks-card,
-:root[data-theme='light'] .stock-card {
-  background: #ffffff !important;
-  border-color: rgba(15, 23, 42, 0.1) !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
-  color: #0f172a !important;
+:root[data-theme='light'] .stock-card,
+:root[data-theme='light'] .search-card,
+:root[data-theme='light'] .result-card,
+:root[data-theme='light'] .history-card {
+  background: var(--bg-card) !important;
+  border-color: rgba(41, 37, 36, 0.11) !important;
+  box-shadow: 0 2px 6px rgba(41, 37, 36, 0.04) !important;
+  color: var(--text-main) !important;
+}
+
+:root[data-theme='light'] .metric-box,
+:root[data-theme='light'] .history-item {
+  background: var(--bg-surface) !important;
+  border-color: rgba(41, 37, 36, 0.1) !important;
 }
 
 :root[data-theme='light'] .stock-card:hover {
-  border-color: rgba(2, 132, 199, 0.4) !important;
-  box-shadow: 0 6px 18px rgba(2, 132, 199, 0.1) !important;
+  border-color: rgba(3, 105, 161, 0.38) !important;
+  box-shadow: 0 5px 14px rgba(41, 37, 36, 0.08) !important;
 }
 
 :root[data-theme='light'] .stock-symbol,
 :root[data-theme='light'] .card-price {
-  color: #0f172a !important;
+  color: var(--text-main) !important;
 }
 
 :root[data-theme='light'] .view-mode-toggle {
-  background: #e2e8f0 !important;
-  border-color: rgba(15, 23, 42, 0.12) !important;
+  background: var(--bg-surface) !important;
+  border-color: rgba(41, 37, 36, 0.12) !important;
 }
 
 :root[data-theme='light'] .view-btn {
-  color: #475569 !important;
+  color: var(--text-muted) !important;
 }
 
 :root[data-theme='light'] .view-btn.active {
-  background: #ffffff !important;
+  background: var(--bg-card) !important;
   color: #0369a1 !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12) !important;
+  box-shadow: 0 1px 3px rgba(41, 37, 36, 0.1) !important;
 }
 
 :root[data-theme='light'] .disclaimer-banner {
-  background: rgba(245, 158, 11, 0.1) !important;
-  border-color: rgba(217, 119, 6, 0.25) !important;
-  color: #92400e !important;
+  background: rgba(180, 83, 9, 0.09) !important;
+  border-color: rgba(180, 83, 9, 0.24) !important;
+  color: #78350f !important;
 }
 
 /* Modals (Stock Detail, Portfolio, Add Symbol) */
 :root[data-theme='light'] .modal-overlay {
-  background: rgba(15, 23, 42, 0.45) !important;
+  background: rgba(28, 25, 23, 0.42) !important;
 }
 
 :root[data-theme='light'] .modal-card,
 :root[data-theme='light'] .modal-container {
-  background: #ffffff !important;
-  border-color: rgba(15, 23, 42, 0.14) !important;
-  color: #0f172a !important;
+  background: var(--bg-card) !important;
+  border-color: rgba(41, 37, 36, 0.14) !important;
+  color: var(--text-main) !important;
 }
 
 :root[data-theme='light'] .modal-symbol-title,
 :root[data-theme='light'] .modal-card h2,
 :root[data-theme='light'] .modal-card h3,
 :root[data-theme='light'] .modal-card h4 {
-  color: #0f172a !important;
+  color: var(--text-main) !important;
 }
 
 :root[data-theme='light'] .modal-chart-box,
@@ -414,86 +501,82 @@ pre code {
 :root[data-theme='light'] .report-box,
 :root[data-theme='light'] .swing-box,
 :root[data-theme='light'] .longterm-box {
-  background: #f8fafc !important;
-  border-color: rgba(15, 23, 42, 0.1) !important;
-  color: #1e293b !important;
+  background: var(--bg-surface) !important;
+  border-color: rgba(41, 37, 36, 0.1) !important;
+  color: var(--text-main) !important;
 }
 
 /* Ticker Bar */
-:root[data-theme='light'] .ticker-bar {
-  background: #f8fafc !important;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.1) !important;
-}
-:root[data-theme='light'] .ticker-name { color: #475569 !important; }
-:root[data-theme='light'] .ticker-val  { color: #0f172a !important; font-weight: 600 !important; }
-:root[data-theme='light'] .ticker-up   { color: #059669 !important; }
-:root[data-theme='light'] .ticker-down { color: #dc2626 !important; }
-:root[data-theme='light'] .ticker-divider { background: rgba(15, 23, 42, 0.16) !important; }
+:root[data-theme='light'] .ticker-name { color: var(--text-muted) !important; }
+:root[data-theme='light'] .ticker-val  { color: var(--text-main) !important; font-weight: 600 !important; }
+:root[data-theme='light'] .ticker-up   { color: #047857 !important; }
+:root[data-theme='light'] .ticker-down { color: #b91c1c !important; }
+:root[data-theme='light'] .ticker-divider { background: rgba(41, 37, 36, 0.15) !important; }
 :root[data-theme='light'] .ticker-item--lead {
-  background: rgba(2, 132, 199, 0.1) !important;
-  border-color: rgba(2, 132, 199, 0.3) !important;
+  background: rgba(3, 105, 161, 0.09) !important;
+  border-color: rgba(3, 105, 161, 0.25) !important;
 }
 :root[data-theme='light'] .ticker-item--lead .ticker-name { color: #0369a1 !important; }
 
 /* Live Common Market Bulletin */
 :root[data-theme='light'] .bulletin-card {
-  background: #ffffff !important;
-  border: 1px solid rgba(15, 23, 42, 0.1) !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+  background: var(--bg-card) !important;
+  border: 1px solid rgba(41, 37, 36, 0.11) !important;
+  box-shadow: 0 2px 6px rgba(41, 37, 36, 0.04) !important;
 }
-:root[data-theme='light'] .bulletin-title { color: #0284c7 !important; }
-:root[data-theme='light'] .bulletin-body  { color: #0f172a !important; }
-:root[data-theme='light'] .bulletin-footer { border-top-color: rgba(15, 23, 42, 0.08) !important; }
-:root[data-theme='light'] .bulletin-meta  { color: #64748b !important; }
-:root[data-theme='light'] .bulletin-action-link { color: #0284c7 !important; }
+:root[data-theme='light'] .bulletin-title { color: #0369a1 !important; }
+:root[data-theme='light'] .bulletin-body  { color: var(--text-main) !important; }
+:root[data-theme='light'] .bulletin-footer { border-top-color: rgba(41, 37, 36, 0.09) !important; }
+:root[data-theme='light'] .bulletin-meta  { color: var(--text-muted) !important; }
+:root[data-theme='light'] .bulletin-action-link { color: #0369a1 !important; }
 :root[data-theme='light'] .sentiment-pill.neutral {
-  background: #f1f5f9 !important;
-  color: #334155 !important;
-  border-color: rgba(15, 23, 42, 0.15) !important;
+  background: var(--bg-surface) !important;
+  color: var(--text-secondary) !important;
+  border-color: rgba(41, 37, 36, 0.14) !important;
 }
 
 /* Upcoming Market Catalysts Banner */
 :root[data-theme='light'] .events-banner-card {
-  background: #ffffff !important;
-  border: 1px solid rgba(15, 23, 42, 0.1) !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+  background: var(--bg-card) !important;
+  border: 1px solid rgba(41, 37, 36, 0.11) !important;
+  box-shadow: 0 2px 6px rgba(41, 37, 36, 0.04) !important;
 }
-:root[data-theme='light'] .events-banner-title { color: #0284c7 !important; }
+:root[data-theme='light'] .events-banner-title { color: #0369a1 !important; }
 :root[data-theme='light'] .events-counter-badge {
-  background: #e0f2fe !important;
+  background: rgba(3, 105, 161, 0.1) !important;
   color: #0369a1 !important;
-  border-color: rgba(2, 132, 199, 0.25) !important;
+  border-color: rgba(3, 105, 161, 0.25) !important;
 }
 :root[data-theme='light'] .event-card-item {
-  background: #f8fafc !important;
-  border: 1px solid rgba(15, 23, 42, 0.1) !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid rgba(41, 37, 36, 0.1) !important;
 }
-:root[data-theme='light'] .event-item-name    { color: #0f172a !important; }
-:root[data-theme='light'] .event-item-sectors { color: #64748b !important; }
+:root[data-theme='light'] .event-item-name    { color: var(--text-main) !important; }
+:root[data-theme='light'] .event-item-sectors { color: var(--text-muted) !important; }
 :root[data-theme='light'] .event-date-chip    { color: #0369a1 !important; }
 
 /* Sidebar Readability */
-:root[data-theme='light'] .stock-sym       { color: #0f172a !important; font-weight: 700 !important; }
-:root[data-theme='light'] .stock-full-name { color: #475569 !important; }
-:root[data-theme='light'] .stock-price     { color: #1e293b !important; font-weight: 600 !important; }
-:root[data-theme='light'] .stock-sec       { color: #64748b !important; }
+:root[data-theme='light'] .stock-sym       { color: var(--text-main) !important; font-weight: 700 !important; }
+:root[data-theme='light'] .stock-full-name { color: var(--text-muted) !important; }
+:root[data-theme='light'] .stock-price     { color: var(--text-main) !important; font-weight: 600 !important; }
+:root[data-theme='light'] .stock-sec       { color: var(--text-muted) !important; }
 :root[data-theme='light'] .sector-group-header {
-  background: #f1f5f9 !important;
-  color: #334155 !important;
-  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
+  background: var(--bg-dark) !important;
+  color: var(--text-secondary) !important;
+  border-bottom-color: rgba(41, 37, 36, 0.09) !important;
 }
 :root[data-theme='light'] .sidebar-stock-item.selected {
-  background: #e0f2fe !important;
-  border-left: 3px solid #0284c7 !important;
+  background: rgba(3, 105, 161, 0.1) !important;
+  border-left: 3px solid #0369a1 !important;
 }
 :root[data-theme='light'] .sidebar-view-toggle {
-  background: #e2e8f0 !important;
+  background: var(--bg-surface) !important;
 }
 :root[data-theme='light'] .sidebar-view-btn {
-  color: #475569 !important;
+  color: var(--text-muted) !important;
 }
 :root[data-theme='light'] .sidebar-view-btn.active {
-  background: #ffffff !important;
+  background: var(--bg-card) !important;
   color: #0369a1 !important;
 }
 
@@ -502,7 +585,7 @@ pre code {
 :root[data-theme='light'] .stock-card .price,
 :root[data-theme='light'] .stock-card .conf-label strong,
 :root[data-theme='light'] .stock-card .lt-target-pill {
-  color: #0f172a !important;
+  color: var(--text-main) !important;
 }
 :root[data-theme='light'] .stock-card .card-name,
 :root[data-theme='light'] .stock-card .conf-label,
@@ -511,47 +594,268 @@ pre code {
 :root[data-theme='light'] .stock-card .lt-moat,
 :root[data-theme='light'] .stock-card .sparkline-label,
 :root[data-theme='light'] .stock-card .peers-label {
-  color: #475569 !important;
+  color: var(--text-muted) !important;
 }
 :root[data-theme='light'] .stock-card .conf-bar-bg {
-  background: #e2e8f0 !important;
+  background: var(--bg-surface) !important;
 }
 :root[data-theme='light'] .stock-card .swing-section {
-  background: #f8fafc !important;
-  border-color: rgba(15, 23, 42, 0.1) !important;
+  background: var(--bg-surface) !important;
+  border-color: rgba(41, 37, 36, 0.1) !important;
 }
 :root[data-theme='light'] .stock-card .swing-section .section-title {
-  color: #0284c7 !important;
+  color: #0369a1 !important;
 }
 :root[data-theme='light'] .stock-card .item-value {
-  color: #0f172a !important;
+  color: var(--text-main) !important;
 }
 :root[data-theme='light'] .stock-card .item-value.accent-cyan,
-:root[data-theme='light'] .stock-card .accent-cyan { color: #0284c7 !important; }
+:root[data-theme='light'] .stock-card .accent-cyan { color: #0369a1 !important; }
 :root[data-theme='light'] .stock-card .item-value.accent-green,
-:root[data-theme='light'] .stock-card .accent-green { color: #059669 !important; }
+:root[data-theme='light'] .stock-card .accent-green { color: #047857 !important; }
 :root[data-theme='light'] .stock-card .item-value.accent-red,
-:root[data-theme='light'] .stock-card .accent-red { color: #dc2626 !important; }
+:root[data-theme='light'] .stock-card .accent-red { color: #b91c1c !important; }
 :root[data-theme='light'] .stock-card .lt-section {
-  background: #fffbeb !important;
-  border-color: rgba(217, 119, 6, 0.25) !important;
+  background: #f5efe0 !important;
+  border-color: rgba(180, 83, 9, 0.22) !important;
 }
 :root[data-theme='light'] .stock-card .section-title.accent-gold {
-  color: #b45309 !important;
+  color: #92400e !important;
 }
 :root[data-theme='light'] .stock-card .report-snippet {
-  background: #f8fafc !important;
-  color: #334155 !important;
-  border-color: rgba(15, 23, 42, 0.1) !important;
+  background: var(--bg-surface) !important;
+  color: var(--text-secondary) !important;
+  border-color: rgba(41, 37, 36, 0.1) !important;
 }
 :root[data-theme='light'] .stock-card .forensic-pill {
-  background: #f1f5f9 !important;
-  color: #0f172a !important;
-  border-color: rgba(15, 23, 42, 0.15) !important;
+  background: var(--bg-surface) !important;
+  color: var(--text-main) !important;
+  border-color: rgba(41, 37, 36, 0.14) !important;
 }
 :root[data-theme='light'] .stock-card .card-footer {
-  border-top-color: rgba(15, 23, 42, 0.08) !important;
+  border-top-color: rgba(41, 37, 36, 0.09) !important;
 }
 :root[data-theme='light'] .stock-card .open-view {
-  color: #0284c7 !important;
+  color: var(--accent-blue) !important;
+}
+
+/* =====================================================================================
+ * Polished Light Mode Capsules, Pills, Badges & Labels (Soft Tints + Crisp Dark Ink)
+ * ===================================================================================== */
+:root[data-theme='light'] .nav-badge,
+:root[data-theme='light'] .category-badge,
+:root[data-theme='light'] .stage-badge {
+  background: var(--bg-surface) !important;
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-card) !important;
+  font-weight: 600 !important;
+}
+
+:root[data-theme='light'] .sym-pill {
+  background: #dce7f0 !important;
+  color: #0c4a6e !important;
+  border: 1px solid rgba(12, 74, 110, 0.22) !important;
+}
+:root[data-theme='light'] .sym-pill--green {
+  background: #d6ebe2 !important;
+  color: #064e3b !important;
+  border: 1px solid rgba(6, 78, 59, 0.24) !important;
+}
+
+:root[data-theme='light'] .verdict-badge,
+:root[data-theme='light'] .verdict-pill {
+  background: #dcd8ce !important;
+  color: #3f3b36 !important;
+  border: 1px solid rgba(63, 59, 54, 0.22) !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em;
+}
+
+/* BUY: Deep Forest Emerald capsule with crisp white text */
+:root[data-theme='light'] .verdict-BUY,
+:root[data-theme='light'] .verdict-badge.buy,
+:root[data-theme='light'] .verdict-badge.strong-buy,
+:root[data-theme='light'] .verdict-pill.v-buy,
+:root[data-theme='light'] .verdict-pill.buy,
+:root[data-theme='light'] .p-chip.p-buy,
+:root[data-theme='light'] .stox-filter-pill.pill-buy.active {
+  background: #1b7a56 !important;
+  color: #ffffff !important;
+  border: 1px solid #146345 !important;
+}
+
+/* ACCUMULATE: Distinct Calm Indigo-Steel capsule with crisp white text */
+:root[data-theme='light'] .verdict-ACCUMULATE,
+:root[data-theme='light'] .verdict-badge.accumulate,
+:root[data-theme='light'] .verdict-pill.accumulate,
+:root[data-theme='light'] .p-chip.p-acc,
+:root[data-theme='light'] .stox-filter-pill.pill-acc.active {
+  background: #3b5998 !important;
+  color: #ffffff !important;
+  border: 1px solid #2f477a !important;
+}
+
+/* HOLD: Warm Ochre Sand capsule with deep espresso ink */
+:root[data-theme='light'] .verdict-HOLD,
+:root[data-theme='light'] .verdict-badge.hold,
+:root[data-theme='light'] .verdict-pill.hold,
+:root[data-theme='light'] .p-chip.p-hold,
+:root[data-theme='light'] .stox-filter-pill.pill-hold.active {
+  background: #e8d5b0 !important;
+  color: #5c3d0e !important;
+  border: 1px solid #c9a96e !important;
+}
+
+/* REDUCE: Muted Burnt-Sienna capsule with crisp white text */
+:root[data-theme='light'] .verdict-REDUCE,
+:root[data-theme='light'] .verdict-badge.reduce,
+:root[data-theme='light'] .verdict-pill.reduce {
+  background: #c26538 !important;
+  color: #ffffff !important;
+  border: 1px solid #a3522b !important;
+}
+
+/* SELL / AVOID: Muted Terracotta-Crimson capsule with crisp white text */
+:root[data-theme='light'] .verdict-SELL,
+:root[data-theme='light'] .verdict-badge.sell,
+:root[data-theme='light'] .verdict-badge.avoid,
+:root[data-theme='light'] .verdict-pill.sell,
+:root[data-theme='light'] .p-chip.p-sell,
+:root[data-theme='light'] .stox-filter-pill.pill-sell.active {
+  background: #b83b3b !important;
+  color: #ffffff !important;
+  border: 1px solid #962f2f !important;
+}
+
+/* PENDING / RUNNING: Neutral Warm Stone */
+:root[data-theme='light'] .verdict-PENDING,
+:root[data-theme='light'] .verdict-RUNNING {
+  background: #dcd8ce !important;
+  color: #4a4640 !important;
+  border: 1px solid rgba(74, 70, 64, 0.24) !important;
+}
+
+:root[data-theme='light'] .entry-chip,
+:root[data-theme='light'] .trig-chip {
+  background: #d8e8f3 !important;
+  color: #0c4a6e !important;
+  border: 1px solid rgba(12, 74, 110, 0.24) !important;
+}
+:root[data-theme='light'] .sl-chip {
+  background: #f2dada !important;
+  color: #991b1b !important;
+  border: 1px solid rgba(153, 27, 27, 0.24) !important;
+}
+:root[data-theme='light'] .upside-pill {
+  background: #d4ebe0 !important;
+  color: #065f46 !important;
+  border: 1px solid rgba(6, 95, 70, 0.25) !important;
+}
+:root[data-theme='light'] .upside-pill--neg {
+  background: #f2dada !important;
+  color: #991b1b !important;
+  border: 1px solid rgba(153, 27, 27, 0.25) !important;
+}
+:root[data-theme='light'] .rr-pill,
+:root[data-theme='light'] .val-pill {
+  background: #e5e2d9 !important;
+  color: #3f3b36 !important;
+  border: 1px solid rgba(63, 59, 54, 0.2) !important;
+}
+:root[data-theme='light'] .score-pill {
+  background: #e5e2d9 !important;
+  color: var(--text-main) !important;
+  border: 1px solid rgba(41, 37, 36, 0.18) !important;
+}
+:root[data-theme='light'] .score-pill.high-score {
+  background: #d4ebe0 !important;
+  color: #065f46 !important;
+  border: 1px solid rgba(6, 95, 70, 0.28) !important;
+}
+:root[data-theme='light'] .micro-tag {
+  background: var(--bg-surface) !important;
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-card) !important;
+}
+:root[data-theme='light'] .micro-tag--good {
+  background: #d4ebe0 !important;
+  color: #065f46 !important;
+  border: 1px solid rgba(6, 95, 70, 0.25) !important;
+}
+:root[data-theme='light'] .ml-prob-pill {
+  background: #e5e2d9 !important;
+  color: #3f3b36 !important;
+  border-color: rgba(63, 59, 54, 0.22) !important;
+}
+:root[data-theme='light'] .ml-prob-pill.ml-mod {
+  background: #d8e8f3 !important;
+  color: #075985 !important;
+  border-color: rgba(7, 89, 133, 0.28) !important;
+}
+:root[data-theme='light'] .ml-prob-pill.ml-high {
+  background: #d4ebe0 !important;
+  color: #065f46 !important;
+  border-color: rgba(6, 95, 70, 0.28) !important;
+}
+:root[data-theme='light'] .sb-pill.sb-up {
+  background: #d4ebe0 !important;
+  color: #065f46 !important;
+}
+:root[data-theme='light'] .sb-pill.sb-dn {
+  background: #f2dada !important;
+  color: #991b1b !important;
+}
+
+/* Stock Card Pattern, Stale & Long-Term Capsules (Light Mode Polish) */
+:root[data-theme='light'] .pattern-pill {
+  background: var(--bg-surface) !important;
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-card) !important;
+  font-weight: 600 !important;
+}
+:root[data-theme='light'] .pattern-pill.bull {
+  background: #d8ede3 !important;
+  color: #0f5132 !important;
+  border-color: rgba(15, 81, 50, 0.25) !important;
+}
+:root[data-theme='light'] .pattern-pill.bear {
+  background: #f3dddd !important;
+  color: #842029 !important;
+  border-color: rgba(132, 32, 41, 0.25) !important;
+}
+:root[data-theme='light'] .pattern-pill.squeeze {
+  background: #e6dff2 !important;
+  color: #4c1d95 !important;
+  border-color: rgba(76, 29, 149, 0.24) !important;
+}
+:root[data-theme='light'] .long-term-pick {
+  background: #dce6f4 !important;
+  color: #1e3a8a !important;
+  border: 1px solid rgba(30, 58, 138, 0.24) !important;
+}
+:root[data-theme='light'] .stale-badge,
+:root[data-theme='light'] .stale-pill {
+  background: #efe2c8 !important;
+  color: #6b440e !important;
+  border-color: rgba(107, 68, 14, 0.28) !important;
+}
+:root[data-theme='light'] .stock-card.stale {
+  border-color: rgba(146, 64, 14, 0.32) !important;
+}
+:root[data-theme='light'] .stock-card .stale-text,
+:root[data-theme='light'] .stock-card .footer-time.stale {
+  color: #7c4a0d !important;
+}
+
+/* Ensure tag/filter dropdowns always stack above stock cards */
+.grid-header,
+.filter-bar {
+  position: relative;
+  z-index: 40;
+  overflow: visible !important;
+}
+.ttd-dropdown,
+.ttd-panel,
+.ttd-popover {
+  z-index: 300 !important;
 }

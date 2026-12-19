@@ -6,7 +6,7 @@ FROM node:22-slim AS frontend-builder
 WORKDIR /app/frontend
 
 COPY frontend/package*.json ./
-RUN npm ci
+RUN npm install --no-audit --no-fund
 
 COPY frontend/ ./
 RUN npm run build:prod
@@ -33,13 +33,13 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-COPY . ./
-COPY --from=frontend-builder /app/frontend/dist/stox/browser /app/frontend/dist/stox/browser
-
 RUN groupadd -r stox \
     && useradd -r -g stox stox \
-    && mkdir -p /app/storage /app/logs \
-    && chown -R stox:stox /app
+    && mkdir -p /app/storage /app/logs /app/db \
+    && chown -R stox:stox /app/storage /app/logs /app/db
+
+COPY --chown=stox:stox . ./
+COPY --chown=stox:stox --from=frontend-builder /app/frontend/dist/stox/browser /app/frontend/dist/stox/browser
 
 USER stox
 

@@ -28,7 +28,7 @@ import { SparklineComponent } from './sparkline.component';
             🤖 ML {{ mlWinProb | number:'1.0-0' }}%
           </span>
         </div>
-        <div class="verdict-badge" [style.color]="verdictColor" [style.background-color]="verdictBg">
+        <div [class]="'verdict-badge verdict-' + verdictBucket" [style.color]="verdictColor" [style.background-color]="verdictBg">
           {{ verdictLabel }}
         </div>
       </div>
@@ -609,6 +609,7 @@ export class StockCardComponent {
     return verdictInfo(bucket, this.stock.synth_output?.structured_signal?.confidence_score);
   }
   get verdictLabel(): string  { return this._vi.label; }
+  get verdictBucket(): string { return this._vi.bucket.toUpperCase(); }
   get verdictColor(): string  { return this._vi.color; }
   get verdictBg(): string     { return this._vi.bgColor; }
 

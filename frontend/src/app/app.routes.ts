@@ -18,6 +18,11 @@ export const APP_ROUTES: Routes = [
           import('./features/dashboard/dashboard.component').then(m => m.DashboardComponent),
       },
       {
+        path: 'analyze',
+        loadComponent: () =>
+          import('./features/analyze-preview/analyze-preview.component').then(m => m.AnalyzePreviewComponent),
+      },
+      {
         path: 'screener',
         loadComponent: () =>
           import('./features/screener/pattern-screener.component').then(m => m.PatternScreenerComponent),

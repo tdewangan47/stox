@@ -12,6 +12,7 @@ import { TickerBarComponent } from './ticker-bar.component';
 import { HeaderComponent, AppView } from './header.component';
 import { BulletinComponent } from './bulletin.component';
 import { PortfolioModalComponent } from '../dashboard/portfolio-modal.component';
+import { KiteSessionModalComponent } from '../dashboard/kite-session-modal.component';
 import { StockDetailModalComponent } from '../dashboard/stock-detail-modal.component';
 import { ActivityChatComponent } from './activity-chat.component';
 import { stocksStore } from '../../core/stores/stocks.store';
@@ -27,6 +28,7 @@ import { AppStore } from '../../core/stores/app.store';
     HeaderComponent,
     BulletinComponent,
     PortfolioModalComponent,
+    KiteSessionModalComponent,
     StockDetailModalComponent,
     ActivityChatComponent,
   ],
@@ -53,7 +55,8 @@ import { AppStore } from '../../core/stores/app.store';
         <app-header
           [activeView]="activeView()"
           (viewChange)="onViewChange($event)"
-          (openPortfolio)="showPortfolioModal.set(true)">
+          (openPortfolio)="showPortfolioModal.set(true)"
+          (openKiteSession)="showKiteModal.set(true)">
         </app-header>
       </div>
 
@@ -86,6 +89,11 @@ import { AppStore } from '../../core/stores/app.store';
         *ngIf="showPortfolioModal()"
         (close)="showPortfolioModal.set(false)">
       </app-portfolio-modal>
+
+      <app-kite-session-modal
+        *ngIf="showKiteModal()"
+        (close)="showKiteModal.set(false)">
+      </app-kite-session-modal>
 
       <!-- Stock Detail Modal (shared across Watchlist & Pattern Screener) -->
       <app-stock-detail-modal></app-stock-detail-modal>
@@ -140,6 +148,7 @@ import { AppStore } from '../../core/stores/app.store';
     }
 
     .main-content > app-pattern-screener,
+    .main-content > app-analyze-preview,
     .main-content > app-sector-research,
     .main-content > app-swing-5d,
     .main-content > app-table-page,
@@ -339,6 +348,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   private routerSub: Subscription | null = null;
   private static readonly VALID_VIEWS: ReadonlySet<AppView> = new Set<AppView>([
     'watchlist',
+    'analyze',
     'screener',
     'swing5d',
     'table-triggers',
@@ -359,6 +369,7 @@ export class ShellComponent implements OnInit, OnDestroy {
   stocksStore = stocksStore;
   activeView = signal<AppView>(ShellComponent.readViewFromUrl());
   showPortfolioModal = signal<boolean>(false);
+  showKiteModal = signal<boolean>(false);
   detailSymbol = signal<string | null>(ShellComponent.readDetailSymbol());
 
   constructor(public appStore: AppStore) {}

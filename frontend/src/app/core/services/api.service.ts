@@ -175,6 +175,36 @@ export class ApiService {
   }
 
   /**
+   * POST /api/analyze-preview: Analyze any stock without adding it to the catalog.
+   */
+  static analyzePreview(symbol: string, name: string = '', sector: string = ''): Promise<any> {
+    return fetchJson('/analyze-preview', withCsrfHeaders({
+      method: 'POST',
+      body: JSON.stringify({ symbol, name, sector })
+    }));
+  }
+
+  /**
+   * GET /api/kite/status: Non-secret Kite Connect read-only session status.
+   */
+  static getKiteStatus(): Promise<any> {
+    return fetchJson('/kite/status');
+  }
+
+  /**
+   * POST /api/kite/session: Exchange Zerodha request_token for daily read-only access_token.
+   */
+  static exchangeKiteSession(requestToken: string, apiKey: string = '', apiSecret: string = ''): Promise<any> {
+    const body: Record<string, string> = { request_token: requestToken };
+    if (apiKey) body['api_key'] = apiKey;
+    if (apiSecret) body['api_secret'] = apiSecret;
+    return fetchJson('/kite/session', withCsrfHeaders({
+      method: 'POST',
+      body: JSON.stringify(body)
+    }));
+  }
+
+  /**
    * POST /api/add-symbol: Add a symbol to the watchlist.
    */
   static addSymbol(

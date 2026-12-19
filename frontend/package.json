@@ -37,9 +37,9 @@
     "@angular/build": "^22.0.0",
     "@angular/cli": "^22.0.0",
     "@angular/compiler-cli": "^22.0.0",
-    "@vitest/ui": "^2.1.0",
+    "@vitest/ui": "^4.0.8",
     "httpx": "^1.0.0",
     "typescript": "~6.0.0",
-    "vitest": "^2.1.0"
+    "vitest": "^4.0.8"
   }
 }

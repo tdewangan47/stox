@@ -17,11 +17,13 @@ frontend/node_modules
 frontend/dist
 frontend/.angular
 
-# Runtime state, databases, logs, and sensitive credentials
-storage/*.db*
-storage/*.log
-storage/kite_token.json
-storage/my_holdings.json
+# Runtime state, databases, parquet stores, reports, logs, and sensitive credentials
+# (storage/ and logs/ are bind-mounted at runtime by docker-compose.yml)
+storage/
+logs/
+reports/
+news_reports/
+tests/
+docs/
 *credentials*.json
 .env*
-logs/
