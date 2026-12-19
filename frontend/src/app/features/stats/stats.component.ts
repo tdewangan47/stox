@@ -28,8 +28,18 @@ interface MLMonitoring {
   warnings: string[];
 }
 
+interface BenchmarkAlpha {
+  benchmark: string;
+  n_compared: number;
+  avg_benchmark_return_pct?: number;
+  avg_alpha_pct?: number;
+  median_alpha_pct?: number;
+  outperformance_rate_pct?: number;
+}
+
 interface AccuracySummary {
   by_model_version?: Record<string, ModelVersionBucket>;
+  benchmark_alpha?: BenchmarkAlpha;
   ml_monitoring?: MLMonitoring;
 }
 
@@ -132,6 +142,12 @@ interface SystemStats {
                   <span>Live v3.0.0 Realized Win Rate</span>
                   <code>{{ ml.live_v3_resolved > 0 && ml.live_v3_win_rate_pct != null ? (ml.live_v3_win_rate_pct + '% (n=' + ml.live_v3_resolved + ')') : 'Awaiting resolved calls' }}</code>
                 </div>
+                @if (accuracy()?.benchmark_alpha; as ba) {
+                  <div class="path-row">
+                    <span>Alpha vs Nifty 50 ({{ ba.benchmark }})</span>
+                    <code>{{ ba.n_compared > 0 && ba.avg_alpha_pct != null ? ((ba.avg_alpha_pct >= 0 ? '+' : '') + ba.avg_alpha_pct + '% avg · Beat Nifty: ' + (ba.outperformance_rate_pct ?? 0) + '% (n=' + ba.n_compared + ')') : 'Awaiting resolved calls' }}</code>
+                  </div>
+                }
               </div>
             }
             @if (modelVersionRows().length > 0) {

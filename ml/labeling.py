@@ -154,6 +154,7 @@ def label_dataset(
     atr_col: str = "atr_14",
     drop_unlabeled: bool = False,
     round_trip_cost: float = DEFAULT_ROUND_TRIP_COST,
+    excess_return_mode: bool = False,
 ) -> pd.DataFrame:
     """Apply vectorized triple-barrier labeling across a multi-symbol feature DataFrame."""
     if df.empty or atr_col not in df.columns:
@@ -189,6 +190,18 @@ def label_dataset(
     out["return_pct"] = returns
     out["barrier_hit"] = barriers
     out["holding_days"] = holding
+
+    # Cross-sectional alpha vs same-date universe median return (zero-cost, no external benchmark required)
+    if "date" in out.columns:
+        date_median = out.groupby("date")["return_pct"].transform("median")
+        out["alpha_return_pct"] = out["return_pct"] - date_median
+        if excess_return_mode:
+            alpha = out["alpha_return_pct"].to_numpy(dtype=np.float64)
+            out["label"] = np.where(
+                np.isfinite(alpha),
+                np.where(alpha > time_exit_threshold, 1.0, 0.0),
+                np.nan,
+            )
 
     if drop_unlabeled:
         out = out.dropna(subset=["label"]).reset_index(drop=True)

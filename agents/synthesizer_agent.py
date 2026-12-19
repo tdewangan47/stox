@@ -71,7 +71,7 @@ MIN_SUPPORT_POINTS = 2             # a BUY/ACCUMULATE/SELL call needs this many 
 STRONG_PATTERN_QUALITY = 0.80      # a pattern this strong (quality >= 80/100) counts as two supporting points
 MAX_CONFIDENCE = 92
 TOTAL_WEIGHT = sum(EVIDENCE_WEIGHTS.values())
-ML_BUY_GATE_THRESHOLD = 55.0       # calibrated ML win probability % required to keep a BUY verdict
+ML_BUY_GATE_THRESHOLD = 65.0       # calibrated ML win probability % required to keep a BUY verdict (OOS PF >= 1.18)
 
 
 def _to_float(value) -> Optional[float]:
@@ -490,7 +490,7 @@ def _fundamental_signal(fund: Optional[dict]) -> Optional[Tuple[float, str]]:
             else:
                 value += 0.6
                 notes.append("undervalued on P/E")
-        elif val.startswith("High Growth"):
+        elif val.startswith(("Overvalued", "High Growth")):
             if peg is not None and 0 < peg <= 1.5:
                 # High growth justifies premium multiple (GARP)
                 value += 0.1
@@ -534,12 +534,12 @@ def _fundamental_signal(fund: Optional[dict]) -> Optional[Tuple[float, str]]:
             cr = _to_float(fund.get("current_ratio"))
             net_cash_status = str(fund.get("net_cash_status", ""))
 
-            if "Net Cash Positive" in net_cash_status or (de is not None and 0 <= de < 15):
+            if "Net Cash Positive" in net_cash_status or (de is not None and 0 <= de < 0.15):
                 value += 0.15
                 notes.append("virtually debt-free balance sheet")
-            elif de is not None and de > 150:
+            elif de is not None and de > 1.50:
                 value -= 0.20
-                notes.append(f"high leverage (D/E {de:.0f})")
+                notes.append(f"high leverage (D/E {de:.2f}x)")
 
             if cr is not None and cr < 0.9:
                 value -= 0.15
@@ -564,6 +564,15 @@ def _fundamental_signal(fund: Optional[dict]) -> Optional[Tuple[float, str]]:
     elif forensic_verdict in ("STRONG_BUY", "BUY") and cfo_ratio and cfo_ratio >= 0.85:
         value += 0.25
         notes.append("clean audited earnings & robust operating cash flow")
+
+    # 7. Quarterly Institutional (FII/DII) Shareholding Flow
+    inst_flow = str((forensic.get("governance_telemetry") or {}).get("institutional_flow_signal") or "").upper()
+    if inst_flow == "ACCUMULATION":
+        value += 0.10
+        notes.append("FII/DII QoQ accumulation")
+    elif inst_flow == "DISTRIBUTION":
+        value -= 0.10
+        notes.append("FII/DII QoQ distribution")
 
     if not notes:
         return None

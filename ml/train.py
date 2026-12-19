@@ -141,7 +141,11 @@ def predict_calibrated_proba(bundle: dict[str, Any], X: pd.DataFrame) -> np.ndar
     p_lgb = bundle["lgb_model"].predict_proba(X_feat)[:, 1]
     p_hgb = bundle["hgb_model"].predict_proba(X_feat)[:, 1]
     raw = w_lgb * p_lgb + w_hgb * p_hgb
-    calibrated = bundle["calibrator"].predict(raw)
+    calibrator = bundle["calibrator"]
+    if hasattr(calibrator, "predict_proba"):
+        calibrated = calibrator.predict_proba(raw.reshape(-1, 1))[:, 1]
+    else:
+        calibrated = calibrator.predict(raw)
     return np.clip(calibrated, 0.0, 1.0)
 
 
@@ -175,12 +179,13 @@ def train_and_evaluate(
     metrics_path: Path | str = DEFAULT_METRICS_PATH,
     save_artifacts: bool = True,
     enforce_gates: bool = True,
+    excess_return_mode: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Run full purged walk-forward training, calibration, and OOS evaluation."""
     t0 = time.perf_counter()
     print("[ml.train] Building point-in-time feature dataset...")
     feat_df = build_feature_dataset(candles_path=candles_path, symbols_path=symbols_path)
-    labeled_df = label_dataset(feat_df, drop_unlabeled=True)
+    labeled_df = label_dataset(feat_df, drop_unlabeled=True, excess_return_mode=excess_return_mode)
     liq_df = labeled_df[labeled_df["is_liquid"]].reset_index(drop=True)
     t_data = time.perf_counter() - t0
     print(
@@ -249,10 +254,11 @@ def train_and_evaluate(
     hgb_model.fit(X_train, y_train)
     print(f"[ml.train] Models trained in {time.perf_counter() - t_fit:.1f}s")
 
-    # 3) 50/50 Blend + Isotonic Calibration on 2024 Validation Split
+    # 3) 50/50 Blend + Monotone Isotonic Calibration on 2024 Validation Split
+    # Monotonicity (increasing=True) guarantees calibration never inverts model ranking.
     blend_weights = (0.5, 0.5)
     raw_val = blend_weights[0] * lgb_model.predict_proba(X_val)[:, 1] + blend_weights[1] * hgb_model.predict_proba(X_val)[:, 1]
-    calibrator = IsotonicRegression(out_of_bounds="clip")
+    calibrator = IsotonicRegression(out_of_bounds="clip", increasing=True)
     calibrator.fit(raw_val, y_val)
 
     # 4) Out-of-Sample Evaluation (2025-2026)

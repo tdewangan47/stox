@@ -18,6 +18,8 @@ from storage.cache_manager import CacheManager
 from tools.fundamental_tools import FundamentalAnalysisEngine
 from tools.peer_benchmark_engine import PeerBenchmarkEngine
 from tools.local_financials_parser import LocalFinancialsParser, compute_filing_freshness
+from tools.nse_shareholding_tools import fetch_nse_shareholding
+from tools.xbrl_bfsi_parser import parse_bfsi_xbrl_file
 
 _CAPITAL_MARKETS_RE = re.compile(
     r"\b(capital markets|fintech|exchange|exchanges|depository|broking|brokerage|wealth|asset management|amc|credit rating)\b",
@@ -239,6 +241,15 @@ class ForensicFinancialEngine:
         # 6. Solvency & Balance Sheet Health (BFSI deposits/borrowings handled appropriately)
         solv = self._audit_solvency_and_debt(stmts, fund_data, is_bfsi=is_bfsi)
         bfsi_health = self._audit_bfsi_health(stmts, fund_data, market_price) if is_bfsi else None
+        if is_bfsi and bfsi_health is not None:
+            xbrl_path = stmts.get("xbrl_path") or f"storage/xbrl/{symbol_clean}.xml"
+            xbrl_kpis = parse_bfsi_xbrl_file(xbrl_path, symbol=symbol_clean)
+            if xbrl_kpis.get("available"):
+                for k in ("gnpa_pct", "nnpa_pct", "crar_pct", "casa_pct", "nim_pct", "credit_cost_pct"):
+                    if bfsi_health.get(k) is None and xbrl_kpis.get(k) is not None:
+                        bfsi_health[k] = xbrl_kpis[k]
+                bfsi_health["xbrl_asset_quality_rating"] = xbrl_kpis.get("bfsi_asset_quality_rating")
+                bfsi_health["xbrl_red_flags"] = xbrl_kpis.get("red_flags", [])
 
         # 7. Sector-Specific Non-Circular Intrinsic Valuation
         val = self._calculate_sustainable_valuation(
@@ -1323,8 +1334,14 @@ class ForensicFinancialEngine:
         """
         governance_flags: List[str] = []
         stmts = stmts or {}
+        nse_sh = fetch_nse_shareholding(symbol, allow_network=False)
         promoter_holding_pct: Optional[float] = _num(stmts.get("promoter_holding_pct"))
+        if promoter_holding_pct is None and nse_sh.get("available"):
+            promoter_holding_pct = _num(nse_sh.get("promoter_holding_pct"))
         promoter_pledge_pct: Optional[float] = _num(stmts.get("promoter_pledge_pct"))
+        if promoter_pledge_pct is None and nse_sh.get("available"):
+            promoter_pledge_pct = _num(nse_sh.get("promoter_pledge_pct"))
+        institutional_flow_signal = nse_sh.get("institutional_flow_signal") if nse_sh.get("available") else None
         promoter_holding_flag = False
         pledge_risk = "LOW"
         audit_risk_score: Optional[float] = None
@@ -1477,6 +1494,7 @@ class ForensicFinancialEngine:
             "promoter_pledge_pct": promoter_pledge_pct,
             "promoter_holding_flag": promoter_holding_flag,
             "pledge_risk": pledge_risk,
+            "institutional_flow_signal": institutional_flow_signal,
             "audit_risk_score": audit_risk_score,
             "board_risk_score": board_risk_score,
             "compensation_risk_score": compensation_risk_score,

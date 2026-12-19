@@ -440,6 +440,77 @@ def _compute_ml_monitoring(by_version: Dict[str, List[Dict[str, Any]]]) -> Dict[
     }
 
 
+def _compute_benchmark_alpha(
+    cache_manager,
+    rows: List[Dict[str, Any]],
+    benchmark_symbol: str = "^NSEI",
+) -> Dict[str, Any]:
+    """
+    Computes excess return (alpha) of resolved actionable predictions against Nifty 50 (^NSEI)
+    over each prediction's exact holding window using locally cached candles (no network I/O).
+    """
+    if not rows or not hasattr(cache_manager, "get_candles"):
+        return {"benchmark": benchmark_symbol, "n_compared": 0}
+    try:
+        bench_candles = cache_manager.get_candles(benchmark_symbol) or []
+    except Exception:
+        bench_candles = []
+    if not bench_candles:
+        return {"benchmark": benchmark_symbol, "n_compared": 0}
+
+    # Build sorted (date_str, close) pairs
+    pts: List[tuple[str, float]] = []
+    for c in bench_candles:
+        d = str(c.get("DATE") or c.get("date") or "")[:10]
+        try:
+            cl = float(c.get("CLOSE_PRICE") if c.get("CLOSE_PRICE") is not None else c.get("close"))
+        except (TypeError, ValueError):
+            continue
+        if d and math.isfinite(cl) and cl > 0:
+            pts.append((d, cl))
+    if len(pts) < 2:
+        return {"benchmark": benchmark_symbol, "n_compared": 0}
+    pts.sort(key=lambda x: x[0])
+    dates = [p[0] for p in pts]
+    closes = [p[1] for p in pts]
+
+    import bisect
+
+    alphas: List[float] = []
+    bench_rets: List[float] = []
+    for r in rows:
+        ret = r.get("return_pct")
+        if ret is None:
+            continue
+        start_d = effective_scoring_start(r)
+        end_raw = str(r.get("resolved_at") or "")[:10]
+        if not start_d or not end_raw:
+            continue
+        i0 = bisect.bisect_right(dates, start_d) - 1
+        i1 = bisect.bisect_right(dates, end_raw) - 1
+        if i0 < 0 or i1 <= i0:
+            continue
+        b_ret = ((closes[i1] - closes[i0]) / closes[i0]) * 100.0
+        direction = _direction_bucket(r)
+        # For long calls, alpha = stock_ret - bench_ret; for short calls, alpha = short_ret + bench_ret
+        alpha = (float(ret) + b_ret) if direction == "short" else (float(ret) - b_ret)
+        bench_rets.append(b_ret)
+        alphas.append(alpha)
+
+    if not alphas:
+        return {"benchmark": benchmark_symbol, "n_compared": 0}
+
+    n = len(alphas)
+    return {
+        "benchmark": benchmark_symbol,
+        "n_compared": n,
+        "avg_benchmark_return_pct": round(sum(bench_rets) / n, 2),
+        "avg_alpha_pct": round(sum(alphas) / n, 2),
+        "median_alpha_pct": round(statistics.median(alphas), 2),
+        "outperformance_rate_pct": round(sum(1 for a in alphas if a > 0) / n * 100.0, 1),
+    }
+
+
 def compute_accuracy(
     cache_manager,
     model_version: Optional[str] = None,
@@ -513,6 +584,7 @@ def compute_accuracy(
             for d_k, buckets in by_conf_dir.items()
         },
         "by_model_version": {k: _bucket_stats(v) for k, v in sorted(by_version.items())},
+        "benchmark_alpha": _compute_benchmark_alpha(cache_manager, actionable_resolved),
         "ml_monitoring": _compute_ml_monitoring(by_version),
         "matured_cohort": {
             "as_of_market_date": latest_mkt_str,
