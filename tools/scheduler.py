@@ -606,7 +606,13 @@ class Scheduler:
 
             self._set_status(phase="scoring_predictions")
             counts = resolve_open_predictions(self.cache)
-            pruned = self.cache.prune_agent_runs(PRUNE_KEEP_DAYS, vacuum=True)
+            pruned = self.cache.prune_agent_runs(PRUNE_KEEP_DAYS, vacuum=False)
+            if hasattr(self.cache, "prune_expired_and_vacuum"):
+                try:
+                    hygiene = self.cache.prune_expired_and_vacuum(max_age_days=30, vacuum=True)
+                    print(f"🧹 [Scheduler] Storage hygiene: {hygiene}", flush=True)
+                except Exception as e:
+                    print(f"⚠️ [Scheduler] storage hygiene warning: {type(e).__name__}: {e}", flush=True)
             print(f"🗓️ [Scheduler] Post-close done. Predictions scored: {counts}; old agent rows pruned: {pruned}", flush=True)
             try:
                 from api.services import get_swing_5d_response

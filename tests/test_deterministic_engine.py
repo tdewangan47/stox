@@ -1277,6 +1277,7 @@ class TestMacroRiskShieldEngine(unittest.TestCase):
             [
                 os.path.join(repo_root, "main.py"),
                 os.path.join(repo_root, "dashboard_server.py"),
+                os.path.join(repo_root, "worker.py"),
                 os.path.join(repo_root, "graph.py"),
                 os.path.join(repo_root, "config.py"),
                 os.path.join(repo_root, "generate_news_report.py"),

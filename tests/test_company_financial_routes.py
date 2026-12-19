@@ -1,37 +1,23 @@
 """
-Integration tests for company, earnings, and financial API endpoints in dashboard_server.
-Tests handle_get directly or via local server invocation.
+Integration tests for company, earnings, and financial API endpoints in Starlette (`api.main:app`).
 """
 
 import unittest
-import json
-from unittest.mock import MagicMock
-from dashboard_server import DashboardHandler
 
+from starlette.testclient import TestClient
 
-class DummyRequest:
-    def makefile(self, *args, **kwargs):
-        import io
-        return io.BytesIO(b"")
+from api.main import app
 
 
 class TestDashboardCompanyFinancialEndpoints(unittest.TestCase):
     def setUp(self):
-        # Instantiate a handler with mock socket
-        self.handler = DashboardHandler.__new__(DashboardHandler)
-        self.handler.headers = {"Host": "localhost:8000"}
-        self.handler.send_response = MagicMock()
-        self.handler.send_header = MagicMock()
-        self.handler.end_headers = MagicMock()
-        self.handler.wfile = MagicMock()
-        self.handler.rfile = MagicMock()
+        self.client = TestClient(app)
+        self.headers = {"Host": "127.0.0.1:8765"}
 
     def _get_json_response(self, path):
-        self.handler.path = path
-        written_bytes = bytearray()
-        self.handler.wfile.write.side_effect = lambda b: written_bytes.extend(b)
-        self.handler.do_GET()
-        return json.loads(written_bytes.decode("utf-8"))
+        resp = self.client.get(path, headers=self.headers)
+        self.assertEqual(resp.status_code, 200, f"Expected 200 for {path}, got {resp.status_code}")
+        return resp.json()
 
     def test_company_profile_endpoint(self):
         """GET /api/company/INFY returns company profile and governance."""

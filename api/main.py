@@ -27,6 +27,9 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from tools.logging_utils import redirect_null_streams_to_rotating_log
+redirect_null_streams_to_rotating_log(os.path.join(PROJECT_ROOT, "storage", "server.log"))
+
 from config import (
     CACHE_DB_PATH, ENGINE_LABEL, SYMBOLS_PARQUET_PATH, DASHBOARD_HOST,
     QUOTE_SOURCES, QUOTE_POLL_SECONDS, AUTO_SCHEDULE, MAX_SYMBOL_WORKERS
@@ -42,6 +45,7 @@ from agents.macro_sentinel import BackgroundMacroSentinel
 from tools.quote_tools import QuoteService, QuotePoller
 from tools.scheduler import Scheduler
 from tools import events_bus
+from api.observability import ObservabilityMiddleware
 from api.routes import routes, set_managers
 from api.services import load_active_monitored_symbols
 from api.security import SecurityMiddleware, WebSocketSecurityMiddleware
@@ -84,6 +88,18 @@ async def lifespan(app: Starlette):
     # Startup
     print("🚀 [Starlette] Starting up...", flush=True)
 
+    # Attach runtime services to app.state for lifespan DI
+    app.state.cache_mgr = cache_mgr
+    app.state.queue_mgr = queue_mgr
+    app.state.hist_engine = hist_engine
+    app.state.tech_engine = tech_engine
+    app.state.events_engine = events_engine
+    app.state.quote_service = quote_service
+    app.state.quote_poller = quote_poller
+
+    # Enable optional cross-process Redis events bridge (no-op when REDIS_URL is unset)
+    events_bus.enable_redis_bridge()
+
     # Start quote poller
     quote_poller.start()
     print(f"📊 [QuotePoller] Started (polls every {QUOTE_POLL_SECONDS}s while market is open)", flush=True)
@@ -124,6 +140,7 @@ async def lifespan(app: Starlette):
 
     # Shutdown
     print("🛑 [Starlette] Shutting down...", flush=True)
+    events_bus.disable_redis_bridge()
     quote_poller.stop()
     if _scheduler_instance:
         _scheduler_instance.stop()
@@ -167,7 +184,29 @@ def create_app() -> Starlette:
     api_routes = routes
 
     # Merged routes
-    all_routes = api_routes + ws_routes
+    all_routes = list(api_routes) + ws_routes
+
+    # Serve built Angular SPA if present (with deep-link fallback to index.html)
+    spa_dir = os.path.join(PROJECT_ROOT, "frontend", "dist", "stox", "browser")
+    if os.path.isdir(spa_dir):
+        from tools.web_security import resolve_within
+
+        index_html = os.path.join(spa_dir, "index.html")
+
+        async def serve_spa(request: Request):
+            full_path = request.path_params.get("full_path", "").lstrip("/")
+            if full_path.startswith("api/") or full_path == "api":
+                return JSONResponse({"error": "Not found"}, status_code=404)
+            if full_path:
+                candidate = resolve_within(spa_dir, full_path)
+                if candidate and os.path.isfile(candidate):
+                    return FileResponse(candidate)
+            if os.path.isfile(index_html):
+                return FileResponse(index_html)
+            return JSONResponse({"error": "SPA index.html not found"}, status_code=404)
+
+        all_routes.append(Route("/", endpoint=serve_spa, methods=["GET"]))
+        all_routes.append(Route("/{full_path:path}", endpoint=serve_spa, methods=["GET"]))
 
     # Create app with lifespan
     app = Starlette(
@@ -176,7 +215,8 @@ def create_app() -> Starlette:
         debug=False
     )
 
-    # Add middleware (enforces loopback Host check and POST CSRF/Content-Type guard)
+    # Add middleware (observability + loopback Host check and POST CSRF/Content-Type guard)
+    app.add_middleware(ObservabilityMiddleware)
     app.add_middleware(SecurityMiddleware)
 
     # WebSocket security

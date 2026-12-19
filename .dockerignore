@@ -1,0 +1,27 @@
+# Version control
+.git
+.gitignore
+
+# Python virtual environments & caches
+.venv
+.venv-wsl
+**/__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Node / Angular build artifacts
+node_modules
+frontend/node_modules
+frontend/dist
+frontend/.angular
+
+# Runtime state, databases, logs, and sensitive credentials
+storage/*.db*
+storage/*.log
+storage/kite_token.json
+storage/my_holdings.json
+*credentials*.json
+.env*
+logs/

@@ -1,0 +1,30 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      DASHBOARD_HOST: "0.0.0.0"
+      AUTO_SCHEDULE: "0"
+      PYTHONUNBUFFERED: "1"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./storage:/app/storage
+      - ./logs:/app/logs
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: ["python", "worker.py"]
+    environment:
+      AUTO_SCHEDULE: "1"
+      PYTHONUNBUFFERED: "1"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./storage:/app/storage
+      - ./logs:/app/logs
+    restart: unless-stopped

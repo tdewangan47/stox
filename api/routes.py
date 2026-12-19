@@ -5,6 +5,7 @@ These are thin wrappers around service functions in api/services.py.
 The actual logic is handler-independent and can be reused by any HTTP framework.
 """
 
+import asyncio
 import os
 import sys
 import threading
@@ -25,6 +26,7 @@ from tools.quote_tools import build_quotes_response
 from tools.outcome_tracker import compute_accuracy
 from tools.symbol_search_tools import search_internet_symbols, add_symbol_to_json, remove_symbol_from_json
 from tools.macro_tools import sort_macro_indicators
+from api.observability import metrics_endpoint
 from api.services import (
     safe_json_dumps, get_stocks_response_body, get_single_stock_data, get_history_response_body,
     get_top_pattern_picks, get_pre_breakout_projections, _load_symbols_list,
@@ -66,6 +68,40 @@ def set_managers(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, 
 
 
 # ===================================================================================== Routes
+
+async def healthz(request: Request) -> Response:
+    """GET /healthz: Lightweight liveness probe."""
+    return _json_response({
+        "status": "ok",
+        "engine": ENGINE_LABEL,
+        "timestamp": datetime.now().isoformat(),
+    })
+
+
+async def readyz(request: Request) -> Response:
+    """GET /readyz: Readiness probe verifying SQLite connectivity and symbols parquet."""
+    sqlite_ok = False
+    cache_mgr = _managers.get("cache_mgr")
+    if cache_mgr is not None:
+        try:
+            with cache_mgr._get_connection() as conn:
+                row = conn.execute("SELECT 1").fetchone()
+                sqlite_ok = bool(row and row[0] == 1)
+        except Exception:
+            sqlite_ok = False
+
+    symbols_ok = bool(SYMBOLS_PARQUET_PATH and os.path.isfile(SYMBOLS_PARQUET_PATH))
+    is_ready = sqlite_ok and symbols_ok
+    payload = {
+        "status": "ready" if is_ready else "not_ready",
+        "checks": {
+            "sqlite": sqlite_ok,
+            "symbols_parquet": symbols_ok,
+        },
+        "timestamp": datetime.now().isoformat(),
+    }
+    return _json_response(payload, status_code=200 if is_ready else 503)
+
 
 async def status(request: Request) -> Response:
     """GET /api/status: Server status, queue, and macro indicators."""
@@ -112,7 +148,16 @@ async def stocks(request: Request) -> Response:
             universe = "curated"
         full = request.query_params.get("full", "").lower() in ("1", "true", "yes")
 
-        body = get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe=universe, summary_only=not full)
+        body = await asyncio.to_thread(
+            get_stocks_response_body,
+            cache_mgr,
+            queue_mgr,
+            hist_engine,
+            tech_engine,
+            events_engine,
+            universe=universe,
+            summary_only=not full,
+        )
         return Response(content=body, media_type="application/json", headers={"Cache-Control": "no-store"})
     except Exception as e:
         return _json_response({"error": str(e), "stocks": []}, status_code=500)
@@ -124,7 +169,8 @@ async def stock_detail(request: Request) -> Response:
         sym = str(request.path_params.get("symbol") or "").upper().strip()
         if not sym or not valid_symbol(sym):
             return _json_response({"error": "Invalid symbol"}, status_code=400)
-        item = get_single_stock_data(
+        item = await asyncio.to_thread(
+            get_single_stock_data,
             sym,
             _managers["cache_mgr"],
             _managers["queue_mgr"],
@@ -145,7 +191,7 @@ async def quotes(request: Request) -> Response:
         cache_mgr = _managers["cache_mgr"]
         quote_poller = _managers["quote_poller"]
 
-        resp = build_quotes_response(cache_mgr, quote_poller)
+        resp = await asyncio.to_thread(build_quotes_response, cache_mgr, quote_poller)
         return _json_response(resp)
     except Exception as e:
         return _json_response({"error": str(e)}, status_code=500)
@@ -155,7 +201,7 @@ async def accuracy(request: Request) -> Response:
     """GET /api/accuracy: Prediction accuracy report."""
     try:
         cache_mgr = _managers["cache_mgr"]
-        resp = compute_accuracy(cache_mgr)
+        resp = await asyncio.to_thread(compute_accuracy, cache_mgr)
         return _json_response(resp)
     except Exception as e:
         return _json_response({"error": str(e)}, status_code=500)
@@ -181,7 +227,7 @@ async def history(request: Request) -> Response:
             days = 365
 
         interval = query_params.get("interval", "1d").strip() or "1d"
-        body = get_history_response_body(sym, days, cache_mgr, tech_engine, interval=interval)
+        body = await asyncio.to_thread(get_history_response_body, sym, days, cache_mgr, tech_engine, interval=interval)
         return Response(content=body, media_type="application/json", headers={"Cache-Control": "no-store"})
     except Exception as e:
         print(f"Error fetching chart data: {e}", flush=True)
@@ -206,7 +252,8 @@ async def valuation_chart(request: Request) -> Response:
         except Exception:
             days = 365
         from tools.valuation_chart_engine import get_valuation_chart_data
-        data = get_valuation_chart_data(
+        data = await asyncio.to_thread(
+            get_valuation_chart_data,
             sym,
             chart_type=chart_type,
             limit_days=days,
@@ -230,9 +277,11 @@ async def events(request: Request) -> Response:
             return _json_response({"error": "Invalid symbol"}, status_code=400)
 
         if sym:
-            events_data = events_engine.fetch_stock_events(sym)
+            events_data = await asyncio.to_thread(events_engine.fetch_stock_events, sym)
         else:
-            events_data = {"upcoming_macro_catalysts": events_engine.get_upcoming_macro_events()}
+            events_data = {
+                "upcoming_macro_catalysts": await asyncio.to_thread(events_engine.get_upcoming_macro_events)
+            }
 
         return _json_response(events_data)
     except Exception as e:
@@ -244,7 +293,7 @@ async def search_symbol(request: Request) -> Response:
     try:
         query_params = request.query_params
         q_str = query_params.get("q", "").strip()
-        matches = search_internet_symbols(q_str)
+        matches = await asyncio.to_thread(search_internet_symbols, q_str)
         return _json_response({"query": q_str, "results": matches})
     except Exception as e:
         return _json_response({"error": str(e), "results": []}, status_code=500)
@@ -398,7 +447,7 @@ async def portfolio(request: Request) -> Response:
         from tools.kite_portfolio import KitePortfolioEngine
         cache_mgr = _managers.get("cache_mgr")
         engine = KitePortfolioEngine(cache_manager=cache_mgr)
-        data = engine.evaluate_portfolio()
+        data = await asyncio.to_thread(engine.evaluate_portfolio)
         return _json_response(data)
     except Exception as e:
         return _json_response({"error": str(e), "summary": {}, "holdings": []}, status_code=500)
@@ -411,7 +460,7 @@ async def fundamental_picks(request: Request) -> Response:
         cache_mgr = _managers.get("cache_mgr")
         universe = request.query_params.get("universe", "curated").lower().strip()
         refresh = request.query_params.get("refresh", "") in ("1", "true", "yes") or request.query_params.get("force", "") in ("1", "true", "yes")
-        data = get_fundamental_picks_data(cache_mgr, universe=universe, force_refresh=refresh)
+        data = await asyncio.to_thread(get_fundamental_picks_data, cache_mgr, universe=universe, force_refresh=refresh)
         return _json_response(data)
     except Exception as e:
         return _json_response({"error": str(e), "picks": [], "count": 0}, status_code=500)
@@ -426,19 +475,19 @@ async def macro_risk_shield(request: Request) -> Response:
 
         cache_mgr = _managers.get("cache_mgr")
         macro_engine = GlobalMacroEngine(cache_mgr)
-        macro_res = macro_engine.fetch_macro_indicators(max_age_hours=12)
+        macro_res = await asyncio.to_thread(macro_engine.fetch_macro_indicators, max_age_hours=12)
         indicators = macro_res.get("indicators", [])
         sentiment = compute_macro_sentiment(indicators)
 
         holdings = []
         try:
             port_engine = KitePortfolioEngine(cache_manager=cache_mgr)
-            port_data = port_engine.evaluate_portfolio()
+            port_data = await asyncio.to_thread(port_engine.evaluate_portfolio)
             holdings = port_data.get("holdings", [])
         except Exception:
             pass
 
-        shield_data = build_macro_risk_shield(sentiment, holdings)
+        shield_data = await asyncio.to_thread(build_macro_risk_shield, sentiment, holdings)
         return _json_response(shield_data)
     except Exception as e:
         return _json_response({"error": str(e), "risk_key": "UNAVAILABLE", "risk_label": "⚪ UNAVAILABLE"}, status_code=500)
@@ -474,7 +523,7 @@ async def auto_breakout_alerts(request: Request) -> Response:
         from tools.auto_alerts import get_auto_breakout_alerts
         cache_mgr = _managers["cache_mgr"]
         tech_engine = _managers["tech_engine"]
-        payload = get_auto_breakout_alerts(cache_mgr, tech_engine)
+        payload = await asyncio.to_thread(get_auto_breakout_alerts, cache_mgr, tech_engine)
         return _json_response(payload)
     except Exception as e:
         return _json_response({"error": str(e), "alerts": [], "total": 0}, status_code=500)
@@ -486,7 +535,7 @@ async def top_patterns(request: Request) -> Response:
         cache_mgr = _managers["cache_mgr"]
         tech_engine = _managers["tech_engine"]
         min_upside = float(request.query_params.get("min_upside", 0.0))
-        picks = get_top_pattern_picks(cache_mgr, tech_engine, min_upside=min_upside)
+        picks = await asyncio.to_thread(get_top_pattern_picks, cache_mgr, tech_engine, min_upside=min_upside)
         return _json_response({"count": len(picks), "picks": picks})
     except Exception as e:
         return _json_response({"error": str(e), "picks": []}, status_code=500)
@@ -506,7 +555,8 @@ async def pre_breakout_patterns(request: Request) -> Response:
             limit = max(1, min(int(request.query_params.get("limit", "60")), 200))
         except (ValueError, TypeError):
             limit = 60
-        payload = get_pre_breakout_projections(
+        payload = await asyncio.to_thread(
+            get_pre_breakout_projections,
             cache_mgr,
             tech_engine,
             universe=universe,
@@ -534,7 +584,7 @@ async def company_profile(request: Request) -> Response:
         cache_mgr = _managers.get("cache_mgr")
         from tools.forensic_financial_engine import ForensicFinancialEngine
         forensic_engine = ForensicFinancialEngine(cache_manager=cache_mgr)
-        analysis = forensic_engine.analyze_company(ticker)
+        analysis = await asyncio.to_thread(forensic_engine.analyze_company, ticker)
 
         gov = analysis.get("governance_telemetry", {})
         eq = analysis.get("earnings_quality", {})
@@ -582,7 +632,7 @@ async def earnings_profile(request: Request) -> Response:
         cache_mgr = _managers.get("cache_mgr")
         from tools.forensic_financial_engine import ForensicFinancialEngine
         forensic_engine = ForensicFinancialEngine(cache_manager=cache_mgr)
-        analysis = forensic_engine.analyze_company(ticker)
+        analysis = await asyncio.to_thread(forensic_engine.analyze_company, ticker)
         eq = analysis.get("earnings_quality", {})
         exc_amt = eq.get("exceptional_items")
 
@@ -613,7 +663,7 @@ async def financial_income(request: Request) -> Response:
         cache_mgr = _managers.get("cache_mgr")
         from tools.forensic_financial_engine import ForensicFinancialEngine
         forensic_engine = ForensicFinancialEngine(cache_manager=cache_mgr)
-        analysis = forensic_engine.analyze_company(ticker)
+        analysis = await asyncio.to_thread(forensic_engine.analyze_company, ticker)
         eq = analysis.get("earnings_quality", {})
         cf = analysis.get("cash_conversion", {})
 
@@ -642,7 +692,7 @@ async def financial_balance(request: Request) -> Response:
         cache_mgr = _managers.get("cache_mgr")
         from tools.forensic_financial_engine import ForensicFinancialEngine
         forensic_engine = ForensicFinancialEngine(cache_manager=cache_mgr)
-        analysis = forensic_engine.analyze_company(ticker)
+        analysis = await asyncio.to_thread(forensic_engine.analyze_company, ticker)
         solv = analysis.get("solvency_health", {})
 
         statements = [
@@ -670,7 +720,7 @@ async def financial_cashflow(request: Request) -> Response:
         cache_mgr = _managers.get("cache_mgr")
         from tools.forensic_financial_engine import ForensicFinancialEngine
         forensic_engine = ForensicFinancialEngine(cache_manager=cache_mgr)
-        analysis = forensic_engine.analyze_company(ticker)
+        analysis = await asyncio.to_thread(forensic_engine.analyze_company, ticker)
         cf = analysis.get("cash_conversion", {})
 
         statements = [
@@ -1004,8 +1054,46 @@ async def manage_stocks_toggle(request: Request) -> Response:
         return _json_response({"error": str(e)}, status_code=500)
 
 
+async def command_center(request: Request) -> Response:
+    """GET /api/command-center: Aggregated command center summary."""
+    try:
+        from api.services import get_command_center_summary
+        cache_mgr = _managers["cache_mgr"]
+        data = await asyncio.to_thread(get_command_center_summary, cache_mgr)
+        return _json_response(data)
+    except Exception as e:
+        return _json_response({"error": str(e)}, status_code=500)
+
+
+async def forensic_recommendation(request: Request) -> Response:
+    """GET /api/forensic-recommendation or /api/recommendation: Forensic analysis for a symbol."""
+    sym = (request.query_params.get("symbol", "") or "").upper().strip()
+    if not sym or not valid_symbol(sym):
+        return _json_response({"error": "Missing or invalid symbol"}, status_code=400)
+
+    price_str = (request.query_params.get("price", "") or "").strip()
+    price_val = None
+    try:
+        if price_str:
+            price_val = float(price_str)
+    except Exception:
+        pass
+
+    try:
+        from tools.forensic_financial_engine import ForensicFinancialEngine
+        cache_mgr = _managers["cache_mgr"]
+        forensic_engine = ForensicFinancialEngine(cache_manager=cache_mgr)
+        data = await asyncio.to_thread(forensic_engine.analyze_company, sym, price_override=price_val)
+        return _json_response(data)
+    except Exception as e:
+        return _json_response({"error": str(e)}, status_code=500)
+
+
 # Route definitions
 routes = [
+    Route("/healthz", endpoint=healthz, methods=["GET"]),
+    Route("/readyz", endpoint=readyz, methods=["GET"]),
+    Route("/metrics", metrics_endpoint, methods=["GET"]),
     Route("/api/status", endpoint=status, methods=["GET"]),
     Route("/api/stocks", endpoint=stocks, methods=["GET"]),
     Route("/api/manage-stocks", endpoint=manage_stocks_list, methods=["GET"]),
@@ -1052,5 +1140,8 @@ routes = [
     Route("/api/catalysts/backtest", endpoint=catalyst_backtest, methods=["GET"]),
     Route("/api/triggers/crossed", endpoint=triggers_crossed, methods=["GET"]),
     Route("/api/activity-feed", endpoint=activity_feed, methods=["GET"]),
+    Route("/api/command-center", endpoint=command_center, methods=["GET"]),
+    Route("/api/forensic-recommendation", endpoint=forensic_recommendation, methods=["GET"]),
+    Route("/api/recommendation", endpoint=forensic_recommendation, methods=["GET"]),
     Route("/favicon.ico", endpoint=favicon, methods=["GET"]),
 ]

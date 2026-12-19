@@ -12,6 +12,7 @@ Strictly Read-Only & Advisory Mode (never places or modifies brokerage orders).
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import os
 import platform
 import shutil
@@ -25,6 +26,19 @@ from typing import List, Optional
 
 ROOT_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = ROOT_DIR / "frontend"
+STORAGE_DIR = ROOT_DIR / "storage"
+DURABLE_BACKUP_FILES = (
+    "symbols.parquet",
+    "candles.parquet",
+    "stock_summaries.parquet",
+    "trade_journal.db",
+)
+EXCLUDED_BACKUP_FILES = frozenset({
+    "cache.db",
+    "kite_token.json",
+    "my_holdings.json",
+    ".env",
+})
 BACKEND_PORT = 8765
 FRONTEND_PORT = 4200
 IS_WINDOWS = os.name == "nt"
@@ -65,11 +79,30 @@ def is_port_open(port: int, host: str = "127.0.0.1") -> bool:
         return sock.connect_ex((host, port)) == 0
 
 
+def build_backend_command(py: str, host: str = "127.0.0.1", port: int = BACKEND_PORT) -> tuple[List[str], str]:
+    """Prefer Starlette ASGI via uvicorn when available; fall back to dashboard_server.py."""
+    try:
+        res = subprocess.run(
+            [py, "-c", "import uvicorn, starlette"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=10,
+        )
+        if res.returncode == 0:
+            return (
+                [py, "-m", "uvicorn", "api.main:app", "--host", host, "--port", str(port)],
+                "Starlette ASGI (uvicorn api.main:app)",
+            )
+    except Exception:
+        pass
+    return [py, str(ROOT_DIR / "dashboard_server.py")], "dashboard_server.py"
+
+
 def stop_backend_processes() -> int:
-    """Terminate any running dashboard_server.py processes across all OSes."""
+    """Terminate any running backend server processes (uvicorn or dashboard_server.py) across all OSes."""
     killed = 0
     if IS_WINDOWS:
-        # Use PowerShell CIM query to find python processes running dashboard_server.py
+        # Use PowerShell CIM query to find python processes running dashboard_server.py or uvicorn api.main:app
         cmd = [
             "powershell",
             "-NoProfile",
@@ -77,7 +110,7 @@ def stop_backend_processes() -> int:
             (
                 "Get-CimInstance Win32_Process -Filter \"Name = 'python.exe'\" "
                 "-ErrorAction SilentlyContinue | "
-                "Where-Object { $_.CommandLine -like '*dashboard_server.py*' } | "
+                "Where-Object { $_.CommandLine -like '*dashboard_server.py*' -or $_.CommandLine -like '*api.main:app*' } | "
                 "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }"
             ),
         ]
@@ -89,17 +122,18 @@ def stop_backend_processes() -> int:
             pass
     else:
         # macOS / Linux / WSL
-        try:
-            res = subprocess.run(
-                ["pkill", "-f", "dashboard_server.py"],
-                capture_output=True,
-                text=True,
-                timeout=10,
-            )
-            if res.returncode == 0:
-                killed += 1
-        except Exception:
-            pass
+        for pattern in ("dashboard_server.py", "api.main:app"):
+            try:
+                res = subprocess.run(
+                    ["pkill", "-f", pattern],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                )
+                if res.returncode == 0:
+                    killed += 1
+            except Exception:
+                pass
 
     if killed:
         time.sleep(1.0)
@@ -127,19 +161,72 @@ def run_ml_retrain(py: str) -> int:
     )
 
 
-def install_dependencies() -> int:
-    """Create .venv if missing, install Python requirements.txt, and run frontend npm install."""
-    venv_dir = ROOT_DIR / ".venv"
-    venv_py = venv_dir / ("Scripts/python.exe" if IS_WINDOWS else "bin/python")
+def run_prune_cache() -> int:
+    """Prune expired rows from SQLite cache.db and VACUUM."""
+    from storage.cache_manager import CacheManager
 
-    if not venv_py.is_file():
-        rc = run_step([sys.executable, "-m", "venv", str(venv_dir)], "Creating Python Virtual Environment (.venv)")
+    summary = CacheManager().prune_expired_and_vacuum()
+    print("\nCache Prune & Vacuum Summary:")
+    for key, val in summary.items():
+        print(f"  {key}: {val}")
+    return 0
+
+
+def backup_durable_storage(
+    storage_dir: Optional[Path] = None,
+    backups_dir: Optional[Path] = None,
+) -> tuple[Path, List[str]]:
+    """
+    Copy only durable storage files into storage/backups/<YYYYMMDD_HHMMSS>/.
+    Explicitly excludes cache.db, kite_token.json, my_holdings.json, and .env.
+    """
+    src_dir = Path(storage_dir) if storage_dir is not None else STORAGE_DIR
+    dst_root = Path(backups_dir) if backups_dir is not None else (src_dir / "backups")
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    dest_dir = dst_root / stamp
+    dest_dir.mkdir(parents=True, exist_ok=True)
+
+    copied: List[str] = []
+    for filename in DURABLE_BACKUP_FILES:
+        if filename in EXCLUDED_BACKUP_FILES:
+            continue
+        src_file = src_dir / filename
+        if src_file.is_file():
+            shutil.copy2(src_file, dest_dir / filename)
+            copied.append(filename)
+
+    return dest_dir, copied
+
+
+def run_backup() -> int:
+    """CLI handler for --backup."""
+    dest_dir, copied = backup_durable_storage()
+    print(f"\nBackup directory: {dest_dir}")
+    if copied:
+        print(f"Copied {len(copied)} durable file(s): {', '.join(copied)}")
+    else:
+        print("No durable storage files found to back up.")
+    return 0
+
+
+def install_dependencies() -> int:
+    """Sync Python dependencies via uv (or pip fallback) from pyproject.toml, and run frontend npm install."""
+    uv = shutil.which("uv")
+    if uv:
+        rc = run_step([uv, "sync"], "Installing Python Dependencies (uv sync)")
         if rc != 0:
             return rc
+    else:
+        print("[WARN] 'uv' not found on PATH; falling back to venv + pip install -e .")
+        venv_dir = ROOT_DIR / ".venv"
+        venv_py = venv_dir / ("Scripts/python.exe" if IS_WINDOWS else "bin/python")
 
-    py = str(venv_py) if venv_py.is_file() else find_venv_python()
-    req_file = ROOT_DIR / "requirements.txt"
-    if req_file.is_file():
+        if not venv_py.is_file():
+            rc = run_step([sys.executable, "-m", "venv", str(venv_dir)], "Creating Python Virtual Environment (.venv)")
+            if rc != 0:
+                return rc
+
+        py = str(venv_py) if venv_py.is_file() else find_venv_python()
         has_pip = subprocess.run(
             [py, "-m", "pip", "--version"],
             stdout=subprocess.DEVNULL,
@@ -147,27 +234,19 @@ def install_dependencies() -> int:
         ).returncode == 0
 
         if not has_pip:
-            # Bootstrap pip (e.g. for uv-created virtualenvs that omit pip by default)
             rc = run_step([py, "-m", "ensurepip", "--upgrade"], "Bootstrapping pip in .venv (ensurepip)")
             has_pip = rc == 0
 
-        if has_pip:
-            rc = run_step([py, "-m", "pip", "install", "--upgrade", "pip"], "Upgrading pip")
-            if rc != 0:
-                return rc
-            rc = run_step([py, "-m", "pip", "install", "-r", str(req_file)], "Installing Python Dependencies (requirements.txt)")
-            if rc != 0:
-                return rc
-        else:
-            uv = shutil.which("uv")
-            if not uv:
-                print("[ERROR] Neither 'pip' nor 'uv' is available to install Python dependencies.")
-                return 1
-            rc = run_step([uv, "pip", "install", "--python", py, "-r", str(req_file)], "Installing Python Dependencies via uv")
-            if rc != 0:
-                return rc
-    else:
-        print(f"[WARN] {req_file} not found; skipping Python package install.")
+        if not has_pip:
+            print("[ERROR] Neither 'uv' nor 'pip' is available to install Python dependencies.")
+            return 1
+
+        rc = run_step([py, "-m", "pip", "install", "--upgrade", "pip"], "Upgrading pip")
+        if rc != 0:
+            return rc
+        rc = run_step([py, "-m", "pip", "install", "-e", "."], "Installing Python Dependencies (pip install -e .)")
+        if rc != 0:
+            return rc
 
     npm = find_npm()
     if npm and FRONTEND_DIR.is_dir():
@@ -210,13 +289,14 @@ def run_analysis(
 
 
 def restart_backend_detached(py: str) -> None:
-    """Stop any existing backend listener and start dashboard_server.py detached."""
+    """Stop any existing backend listener and start backend server detached."""
     print("\nStopping any existing backend server...")
     killed = stop_backend_processes()
     if killed:
         print(f"  Stopped {killed} existing backend process(es).")
 
-    print("Starting backend API server (dashboard_server.py) in background...")
+    backend_cmd, backend_label = build_backend_command(py, host="127.0.0.1", port=BACKEND_PORT)
+    print(f"Starting backend API server ({backend_label}) in background...")
     kwargs: dict = {
         "cwd": str(ROOT_DIR),
         "env": base_env(),
@@ -228,7 +308,7 @@ def restart_backend_detached(py: str) -> None:
     else:
         kwargs["start_new_session"] = True
 
-    subprocess.Popen([py, str(ROOT_DIR / "dashboard_server.py")], **kwargs)
+    subprocess.Popen(backend_cmd, **kwargs)
 
     for _ in range(20):
         if is_port_open(BACKEND_PORT):
@@ -263,8 +343,10 @@ def start_servers_foreground(py: str) -> None:
     frontend_proc: Optional[subprocess.Popen] = None
 
     try:
+        backend_cmd, backend_label = build_backend_command(py, host="127.0.0.1", port=BACKEND_PORT)
+        print(f"  Backend Engine: {backend_label}")
         backend_proc = subprocess.Popen(
-            [py, str(ROOT_DIR / "dashboard_server.py")],
+            backend_cmd,
             cwd=str(ROOT_DIR),
             env=base_env(),
         )
@@ -325,7 +407,7 @@ def print_menu(py: str) -> None:
     print("  [7] Portfolio Holdings Diagnostics Only")
     print("  [8] Retrain & Evaluate ML Model (python -m ml.train --evaluate)")
     print("  [9] Full Refresh: Retrain ML + Fresh Analysis + Start Backend & UI")
-    print("  [10] Install / Update Packages (venv + requirements.txt + npm install)")
+    print("  [10] Install / Update Packages (uv sync + npm install)")
     print("  [0] Exit")
     print("=" * 72)
 
@@ -392,6 +474,8 @@ def main() -> int:
     parser.add_argument("--install", action="store_true", help="Create .venv and install Python & frontend packages")
     parser.add_argument("--symbol", default="", help="Analyze specific comma-separated symbol(s)")
     parser.add_argument("--portfolio", action="store_true", help="Run portfolio holdings diagnostics only")
+    parser.add_argument("--prune-cache", action="store_true", help="Prune expired SQLite cache rows and VACUUM")
+    parser.add_argument("--backup", action="store_true", help="Back up durable storage files to storage/backups/")
     args = parser.parse_args()
 
     py = find_venv_python()
@@ -406,10 +490,22 @@ def main() -> int:
         args.install,
         bool(args.symbol),
         args.portfolio,
+        args.prune_cache,
+        args.backup,
     ])
     if not has_flags:
         interactive_menu(py)
         return 0
+
+    if args.prune_cache:
+        rc = run_prune_cache()
+        if rc != 0:
+            return rc
+
+    if args.backup:
+        rc = run_backup()
+        if rc != 0:
+            return rc
 
     if args.install:
         rc = install_dependencies()

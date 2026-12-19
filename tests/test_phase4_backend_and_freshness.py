@@ -157,38 +157,18 @@ class Phase4BackendAndFreshnessTests(unittest.TestCase):
         self.assertEqual(parsed, {"x": None, "y": None, "z": 12.5})
 
         # Optional Starlette test if installed in environment
-        try:
-            from starlette.testclient import TestClient
-            from starlette.applications import Starlette
-            from api import routes
+        from starlette.testclient import TestClient
+        from starlette.applications import Starlette
+        from api import routes
 
-            resp = routes._json_response({"x": float("nan"), "y": float("inf"), "z": 12.5})
-            self.assertEqual(json.loads(resp.body.decode("utf-8")), {"x": None, "y": None, "z": 12.5})
-            with tempfile.TemporaryDirectory() as d:
-                cm = CacheManager(db_path=os.path.join(d, "rt.db"))
-                routes.set_managers(cm, MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(), lambda: None)
-                client = TestClient(Starlette(routes=routes.routes))
-                self.assertEqual(client.get("/api/history?days=30").status_code, 400)
-        except ImportError:
-            pass
-
-        # HTTP 400 consistency on missing symbol in dashboard_server
-        from dashboard_server import DashboardHandler
-        handler = DashboardHandler.__new__(DashboardHandler)
-        handler.headers = {"Host": "localhost:8765"}
-        handler.send_response = MagicMock()
-        handler.send_header = MagicMock()
-        handler.end_headers = MagicMock()
-        handler.wfile = MagicMock()
-        handler.rfile = MagicMock()
-        handler.path = "/api/history?days=30"
-        handler.do_GET()
-        handler.send_response.assert_called_with(400)
-
-        handler.send_response.reset_mock()
-        handler.path = "/api/recommendation"
-        handler.do_GET()
-        handler.send_response.assert_called_with(400)
+        resp = routes._json_response({"x": float("nan"), "y": float("inf"), "z": 12.5})
+        self.assertEqual(json.loads(resp.body.decode("utf-8")), {"x": None, "y": None, "z": 12.5})
+        with tempfile.TemporaryDirectory() as d:
+            cm = CacheManager(db_path=os.path.join(d, "rt.db"))
+            routes.set_managers(cm, MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock(), lambda: None)
+            client = TestClient(Starlette(routes=routes.routes))
+            self.assertEqual(client.get("/api/history?days=30").status_code, 400)
+            self.assertEqual(client.get("/api/recommendation").status_code, 400)
 
     def test_monitored_universe_coverage_and_housekeeping(self):
         from api.services import load_active_monitored_symbols

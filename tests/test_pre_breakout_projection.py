@@ -280,6 +280,7 @@ class PreBreakoutProjectionTests(unittest.TestCase):
             "agents/synthesizer_agent.py",
             "api/services.py",
             "api/routes.py",
+            "api/main.py",
             "dashboard_server.py",
             "main.py",
         ):

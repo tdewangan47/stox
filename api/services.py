@@ -102,83 +102,10 @@ def _trigger_bg_refresh(task_key: str, fn) -> None:
 
 
 # ===================================================================================== Utilities
+# Re-exported from api.services_pkg for backwards compatibility.
 
-class NaNSafeEncoder(json.JSONEncoder):
-    """
-    JSON encoder that converts NaN/Infinity floats to null and handles numpy scalars.
-    Python's json module emits bare NaN/Infinity by default, which is invalid JSON,
-    and fails on numpy scalars like np.bool_. This encoder fixes that globally.
-    """
-    def iterencode(self, obj, _one_shot=False):
-        # Pre-sanitize the object tree before encoding
-        return super().iterencode(self._sanitize(obj), _one_shot)
-
-    def _sanitize(self, obj):
-        if hasattr(obj, 'item') and callable(obj.item):
-            try:
-                obj = obj.item()
-            except Exception:
-                pass
-
-        if isinstance(obj, float):
-            if math.isnan(obj) or math.isinf(obj):
-                return None
-            return obj
-        elif isinstance(obj, dict):
-            return {k: self._sanitize(v) for k, v in obj.items()}
-        elif isinstance(obj, (list, tuple)):
-            return [self._sanitize(v) for v in obj]
-        return obj
-
-    def default(self, o):
-        if hasattr(o, 'item') and callable(o.item):
-            return o.item()
-        if hasattr(o, '__bool__'):
-            return bool(o)
-        return str(o)
-
-def safe_json_dumps(obj) -> bytes:
-    """Serialize obj to JSON bytes, replacing NaN/Infinity with null."""
-    return json.dumps(obj, cls=NaNSafeEncoder).encode("utf-8")
-
-
-def _load_symbols_list(universe: str = "catalog", active_only: bool = True):
-    """Load linear symbols list from SQLite `stocks` table (active=1 by default)."""
-    try:
-        return get_symbol_store().list_symbols(universe=universe or "catalog", active_only=active_only)
-    except Exception as e:
-        print(f"⚠️ [Services] Could not load symbols from SQLite ({universe}): {e}", flush=True)
-        return []
-
-
-def load_active_monitored_symbols(
-    include_midcap: bool = True,
-    include_holdings: bool = True,
-) -> List[Dict[str, Any]]:
-    """
-    Deduplicated active universe for QuotePoller & Scheduler:
-    All active=1 stocks from SQLite `stocks` table + local Kite holdings snapshot (if present).
-    """
-    seen: Dict[str, Dict[str, Any]] = {}
-    for item in _load_symbols_list("catalog", active_only=True):
-        sym = str(item.get("symbol") or "").upper().strip()
-        if sym and sym not in seen:
-            seen[sym] = dict(item, symbol=sym)
-
-    if include_holdings:
-        holdings_path = os.path.join(PROJECT_ROOT, "storage", "my_holdings.json")
-        if os.path.exists(holdings_path):
-            try:
-                with open(holdings_path, "r", encoding="utf-8") as f:
-                    h_data = json.load(f)
-                h_list = h_data.get("holdings", []) if isinstance(h_data, dict) else []
-                for h in h_list:
-                    sym = str(h.get("symbol") or "").upper().strip()
-                    if sym and sym not in seen:
-                        seen[sym] = {"symbol": sym, "name": sym, "sector": ""}
-            except Exception:
-                pass
-    return list(seen.values())
+from api.services_pkg.serialization import NaNSafeEncoder, safe_json_dumps
+from api.services_pkg.universe import _load_symbols_list, load_active_monitored_symbols
 
 
 # ===================================================================================== Service Functions

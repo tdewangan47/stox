@@ -8,11 +8,12 @@
 - **Privacy**: `storage/kite_token.json`, `storage/my_holdings.json`, credentials, and `.env*` files are gitignored and must never be committed.
 
 ## 2. Runtime Architecture & Ports
-- **Backend API (`dashboard_server.py`)**: Stdlib `http.server` listening on `http://127.0.0.1:8765` (config: `DASHBOARD_HOST`, `DASHBOARD_PORT`).
+- **Backend API (`api/main.py` via `uvicorn`)**: Primary Starlette ASGI server listening on `http://127.0.0.1:8765` (config: `DASHBOARD_HOST`, `DASHBOARD_PORT`).
+  - Serves REST API (`/api/*`), WebSocket updates (`/ws`), markdown reports (`/reports/*`, `/news_reports/*`, `/news/*`), and built SPA assets.
+  - `dashboard_server.py` is a thin compatibility launcher shim that delegates to `uvicorn.run("api.main:app", ...)`.
   - Does **not** hot-reload Python code; always run `.\.venv\Scripts\python.exe stox.py --restart-backend` after backend edits.
-  - Serves REST API (`/api/*`), markdown reports (`/reports/*`, `/news_reports/*`, `/news/*`), and returns 404 on `/` (legacy `static/index.html` is retired).
-  - Does **not** implement `/ws`; the Angular client automatically falls back to 30s HTTP polling via `frontend/src/app/core/services/ws.service.ts`.
-- **Alternate ASGI Server (`api/main.py`)**: Starlette + WebSocket (`/ws`) app sharing business logic in `api/services.py` and `api/routes.py`.
+- **Background Worker (`worker.py`)**: Headless background worker for scheduled/queued analysis and polling tasks.
+- **Dependencies (`pyproject.toml` + `uv.lock`)**: Single source of truth for Python dependencies (managed via `uv sync`).
 - **Frontend SPA (`frontend/`)**: Angular 22 dev server (`npm start` / `ng serve`) on `http://localhost:4200`, proxying `/api`, `/ws`, `/news_reports`, `/reports` to `http://localhost:8765` via `frontend/proxy.conf.json` (and `frontend/vite.config.ts`). Production build writes to `frontend/dist/stox/browser`.
 
 ## 3. Repository & Key File Map
@@ -30,7 +31,8 @@
 - `agents/`: Rule-based agents (`historical_rag_agent.py`, `technical_agent.py`, `news_sentiment_agent.py`, `macro_agent.py`, `macro_sentinel.py`, `fundamental_agent.py`, `risk_agent.py`, `synthesizer_agent.py`).
 - `tools/`: Data & quantitative engines (`historical_data_tools.py`, `tech_tools.py`, `pattern_engine.py`, `forensic_financial_engine.py`, `fundamental_tools.py`, `fundamental_picks.py`, `long_term_strategy.py`, `peer_benchmark_engine.py`, `quote_tools.py`, `kite_portfolio.py`, `market_scanner.py`, `events_tools.py`, `scheduler.py`, `web_security.py`, `outcome_tracker.py`).
 - `api/services.py`: Shared data assembly (`_load_symbols_list(universe=...)`, `get_all_stock_data(..., universe=...)`, `get_stocks_response_body(..., universe=...)` with per-universe `_stocks_cache[universe]`, `get_history_response_body`, `get_top_pattern_picks`).
-- `dashboard_server.py` & `api/routes.py`: HTTP endpoint handlers parsing `?universe=curated|midcap250|all_nse` on `/api/stocks`.
+- `api/routes.py` & `api/main.py`: Starlette HTTP/WebSocket handlers parsing `?universe=curated|midcap250|all_nse` on `/api/stocks` (`dashboard_server.py` is a thin Uvicorn launcher shim).
+- `worker.py`: Headless background worker.
 
 ### Frontend Structure (`frontend/src/`)
 - **Entry & Root**: `main.ts` bootstraps `AppComponent` in `frontend/src/app.ts` (`<app-shell>`).
