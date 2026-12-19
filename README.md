@@ -9,9 +9,43 @@ Stox pairs corporate-action-adjusted NSE historical data with a **deterministic 
 
 ---
 
-## 🚀 Quick Start (All OS: Windows, macOS, Linux, WSL)
+## 🐳 Quick Start with Docker (Recommended)
 
-**Prerequisites:** Python 3.11+ and Node.js 20+ (for the Angular UI).
+Run the full stack (built Angular 22 SPA + Starlette/Uvicorn API + headless background worker) with Docker Compose:
+
+```bash
+# Build and start both services (api + worker) in the background
+docker compose up -d --build
+```
+
+- **App & API URL:** `http://127.0.0.1:8765` (serves the production Angular build directly—no separate `ng serve` needed).
+- **View logs:** `docker compose logs -f` (or `docker compose logs -f worker` for scheduler/polling logs).
+- **Stop:** `docker compose down`
+- **After code changes:** rebuild and recreate with `docker compose up -d --build`.
+
+### Scheduled Runs & Architecture in Docker
+`docker-compose.yml` splits serving and background work into two containers sharing `./storage` and `./logs`:
+- **`api`** (`uvicorn api.main:app`, `AUTO_SCHEDULE=0`): Serves HTTP/WebSocket API and the built UI on `127.0.0.1:8765`.
+- **`worker`** (`python worker.py`, `AUTO_SCHEDULE=1`, `restart: unless-stopped`): Runs `QuotePoller` (live quotes during market hours), `BackgroundMacroSentinel`, and `Scheduler`:
+  - **Pre-market** (`08:45 IST` on trading days, once/day): refreshes macro indicators and stock news.
+  - **Post-close** (`16:15 IST`, once/session): downloads final daily candles, runs two-tier analysis, resolves open predictions, and prunes old outputs (`>7` days).
+  - **Stale check** (every 15 min): re-syncs/re-analyzes symbols older than 18h or before the last session close.
+  - Jobs are keyed by date in `storage/cache.db` (`kv_state`), so restarts won't duplicate work and missed sessions catch up automatically on next start.
+
+### Manual Steps When Using Docker
+- **Environment variables:** Place optional keys/config in `.env` at the repo root (loaded automatically by `docker-compose.yml`).
+- **Zerodha Kite daily login (optional):** Kite tokens expire daily (~06:00 IST). Refresh `storage/kite_token.json` on the host (e.g. `python tools/kite_portfolio.py --login` or `python stox.py --portfolio`); `./storage` is bind-mounted into both containers so it is picked up immediately.
+- **One-off CLI jobs:** Run ad-hoc tasks inside the worker container:
+  ```bash
+  docker compose exec worker python -m ml.train --evaluate   # Retrain & evaluate ML model
+  docker compose exec worker python main.py --midcap-250    # Bulk Midcap 250 scan
+  ```
+
+---
+
+## 🚀 Local Dev Quick Start (All OS: Windows, macOS, Linux, WSL)
+
+**Prerequisites:** Python 3.11+ (`uv` recommended) and Node.js 22+ (for the Angular 22 UI).
 
 Run the single cross-platform menu launcher from the repo root:
 
@@ -31,7 +65,7 @@ python stox.py
 | **`[7]`** | **Portfolio Holdings Diagnostics Only** |
 | **`[8]`** | **Retrain & Evaluate ML Model** (`python -m ml.train --evaluate`) |
 | **`[9]`** | **Full Refresh:** Retrain ML + fresh analysis + start Backend & UI |
-| **`[10]`** | **Install / Update Packages** (creates `.venv`, installs `requirements.txt` & `frontend/` `npm install`) |
+| **`[10]`** | **Install / Update Packages** (creates `.venv`, installs `pyproject.toml`/`uv.lock` deps & `frontend/` `npm install`) |
 
 ### Direct CLI Flags (Optional, Non-Interactive)
 ```bash
@@ -50,9 +84,9 @@ python stox.py --portfolio                # Portfolio holdings diagnostics
 
 ---
 
-## 🔄 Background Service & Scheduled Cron Setup
+## 🔄 Local Background Service & Scheduled Cron Setup (Without Docker)
 
-`dashboard_server.py` serves both the Backend API and the built Angular production UI (`frontend/dist/stox/browser/`) on `http://127.0.0.1:8765`, so you can run Stox silently in the background with scheduled market-hours refreshes and never start it manually.
+`api/main.py` (via `uvicorn`, or the `dashboard_server.py` compatibility shim) serves both the Backend API and the built Angular production UI (`frontend/dist/stox/browser/`) on `http://127.0.0.1:8765`, and `worker.py` runs headless background polling and scheduling. If you prefer running natively instead of Docker Compose:
 
 ### Prerequisites (One-Time Build)
 ```bash
@@ -145,6 +179,6 @@ docker run -d --name stox-valkey --restart unless-stopped -p 127.0.0.1:6379:6379
 # Backend unit & safety regression tests
 python -m unittest discover tests
 
-# Angular frontend production build
-cd frontend && npm run build
+# Angular frontend production build & unit tests (Vitest)
+cd frontend && npm run build && npm test
 ```
