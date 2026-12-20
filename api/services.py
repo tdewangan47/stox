@@ -91,6 +91,8 @@ def _bg_queue_worker() -> None:
             with _bg_refresh_lock:
                 _bg_refreshing.discard(task_key)
             _bg_queue.task_done()
+            # Yield briefly between background jobs so the Uvicorn event loop stays responsive
+            time.sleep(0.25)
 
 
 def _ensure_bg_worker() -> None:
@@ -743,8 +745,34 @@ def _extract_numeric_val(val: Any) -> Optional[float]:
 _picks_cache: Dict[str, Any] = {}
 _picks_lock = threading.Lock()
 PICKS_CACHE_SECONDS = 45
+TABLE_MAX_STALE_SECONDS = 1800  # 30 min max stale ceiling so old stock data is never too stale to be useful
 _pre_breakout_cache: Dict[str, Any] = {}
 _pre_breakout_lock = threading.Lock()
+
+
+def _save_bounded_disk_cache(cache_mgr, kv_key: str, data: Any) -> None:
+    """Persist a snapshot with a timestamp so SWR never serves overly old stock data."""
+    try:
+        envelope = {"_cached_at": time.time(), "data": data}
+        cache_mgr.set_kv(kv_key, safe_json_dumps(envelope).decode("utf-8"))
+    except Exception:
+        pass
+
+
+def _load_bounded_disk_cache(cache_mgr, kv_key: str, max_stale_seconds: float = TABLE_MAX_STALE_SECONDS):
+    """Load persisted snapshot if and only if its age is within max_stale_seconds."""
+    try:
+        raw_disk = cache_mgr.get_kv(kv_key)
+        if not raw_disk:
+            return None
+        parsed = json.loads(raw_disk)
+        if isinstance(parsed, dict) and "_cached_at" in parsed and "data" in parsed:
+            age = time.time() - float(parsed.get("_cached_at") or 0.0)
+            if 0.0 <= age < max_stale_seconds:
+                return parsed["data"], float(parsed["_cached_at"])
+    except Exception:
+        pass
+    return None
 
 
 def get_pre_breakout_projections(
@@ -764,7 +792,8 @@ def get_pre_breakout_projections(
     except Exception:
         marker = None
     eff_limit = max(1, min(int(limit or 60), 200))
-    cache_key = (universe, bool(include_fresh), bool(high_conviction_only), eff_limit, marker, int(time.time() // PICKS_CACHE_SECONDS))
+    now = time.time()
+    cache_key = (universe, bool(include_fresh), bool(high_conviction_only), eff_limit, marker, int(now // PICKS_CACHE_SECONDS))
     bucket_key = (universe, bool(include_fresh), bool(high_conviction_only), eff_limit)
 
     kv_key = f"cache:pre_breakout:{universe}:{int(bool(include_fresh))}:{int(bool(high_conviction_only))}:{eff_limit}"
@@ -779,31 +808,27 @@ def get_pre_breakout_projections(
             high_conviction_only=high_conviction_only,
         )
         with _pre_breakout_lock:
-            _pre_breakout_cache[bucket_key] = {"key": cache_key, "data": res}
-        try:
-            cache_mgr.set_kv(kv_key, safe_json_dumps(res).decode("utf-8"))
-        except Exception:
-            pass
+            _pre_breakout_cache[bucket_key] = {"key": cache_key, "ts": time.time(), "data": res}
+        _save_bounded_disk_cache(cache_mgr, kv_key, res)
         return res
 
     with _pre_breakout_lock:
         hit = _pre_breakout_cache.get(bucket_key)
         if hit:
-            if hit.get("key") != cache_key:
-                _trigger_bg_refresh(f"pre_breakout:{bucket_key}", _rebuild)
-            return hit["data"]
+            age = now - float(hit.get("ts") or 0.0)
+            if age < TABLE_MAX_STALE_SECONDS:
+                if hit.get("key") != cache_key:
+                    _trigger_bg_refresh(f"pre_breakout:{bucket_key}", _rebuild)
+                return hit["data"]
 
-    # Disk-backed SWR: if we have a persisted snapshot in cache.db, serve it immediately (<10ms) and refresh in background
-    try:
-        raw_disk = cache_mgr.get_kv(kv_key)
-        if raw_disk:
-            disk_data = json.loads(raw_disk)
-            with _pre_breakout_lock:
-                _pre_breakout_cache[bucket_key] = {"key": None, "data": disk_data}
-            _trigger_bg_refresh(f"pre_breakout:{bucket_key}", _rebuild)
-            return disk_data
-    except Exception:
-        pass
+    # Disk-backed bounded SWR: serve persisted snapshot immediately (<10ms) if < 30m old, and refresh in background
+    disk_hit = _load_bounded_disk_cache(cache_mgr, kv_key, TABLE_MAX_STALE_SECONDS)
+    if disk_hit is not None:
+        disk_data, disk_ts = disk_hit
+        with _pre_breakout_lock:
+            _pre_breakout_cache[bucket_key] = {"key": None, "ts": disk_ts, "data": disk_data}
+        _trigger_bg_refresh(f"pre_breakout:{bucket_key}", _rebuild)
+        return disk_data
 
     return _rebuild()
 
@@ -870,7 +895,21 @@ def _compute_pre_breakout_projections(
             if hit is not None:
                 patterns_by_sym[sym_clean] = hit
                 continue
-        missing_syms.append(sym_clean)
+        # Fast path: reuse pre-computed chart_patterns from technical_agent cache
+        tech_out = (bulk_outputs.get(sym_clean, {}).get(TECH_AGENT) or {}).get("output") or {}
+        cached_pats = tech_out.get("chart_patterns")
+        if isinstance(cached_pats, list):
+            patterns_by_sym[sym_clean] = cached_pats
+            if last_date:
+                with _pattern_memo_lock:
+                    _pattern_memo[(sym_clean, last_date)] = cached_pats
+            continue
+        if candle_summaries.get(sym_clean):
+            missing_syms.append(sym_clean)
+
+    # Cap synchronous fallback pattern scans so cold requests never time out
+    if len(missing_syms) > 60:
+        missing_syms = missing_syms[:60]
 
     if missing_syms:
         if hasattr(cache_mgr, "get_candles_bulk_ohlcv"):
@@ -1392,7 +1431,8 @@ _fund_bt_cache: Dict[str, Dict[str, Any]] = {}
 
 def get_fundamental_picks_data(cache_mgr, universe: str = "curated", force_refresh: bool = False) -> Dict[str, Any]:
     """
-    Compute Top 10 Fundamental Picks for the requested universe using single bulk SQLite queries.
+    Compute Top 10 Fundamental Picks for the requested universe using single bulk SQLite queries
+    with bounded disk-backed SWR (30 min max-stale ceiling).
     """
     if universe not in ("curated", "midcap250", "all_nse", "catalog"):
         universe = "curated"
@@ -1401,21 +1441,34 @@ def get_fundamental_picks_data(cache_mgr, universe: str = "curated", force_refre
         marker = cache_mgr.get_agent_runs_marker()
     except Exception:
         marker = None
-    fkey = (universe, marker, int(time.time() // PICKS_CACHE_SECONDS))
+    now = time.time()
+    fkey = (universe, marker, int(now // PICKS_CACHE_SECONDS))
+    kv_key = f"cache:fundamental_picks:{universe}"
 
     def _rebuild():
         res = _compute_fundamental_picks(cache_mgr, universe, force_refresh=force_refresh)
         with _picks_lock:
-            _picks_cache["fund_" + universe] = {"key": fkey, "data": res}
+            _picks_cache["fund_" + universe] = {"key": fkey, "ts": time.time(), "data": res}
+        _save_bounded_disk_cache(cache_mgr, kv_key, res)
         return res
 
     if not force_refresh:
         with _picks_lock:
             hit = _picks_cache.get("fund_" + universe)
             if hit:
-                if hit["key"] != fkey:
-                    _trigger_bg_refresh(f"fund_picks:{universe}", _rebuild)
-                return hit["data"]
+                age = now - float(hit.get("ts") or 0.0)
+                if age < TABLE_MAX_STALE_SECONDS:
+                    if hit.get("key") != fkey:
+                        _trigger_bg_refresh(f"fund_picks:{universe}", _rebuild)
+                    return hit["data"]
+
+        disk_hit = _load_bounded_disk_cache(cache_mgr, kv_key, TABLE_MAX_STALE_SECONDS)
+        if disk_hit is not None:
+            disk_data, disk_ts = disk_hit
+            with _picks_lock:
+                _picks_cache["fund_" + universe] = {"key": None, "ts": disk_ts, "data": disk_data}
+            _trigger_bg_refresh(f"fund_picks:{universe}", _rebuild)
+            return disk_data
 
     return _rebuild()
 
@@ -1437,42 +1490,18 @@ def _compute_fundamental_picks(cache_mgr, universe: str, force_refresh: bool = F
                 "sector": s.get("sector") or "Indian Equities",
             }
     sym_names = list(sym_meta.keys())
-    quotes = cache_mgr.get_all_quotes()
     bulk_outputs = cache_mgr.get_latest_agent_outputs_bulk(symbols=sym_names)
+    # Only query DuckDB/Parquet candles for symbols that actually have synth_res but are missing pct_from_52w_high
+    missing_52w_syms = [
+        sym for sym in sym_names
+        if (bulk_outputs.get(sym, {}).get(SYNTH_AGENT) or {}).get("output")
+        and (((bulk_outputs.get(sym, {}).get(TECH_AGENT) or {}).get("output") or {}).get("raw_indicators") or {}).get("pct_from_52w_high") is None
+    ]
     candle_summaries = (
-        cache_mgr.get_candles_bulk_summary(sym_names, limit_days=260, sparkline_days=5)
-        if hasattr(cache_mgr, "get_candles_bulk_summary")
+        cache_mgr.get_candles_bulk_summary(missing_52w_syms, limit_days=260, sparkline_days=5)
+        if missing_52w_syms and hasattr(cache_mgr, "get_candles_bulk_summary")
         else {}
     )
-    # Compute deterministic market & sector breadth regime from cached candles/SMA50
-    _mkt_total = 0
-    _mkt_healthy = 0
-    _sec_stats: Dict[str, List[int]] = {}  # sector -> [healthy, total]
-    for s_k, s_meta in sym_meta.items():
-        cs = candle_summaries.get(s_k)
-        sp = cs["sparkline"] if cs else []
-        if not sp:
-            continue
-        lp_s = _extract_numeric_val((quotes.get(s_k) or {}).get("ltp")) or _extract_numeric_val(cs.get("latest_close"))
-        if not lp_s:
-            continue
-        ri = ((bulk_outputs.get(s_k, {}).get(TECH_AGENT) or {}).get("output") or {}).get("raw_indicators") or {}
-        s50 = _extract_numeric_val(ri.get("sma_50"))
-        healthy = (lp_s >= s50 * 0.98) if (s50 and s50 > 0) else (len(sp) >= 11 and lp_s >= sp[-11])
-        _mkt_total += 1
-        if healthy:
-            _mkt_healthy += 1
-        sec_name = s_meta.get("sector") or "Indian Equities"
-        st = _sec_stats.setdefault(sec_name, [0, 0])
-        st[1] += 1
-        if healthy:
-            st[0] += 1
-
-    market_ok = (_mkt_healthy / _mkt_total >= 0.45) if _mkt_total >= 10 else None
-    sector_ok_map = {
-        sec: (vals[0] / vals[1] >= 0.45) if vals[1] >= 3 else None
-        for sec, vals in _sec_stats.items()
-    }
 
     picks: List[Dict[str, Any]] = []
 
@@ -1514,6 +1543,24 @@ def _compute_fundamental_picks(cache_mgr, universe: str, force_refresh: bool = F
         forensic_d = (fund_res or {}).get("forensic_analysis")
         _refresh_peg_and_forensic(sym, sec, last_price, raw_fund, forensic_d, fund_res, synth_res)
 
+        pick = score_fundamental_pick(sym, synth_res, tech_res, fund_res=fund_res, sector=sec)
+        if pick is None or (pick.get("score") or 0) < 35 or not pick.get("last_price"):
+            continue
+        pick["company"] = cname
+        pick["sector"] = sec
+        pick["_meta"] = (sym, cname, sec, last_price, synth_res, raw_fund, forensic_d)
+        picks.append(pick)
+
+    picks = apply_sector_relative_ranking(picks)
+    picks.sort(key=lambda x: x["score"], reverse=True)
+    top10 = picks[:10]
+
+    # Refresh live long-term rating only for the Top 10 winners (avoids 2,400x per-symbol overhead)
+    for pick in top10:
+        meta = pick.pop("_meta", None)
+        if not meta:
+            continue
+        sym, cname, sec, last_price, synth_res, raw_fund, forensic_d = meta
         if last_price > 0 and synth_res and isinstance(synth_res.get("structured_signal"), dict):
             short_verdict = synth_res["structured_signal"].get("action_verdict", "HOLD")
             lt_sig = long_term_engine.evaluate_long_term_stock(
@@ -1525,26 +1572,28 @@ def _compute_fundamental_picks(cache_mgr, universe: str, force_refresh: bool = F
                 fund_data=raw_fund,
                 forensic_data=forensic_d,
             )
+            pick["lt_verdict"] = lt_sig["long_term_verdict"]
             synth_res["structured_signal"]["long_term_verdict"] = lt_sig["long_term_verdict"]
             synth_res["structured_signal"]["long_term_target"] = lt_sig["long_term_target"]
+    for p in picks[10:]:
+        p.pop("_meta", None)
 
-        pick = score_fundamental_pick(sym, synth_res, tech_res, fund_res=fund_res, sector=sec)
-        if pick is None or (pick.get("score") or 0) < 35 or not pick.get("last_price"):
-            continue
-        pick["company"] = cname
-        pick["sector"] = sec
-        picks.append(pick)
-
-    picks = apply_sector_relative_ranking(picks)
-    picks.sort(key=lambda x: x["score"], reverse=True)
-    top10 = picks[:10]
-
+    bt_kv_key = f"cache:fund_bt:{universe}"
     with _picks_lock:
         bt_hit = None if force_refresh else _fund_bt_cache.get(universe)
-    if bt_hit is None:
-        bt_hit = run_fundamental_picks_backtest(cache_mgr, symbols_list)
-        with _picks_lock:
-            _fund_bt_cache[universe] = bt_hit
+    if bt_hit is None and not force_refresh:
+        disk_bt = _load_bounded_disk_cache(cache_mgr, bt_kv_key, max_stale_seconds=86400.0)
+        if disk_bt is not None:
+            bt_hit = disk_bt[0]
+            with _picks_lock:
+                _fund_bt_cache[universe] = bt_hit
+    if force_refresh:
+        def _compute_bt(cm=cache_mgr, syms=list(symbols_list), u=universe, kv=bt_kv_key):
+            bt_res = run_fundamental_picks_backtest(cm, syms)
+            with _picks_lock:
+                _fund_bt_cache[u] = bt_res
+            _save_bounded_disk_cache(cm, kv, bt_res)
+        _trigger_bg_refresh(f"fund_bt:{universe}", _compute_bt)
 
     return {"picks": top10, "count": len(top10), "universe": len(symbols_list), "backtest": bt_hit}
 
@@ -1713,23 +1762,42 @@ def get_btst_2pm_response(
     max_picks: int = 12,
     force_refresh: bool = False,
 ) -> Dict[str, Any]:
-    """Cached wrapper around tools.btst_2pm_engine.scan_btst_2pm_picks."""
+    """Bounded disk-backed SWR wrapper around tools.btst_2pm_engine.scan_btst_2pm_picks."""
     u = str(universe or "midcap250").lower().strip()
     mp = max(1, min(int(max_picks or 12), 25))
     key = (u, mp)
+    kv_key = f"cache:btst_2pm:{u}:{mp}"
     now = time.time()
+
+    def _rebuild():
+        from tools.btst_2pm_engine import scan_btst_2pm_picks
+        data = scan_btst_2pm_picks(cache_mgr, universe=u, max_picks=mp)
+        with _btst_2pm_lock:
+            _btst_2pm_cache[key] = {"ts": time.time(), "data": data}
+        _save_bounded_disk_cache(cache_mgr, kv_key, data)
+        return dict(data)
 
     if not force_refresh:
         with _btst_2pm_lock:
             hit = _btst_2pm_cache.get(key)
-        if hit and (now - float(hit.get("ts") or 0.0)) < BTST_2PM_CACHE_SECONDS:
-            return dict(hit["data"])
+        if hit:
+            age = now - float(hit.get("ts") or 0.0)
+            if age < BTST_2PM_CACHE_SECONDS:
+                return dict(hit["data"])
+            if age < TABLE_MAX_STALE_SECONDS:
+                _trigger_bg_refresh(f"btst_2pm:{u}:{mp}", _rebuild)
+                return dict(hit["data"])
 
-    from tools.btst_2pm_engine import scan_btst_2pm_picks
-    data = scan_btst_2pm_picks(cache_mgr, universe=u, max_picks=mp)
-    with _btst_2pm_lock:
-        _btst_2pm_cache[key] = {"ts": time.time(), "data": data}
-    return dict(data)
+        disk_hit = _load_bounded_disk_cache(cache_mgr, kv_key, TABLE_MAX_STALE_SECONDS)
+        if disk_hit is not None:
+            disk_data, disk_ts = disk_hit
+            with _btst_2pm_lock:
+                _btst_2pm_cache[key] = {"ts": disk_ts, "data": disk_data}
+            if (now - disk_ts) >= BTST_2PM_CACHE_SECONDS:
+                _trigger_bg_refresh(f"btst_2pm:{u}:{mp}", _rebuild)
+            return dict(disk_data)
+
+    return _rebuild()
 
 
 _trigger_cross_lock = threading.Lock()
@@ -1742,7 +1810,7 @@ def get_triggered_breakouts_response(
     tech_engine=None,
     universe: str = "monitored",
 ) -> Dict[str, Any]:
-    """Disk-backed SWR cached wrapper around tools.trigger_monitor.scan_triggered_breakouts."""
+    """Bounded disk-backed SWR cached wrapper around tools.trigger_monitor.scan_triggered_breakouts."""
     u = str(universe or "monitored").lower().strip()
     kv_key = f"cache:triggered_breakouts:{u}"
     now = time.time()
@@ -1756,30 +1824,26 @@ def get_triggered_breakouts_response(
         res = scan_triggered_breakouts(cache_mgr, tech_engine=tech_engine, universe=u, publish_alerts=True)
         with _trigger_cross_lock:
             _trigger_cross_cache[u] = {"ts": time.time(), "marker": marker, "data": res}
-        try:
-            cache_mgr.set_kv(kv_key, safe_json_dumps(res).decode("utf-8"))
-        except Exception:
-            pass
+        _save_bounded_disk_cache(cache_mgr, kv_key, res)
         return res
 
     with _trigger_cross_lock:
         hit = _trigger_cross_cache.get(u)
         if hit:
-            if hit.get("marker") != marker or (now - hit["ts"]) >= TRIGGER_CROSS_CACHE_SECONDS:
-                _trigger_bg_refresh(f"triggered:{u}", _rebuild)
-            return hit["data"]
+            age = now - float(hit.get("ts") or 0.0)
+            if age < TABLE_MAX_STALE_SECONDS:
+                if hit.get("marker") != marker or age >= TRIGGER_CROSS_CACHE_SECONDS:
+                    _trigger_bg_refresh(f"triggered:{u}", _rebuild)
+                return hit["data"]
 
-    # Disk-backed SWR: serve persisted snapshot immediately (<10ms) and refresh in background
-    try:
-        raw_disk = cache_mgr.get_kv(kv_key)
-        if raw_disk:
-            disk_data = json.loads(raw_disk)
-            with _trigger_cross_lock:
-                _trigger_cross_cache[u] = {"ts": 0.0, "marker": None, "data": disk_data}
-            _trigger_bg_refresh(f"triggered:{u}", _rebuild)
-            return disk_data
-    except Exception:
-        pass
+    # Disk-backed bounded SWR: serve persisted snapshot immediately (<10ms) if < 30m old, and refresh in background
+    disk_hit = _load_bounded_disk_cache(cache_mgr, kv_key, TABLE_MAX_STALE_SECONDS)
+    if disk_hit is not None:
+        disk_data, disk_ts = disk_hit
+        with _trigger_cross_lock:
+            _trigger_cross_cache[u] = {"ts": disk_ts, "marker": None, "data": disk_data}
+        _trigger_bg_refresh(f"triggered:{u}", _rebuild)
+        return disk_data
 
     return _rebuild()
 
@@ -1815,31 +1879,33 @@ def start_background_cache_warmer(
             "warm:patterns:top",
             lambda: get_top_pattern_picks(cache_mgr, tech_engine, min_upside=0.0),
         )
-        _trigger_bg_refresh(
-            "warm:prebreakout:monitored",
-            lambda: get_pre_breakout_projections(cache_mgr, tech_engine, universe="monitored", include_fresh=True, limit=60, high_conviction_only=True),
-        )
-        _trigger_bg_refresh(
-            "warm:fundamental:catalog",
-            lambda: get_fundamental_picks_data(cache_mgr, universe="catalog"),
-        )
-        _trigger_bg_refresh(
-            "warm:triggered:monitored",
-            lambda: get_triggered_breakouts_response(cache_mgr, tech_engine=tech_engine, universe="monitored"),
-        )
+        for u_tbl in ("monitored", "curated", "midcap250"):
+            _trigger_bg_refresh(
+                f"warm:prebreakout:{u_tbl}",
+                lambda u=u_tbl: get_pre_breakout_projections(cache_mgr, tech_engine, universe=u, include_fresh=True, limit=60, high_conviction_only=True),
+            )
+            _trigger_bg_refresh(
+                f"warm:triggered:{u_tbl}",
+                lambda u=u_tbl: get_triggered_breakouts_response(cache_mgr, tech_engine=tech_engine, universe=u),
+            )
+        for u_btst in ("midcap250", "curated", "monitored"):
+            _trigger_bg_refresh(
+                f"warm:btst2pm:{u_btst}",
+                lambda u=u_btst: get_btst_2pm_response(cache_mgr, universe=u, max_picks=12, force_refresh=False),
+            )
+        for u_fund in ("catalog", "curated", "midcap250"):
+            _trigger_bg_refresh(
+                f"warm:fundamental:{u_fund}",
+                lambda u=u_fund: get_fundamental_picks_data(cache_mgr, universe=u),
+            )
         for u_5d in ("midcap250", "curated"):
             _trigger_bg_refresh(
                 f"warm:swing5d:{u_5d}",
                 lambda u=u_5d: get_swing_5d_response(cache_mgr, universe=u, max_picks=5, include_backtest=False),
             )
-        if include_startup_bt:
-            _trigger_bg_refresh(
-                "swing5d:bt-startup",
-                lambda: get_swing_5d_response(cache_mgr, universe="midcap250", max_picks=5, include_backtest=True),
-            )
 
     def _loop():
-        _enqueue_warm_cycle(include_startup_bt=True)
+        _enqueue_warm_cycle(include_startup_bt=False)
         print(f"⚡ [CacheWarmer] Queued initial dashboard warmups (serialized, refresh every {interval_seconds}s).", flush=True)
         while True:
             time.sleep(max(60, int(interval_seconds)))
@@ -2278,8 +2344,12 @@ def get_command_center_summary(cache_mgr) -> Dict[str, Any]:
     # 5. Market Pulse (instant read from sector_cycles_cache.json, never blocks on network)
     market_pulse: Dict[str, Any] = {}
     try:
-        sc_cache_path = os.path.join(os.path.dirname(os.path.abspath(cache_mgr.db_path)), "sector_cycles_cache.json")
-        if os.path.exists(sc_cache_path):
+        candidate_paths = [
+            os.path.join(os.path.dirname(os.path.abspath(cache_mgr.db_path)), "sector_cycles_cache.json"),
+            os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "storage", "sector_cycles_cache.json"),
+        ]
+        sc_cache_path = next((p for p in candidate_paths if os.path.exists(p)), None)
+        if sc_cache_path:
             with open(sc_cache_path, "r", encoding="utf-8") as fh:
                 sc = json.load(fh)
             mi = sc.get("market_indices") or {}
@@ -2293,6 +2363,7 @@ def get_command_center_summary(cache_mgr) -> Dict[str, Any]:
                 "nifty_50": mi.get("nifty_50"),
                 "sensex": mi.get("sensex"),
                 "bank_nifty": mi.get("bank_nifty"),
+                "net_derived_nifty_pts": mi.get("net_derived_nifty_pts"),
                 "advancing_sectors": mi.get("advancing_sectors", 0),
                 "declining_sectors": mi.get("declining_sectors", 0),
                 "top_sectors": sorted_by_pct[:3],

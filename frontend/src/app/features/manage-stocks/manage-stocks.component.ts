@@ -18,6 +18,7 @@ import {
   StoxGridComponent,
   StoxGridColumn,
 } from '../../shared/data-grid/stox-grid.component';
+import { STOX_UI_COMPONENTS } from '../../shared/ui';
 import { stocksStore } from '../../core/stores/stocks.store';
 
 export interface ManagedStockRow {
@@ -35,22 +36,17 @@ export interface ManagedStockRow {
 @Component({
   selector: 'app-manage-stocks',
   standalone: true,
-  imports: [CommonModule, FormsModule, StoxGridComponent],
+  imports: [CommonModule, FormsModule, StoxGridComponent, ...STOX_UI_COMPONENTS],
   template: `
     <!-- Grid Cell Templates (kept outside @if/*ngIf for static ViewChild) -->
     <ng-template #symTpl let-row>
-      <span class="sym-pill" [class.sym-pill--green]="row.active">{{ row.symbol }}</span>
+      <stox-symbol-pill [symbol]="row.symbol" [tone]="row.active ? 'success' : 'info'" [clickable]="false"></stox-symbol-pill>
     </ng-template>
 
     <ng-template #statusTpl let-row>
-      <span
-        class="verdict-pill"
-        [style.background]="row.active ? 'rgba(16, 185, 129, 0.16)' : 'rgba(239, 68, 68, 0.15)'"
-        [style.color]="row.active ? '#34d399' : '#f87171'"
-        [style.borderColor]="row.active ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'"
-      >
+      <stox-badge [tone]="row.active ? 'success' : 'danger'">
         {{ row.active ? 'ACTIVE' : 'DISABLED' }}
-      </span>
+      </stox-badge>
     </ng-template>
 
     <ng-template #tagsTpl let-row>

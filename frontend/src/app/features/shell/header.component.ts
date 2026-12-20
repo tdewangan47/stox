@@ -8,6 +8,7 @@ import { CommonModule } from '@angular/common';
 import { AppStore } from '../../core/stores/app.store';
 import { stocksStore, StockUniverse } from '../../core/stores/stocks.store';
 import { ApiService } from '../../core/services/api.service';
+import { wsService } from '../../core/services/ws.service';
 
 export type AppView =
   | 'command-center'
@@ -300,33 +301,26 @@ export type AppView =
           </ng-template>
         </div>
 
-        <!-- Theme Picker Dropdown pinned on the far right -->
-        <div class="menu-dropdown">
+        <!-- 2-Theme Segmented Toggle (Dark / Cool Mist Light) pinned on the far right -->
+        <div class="theme-toggle" role="group" aria-label="Theme mode">
           <button
             type="button"
-            class="header-btn btn-theme menu-trigger"
-            [class.active-menu]="openMenu() === 'theme'"
-            (click)="toggleMenu('theme', $event)"
-            title="Choose Dark or Light theme preset"
+            class="theme-opt"
+            [class.active]="theme() === 'dark'"
+            (click)="selectTheme('dark')"
+            title="Dark theme"
           >
-            <span>{{ activeThemeOption().icon }}</span>
-            <span>{{ activeThemeOption().label }}</span>
-            <span class="caret">▾</span>
+            <span>🌙</span> Dark
           </button>
-          <div class="dropdown-panel dropdown-panel-right" *ngIf="openMenu() === 'theme'">
-            <div class="dropdown-group-label">Appearance &amp; Eye Comfort</div>
-            <button
-              type="button"
-              class="dropdown-item"
-              *ngFor="let opt of themeOptions"
-              [class.active-item]="theme() === opt.id"
-              (click)="selectTheme(opt.id); closeMenu()"
-            >
-              <span class="theme-swatch" [style.background]="opt.swatch"></span>
-              <span>{{ opt.icon }} {{ opt.label }}</span>
-              <span class="nav-badge" *ngIf="theme() === opt.id">ACTIVE</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            class="theme-opt"
+            [class.active]="theme() === 'light'"
+            (click)="selectTheme('light')"
+            title="Cool Mist Light theme"
+          >
+            <span>☁️</span> Light
+          </button>
         </div>
       </div>
     </header>
@@ -673,6 +667,43 @@ export type AppView =
       animation: pulse 1.2s infinite;
     }
 
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(148, 163, 184, 0.12);
+      border: 1px solid var(--border-card);
+      border-radius: 999px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .theme-opt {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .theme-opt:hover {
+      color: var(--text-main);
+      transform: none;
+      box-shadow: none;
+    }
+
+    .theme-opt.active {
+      background: #0284c7;
+      color: #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+    }
+
     @media (max-width: 1200px) {
       .subtitle { display: none; }
       .btn-graph { display: none; }
@@ -694,19 +725,10 @@ export class HeaderComponent implements OnInit {
     this.applyTheme(this.theme());
   }
 
-  readonly themeOptions: Array<{ id: string; label: string; icon: string; swatch: string }> = [
-    { id: 'dark', label: 'Dark', icon: '🌙', swatch: '#0f172a' },
-    { id: 'light-nse', label: 'NSE Calm Blue', icon: '🔷', swatch: '#dce6f4' },
-    { id: 'light', label: 'Warm Paper', icon: '📄', swatch: '#eae8e1' },
-    { id: 'light-sage', label: 'Soft Sage', icon: '🌿', swatch: '#dce6de' },
-    { id: 'light-mist', label: 'Cool Mist', icon: '🌫️', swatch: '#dde4ee' },
-    { id: 'light-sepia', label: 'Sepia Sand', icon: '📜', swatch: '#e6dcc8' },
-  ];
-
   currentUniverse = stocksStore.activeUniverse;
   totalStocksCount = () => stocksStore.stocks().length;
-  theme = signal<string>(HeaderComponent.readStoredTheme());
-  openMenu = signal<'views' | 'tables' | 'tools' | 'reports' | 'alerts' | 'theme' | null>(null);
+  theme = signal<'dark' | 'light'>(HeaderComponent.readStoredTheme());
+  openMenu = signal<'views' | 'tables' | 'tools' | 'reports' | 'alerts' | null>(null);
   autoAlerts = signal<Array<{
     id: string;
     symbol: string;
@@ -720,7 +742,7 @@ export class HeaderComponent implements OnInit {
   notifPermission = signal<string>(typeof Notification !== 'undefined' ? Notification.permission : 'denied');
   private alertsTimer: any;
 
-  toggleMenu(menu: 'views' | 'tables' | 'tools' | 'reports' | 'alerts' | 'theme', event: Event): void {
+  toggleMenu(menu: 'views' | 'tables' | 'tools' | 'reports' | 'alerts', event: Event): void {
     event.stopPropagation();
     this.openMenu.set(this.openMenu() === menu ? null : menu);
   }
@@ -801,34 +823,23 @@ export class HeaderComponent implements OnInit {
     }
   }
 
-  private static readStoredTheme(): string {
+  private static readStoredTheme(): 'dark' | 'light' {
     try {
       const val = localStorage.getItem('stox_theme') || 'dark';
-      return ['dark', 'light-nse', 'light', 'light-sage', 'light-mist', 'light-sepia'].includes(val) ? val : 'dark';
+      return val === 'dark' ? 'dark' : 'light';
     } catch {
       return 'dark';
     }
   }
 
-  activeThemeOption() {
-    const cur = this.theme();
-    return this.themeOptions.find(o => o.id === cur) || this.themeOptions[0];
-  }
-
-  private applyTheme(mode: string): void {
+  private applyTheme(mode: 'dark' | 'light'): void {
     try {
-      if (mode === 'dark') {
-        document.documentElement.setAttribute('data-theme', 'dark');
-        document.documentElement.removeAttribute('data-light-variant');
-      } else {
-        document.documentElement.setAttribute('data-theme', 'light');
-        const variant = mode.startsWith('light-') ? mode.slice(6) : 'paper';
-        document.documentElement.setAttribute('data-light-variant', variant);
-      }
+      document.documentElement.setAttribute('data-theme', mode);
+      document.documentElement.removeAttribute('data-light-variant');
     } catch {}
   }
 
-  selectTheme(next: string): void {
+  selectTheme(next: 'dark' | 'light'): void {
     this.theme.set(next);
     this.applyTheme(next);
     try {
@@ -837,7 +848,7 @@ export class HeaderComponent implements OnInit {
   }
 
   toggleTheme(): void {
-    this.selectTheme(this.theme() === 'dark' ? 'light-nse' : 'dark');
+    this.selectTheme(this.theme() === 'dark' ? 'light' : 'dark');
   }
 
   get status() { return this.appStore.status(); }
@@ -944,12 +955,23 @@ export class HeaderComponent implements OnInit {
     }
   }
 
+  private onWsAlert = () => { void this.pollAutoAlerts(); };
+
   ngOnInit(): void {
     this.pollAutoAlerts();
-    this.alertsTimer = setInterval(() => this.pollAutoAlerts(), 60_000);
+    wsService.on('trigger_alert', this.onWsAlert);
+    wsService.on('analysis_done', this.onWsAlert);
+    // Fallback poll ONLY when WebSocket is disconnected and tab is visible
+    this.alertsTimer = setInterval(() => {
+      if (wsService.isConnected()) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void this.pollAutoAlerts();
+    }, 120_000);
   }
 
   ngOnDestroy(): void {
     if (this.alertsTimer) clearInterval(this.alertsTimer);
+    wsService.off('trigger_alert', this.onWsAlert);
+    wsService.off('analysis_done', this.onWsAlert);
   }
 }

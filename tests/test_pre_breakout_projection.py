@@ -24,9 +24,12 @@ from tools.pattern_engine import QuantitativePatternEngine, compute_pattern_proj
 from tools.tech_tools import TechnicalAnalysisEngine
 
 
-def _make_df(closes, highs=None, lows=None, vols=None, start="2026-06-01"):
+def _make_df(closes, highs=None, lows=None, vols=None, start=None):
     n = len(closes)
-    dates = pd.bdate_range(start, periods=n)
+    if start is not None:
+        dates = pd.bdate_range(start, periods=n)
+    else:
+        dates = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=n)
     c = np.array(closes, dtype=float)
     h = np.array(highs, dtype=float) if highs is not None else c * 1.01
     l = np.array(lows, dtype=float) if lows is not None else c * 0.99

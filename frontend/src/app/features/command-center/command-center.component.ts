@@ -41,16 +41,22 @@ interface CommandCenterResponse {
     nifty_50?: any;
     sensex?: any;
     bank_nifty?: any;
+    net_derived_nifty_pts?: number | null;
     advancing_sectors?: number;
     declining_sectors?: number;
     top_sectors?: any[];
     bottom_sectors?: any[];
     sector_indices?: Array<{
+      id?: string;
       sector?: string;
+      sector_name?: string;
       index_name: string;
       ticker: string;
       level: number | null;
+      day_change_pts?: number | null;
       day_change_pct: number | null;
+      nifty_weight_pct?: number | null;
+      nifty_contribution_pts?: number | null;
       date?: string;
     }>;
   };
@@ -177,18 +183,27 @@ interface CommandCenterResponse {
           </div>
         </div>
 
-        <!-- 2. Market Pulse (Indices) -->
-        @if (d.market_pulse.nifty_50 || d.market_pulse.sensex || d.market_pulse.bank_nifty) {
-          <div class="cc-section">
-            <div class="sec-head-row">
-              <div class="sec-title">📈 Market Pulse</div>
+        <!-- 2. Market Pulse & Sectoral Indices -->
+        <div class="cc-section">
+          <div class="sec-head-row">
+            <div class="sec-title">📈 Market Pulse &amp; Sectoral Indices</div>
+            <div class="sec-head-right">
               @if (d.market_pulse.sector_indices && d.market_pulse.sector_indices.length > 0) {
                 <div class="sec-breadth">
-                  <span class="sb-pill sb-up">▲ {{ d.market_pulse.advancing_sectors ?? 0 }} Sectors Up</span>
+                  <span class="sb-pill sb-up">▲ {{ d.market_pulse.advancing_sectors ?? 0 }} Up</span>
                   <span class="sb-pill sb-dn">▼ {{ d.market_pulse.declining_sectors ?? 0 }} Down</span>
+                  @if (d.market_pulse.net_derived_nifty_pts !== null && d.market_pulse.net_derived_nifty_pts !== undefined) {
+                    <span class="sb-pill sb-net" [class.pos]="d.market_pulse.net_derived_nifty_pts >= 0" [class.neg]="d.market_pulse.net_derived_nifty_pts < 0">
+                      Nifty Impact: {{ d.market_pulse.net_derived_nifty_pts >= 0 ? '+' : '' }}{{ d.market_pulse.net_derived_nifty_pts }} pts
+                    </span>
+                  }
                 </div>
               }
+              <button type="button" class="link-btn" (click)="go('/sector-cycles')">Sector Cycles →</button>
             </div>
+          </div>
+
+          @if (d.market_pulse.nifty_50 || d.market_pulse.sensex || d.market_pulse.bank_nifty) {
             <div class="pulse-row">
               @for (idx of [d.market_pulse.nifty_50, d.market_pulse.sensex, d.market_pulse.bank_nifty]; track $index) {
                 @if (idx) {
@@ -197,14 +212,62 @@ interface CommandCenterResponse {
                     <div class="p-lvl">{{ idx.level !== null ? (idx.level | number:'1.2-2') : '—' }}</div>
                     <div class="p-chg" [class.pos]="(idx.day_change_pct ?? 0) >= 0" [class.neg]="(idx.day_change_pct ?? 0) < 0">
                       {{ idx.day_change_pct !== null ? ((idx.day_change_pct >= 0 ? '+' : '') + idx.day_change_pct.toFixed(2) + '%') : '—' }}
-                      @if (idx.date) { <span class="p-dt">({{ idx.date }})</span> }
+                      @if (idx.day_change_pts !== null && idx.day_change_pts !== undefined) {
+                        <span class="p-pts">({{ idx.day_change_pts >= 0 ? '+' : '' }}{{ idx.day_change_pts | number:'1.1-1' }})</span>
+                      }
+                      @if (idx.date) { <span class="p-dt">· {{ idx.date }}</span> }
                     </div>
                   </div>
                 }
               }
             </div>
-          </div>
-        }
+          }
+
+          <!-- Prominent Sectoral Indices Heatmap -->
+          @if (sortedSectorIndices(d).length > 0) {
+            <div class="sector-sub-head">
+              <span class="sector-sub-title">🏭 NSE Sectoral Indices ({{ sortedSectorIndices(d).length }})</span>
+              <div class="sector-sort-group">
+                <button type="button" class="sort-pill" [class.active]="sectorSort() === 'pct'" (click)="sectorSort.set('pct')">% Change</button>
+                <button type="button" class="sort-pill" [class.active]="sectorSort() === 'pts'" (click)="sectorSort.set('pts')">Nifty Pts</button>
+                <button type="button" class="sort-pill" [class.active]="sectorSort() === 'name'" (click)="sectorSort.set('name')">A–Z</button>
+              </div>
+            </div>
+            <div class="sector-idx-grid">
+              @for (s of sortedSectorIndices(d); track s.ticker || s.index_name) {
+                <div
+                  class="sec-idx-card clickable"
+                  [class.sec-pos]="(s.day_change_pct ?? 0) > 0"
+                  [class.sec-neg]="(s.day_change_pct ?? 0) < 0"
+                  [class.sec-strong-pos]="(s.day_change_pct ?? 0) >= 1"
+                  [class.sec-strong-neg]="(s.day_change_pct ?? 0) <= -1"
+                  (click)="go('/sector-cycles')"
+                  title="Open Sector Cycles & Quality"
+                >
+                  <div class="sec-idx-top">
+                    <span class="sec-idx-name">{{ s.index_name || s.sector_name || s.sector }}</span>
+                    <span class="sec-idx-chg" [class.pos]="(s.day_change_pct ?? 0) >= 0" [class.neg]="(s.day_change_pct ?? 0) < 0">
+                      {{ s.day_change_pct !== null ? ((s.day_change_pct >= 0 ? '+' : '') + s.day_change_pct.toFixed(2) + '%') : '—' }}
+                    </span>
+                  </div>
+                  <div class="sec-idx-bot">
+                    <span class="sec-idx-lvl">{{ s.level !== null ? (s.level | number:'1.2-2') : '—' }}</span>
+                    @if (s.nifty_contribution_pts !== null && s.nifty_contribution_pts !== undefined) {
+                      <span class="sec-idx-contrib" [class.pos]="s.nifty_contribution_pts >= 0" [class.neg]="s.nifty_contribution_pts < 0">
+                        {{ s.nifty_contribution_pts >= 0 ? '+' : '' }}{{ s.nifty_contribution_pts.toFixed(1) }} pts
+                      </span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <div class="empty-msg">
+              Sectoral indices cache not populated yet.
+              <button type="button" class="link-btn" (click)="go('/sector-cycles')">Open Sector Cycles to fetch →</button>
+            </div>
+          }
+        </div>
 
         <!-- 3. Top High-Conviction Setups Today -->
         @if (d.top_conviction_picks && d.top_conviction_picks.length > 0) {
@@ -325,34 +388,6 @@ interface CommandCenterResponse {
           </div>
         </div>
 
-        <!-- 6. Collapsible Sectoral Indices Heatmap -->
-        @if (d.market_pulse.sector_indices && d.market_pulse.sector_indices.length > 0) {
-          <div class="cc-section">
-            <div class="sec-head-row">
-              <div class="sec-title">🏭 Sectoral Indices Heatmap ({{ d.market_pulse.sector_indices.length }})</div>
-              <button type="button" class="link-btn" (click)="showSectors.set(!showSectors())">
-                {{ showSectors() ? 'Collapse ▲' : 'Expand ▼' }}
-              </button>
-            </div>
-            @if (showSectors()) {
-              <div class="sector-idx-grid">
-                @for (s of d.market_pulse.sector_indices; track s.ticker || s.index_name) {
-                  <div class="sec-idx-card" [class.sec-pos]="(s.day_change_pct ?? 0) > 0" [class.sec-neg]="(s.day_change_pct ?? 0) < 0">
-                    <div class="sec-idx-top">
-                      <span class="sec-idx-name">{{ s.index_name || s.sector }}</span>
-                      <span class="sec-idx-chg" [class.pos]="(s.day_change_pct ?? 0) >= 0" [class.neg]="(s.day_change_pct ?? 0) < 0">
-                        {{ s.day_change_pct !== null ? ((s.day_change_pct >= 0 ? '+' : '') + s.day_change_pct.toFixed(2) + '%') : '—' }}
-                      </span>
-                    </div>
-                    <div class="sec-idx-bot">
-                      <span class="sec-idx-lvl">{{ s.level !== null ? (s.level | number:'1.2-2') : '—' }}</span>
-                    </div>
-                  </div>
-                }
-              </div>
-            }
-          </div>
-        }
       } @else if (loading()) {
         <div class="cc-loading">⏳ Loading today's command center briefing…</div>
       }
@@ -450,16 +485,37 @@ interface CommandCenterResponse {
     .mover-chg { font-weight: 700; min-width: 60px; text-align: right; }
     .pos { color: var(--accent-green); }
     .neg { color: var(--accent-red); }
-    .sec-breadth { display: flex; gap: 6px; }
+    .sec-head-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .sec-breadth { display: flex; gap: 6px; flex-wrap: wrap; }
     .sb-pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
     .sb-up { background: rgba(16,185,129,0.14); color: var(--accent-green); }
     .sb-dn { background: rgba(239,68,68,0.14); color: var(--accent-red); }
-    .sector-idx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; margin-top: 6px; }
-    .sec-idx-card { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-card); background: rgba(148,163,184,0.06); }
+    .sb-net { background: rgba(148,163,184,0.14); color: var(--text-main); }
+    .p-pts { font-size: 11.5px; font-weight: 600; opacity: 0.85; margin-left: 3px; }
+    .sector-sub-head {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-card);
+    }
+    .sector-sub-title { font-size: 12.5px; font-weight: 700; color: var(--text-secondary); }
+    .sector-sort-group { display: inline-flex; gap: 4px; }
+    .sort-pill {
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; cursor: pointer;
+      background: rgba(148,163,184,0.1); color: var(--text-muted); border: 1px solid var(--border-card);
+    }
+    .sort-pill.active { background: var(--tone-info-bg); color: var(--tone-info-fg); border-color: var(--tone-info-border); }
+    .sector-idx-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 8px; margin-top: 10px; }
+    .sec-idx-card {
+      padding: 9px 11px; border-radius: 9px; border: 1px solid var(--border-card);
+      background: rgba(148,163,184,0.06); transition: transform 0.15s, border-color 0.15s;
+    }
+    .sec-idx-card:hover { transform: translateY(-1px); border-color: var(--accent-blue); }
     .sec-pos { border-left: 3px solid var(--accent-green); }
     .sec-neg { border-left: 3px solid var(--accent-red); }
-    .sec-idx-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-main); }
-    .sec-idx-bot { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+    .sec-strong-pos { background: rgba(16,185,129,0.1); }
+    .sec-strong-neg { background: rgba(239,68,68,0.1); }
+    .sec-idx-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--text-main); }
+    .sec-idx-bot { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+    .sec-idx-contrib { font-weight: 700; font-size: 10.5px; }
     .empty-msg, .cc-loading { font-size: 13px; color: var(--text-muted); padding: 12px 4px; }
     .cc-error { padding: 12px 16px; border-radius: 10px; background: rgba(239,68,68,0.12); color: var(--accent-red); font-size: 13px; }
   `]
@@ -469,7 +525,19 @@ export class CommandCenterComponent implements OnInit {
   data = signal<CommandCenterResponse | null>(null);
   loading = signal(false);
   error = signal<string | null>(null);
-  showSectors = signal(true);
+  sectorSort = signal<'pct' | 'pts' | 'name'>('pct');
+
+  sortedSectorIndices(d: CommandCenterResponse) {
+    const list = [...(d.market_pulse?.sector_indices || [])];
+    const mode = this.sectorSort();
+    if (mode === 'pts') {
+      return list.sort((a, b) => Math.abs(b.nifty_contribution_pts ?? -999) - Math.abs(a.nifty_contribution_pts ?? -999));
+    }
+    if (mode === 'name') {
+      return list.sort((a, b) => (a.index_name || '').localeCompare(b.index_name || ''));
+    }
+    return list.sort((a, b) => (b.day_change_pct ?? -999) - (a.day_change_pct ?? -999));
+  }
 
   ngOnInit(): void {
     this.load();

@@ -1,5 +1,6 @@
 import { Component, OnInit, OnDestroy, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { wsService } from '../../core/services/ws.service';
 
 interface LogFileItem {
   filename: string;
@@ -209,34 +210,35 @@ interface SystemStats {
     </div>
   `,
   styles: [`
-    .stats-page { padding: 16px 20px 32px; max-width: 1440px; margin: 0 auto; color: var(--text-primary, #e2e8f0); }
+    .stats-page { padding: 16px 20px 32px; max-width: 1440px; margin: 0 auto; color: var(--text-main, #e2e8f0); }
     .stats-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
-    .stats-title { margin: 0; font-size: 1.25rem; font-weight: 700; }
-    .stats-sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--text-muted, #94a3b8); }
-    .refresh-btn { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 7px 14px; font-weight: 600; cursor: pointer; }
-    .refresh-btn:hover:not(:disabled) { background: rgba(56, 189, 248, 0.24); }
-    .stats-error { padding: 10px 14px; border-radius: 8px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; margin-bottom: 14px; }
+    .stats-title { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--text-main, #e2e8f0); }
+    .stats-sub { margin: 4px 0 0; font-size: 0.85rem; color: var(--text-muted, #8b9bb0); }
+    .refresh-btn { background: var(--tone-info-bg, rgba(124, 185, 220, 0.09)); color: var(--tone-info-fg, #7cb9dc); border: 1px solid var(--tone-info-border, rgba(124, 185, 220, 0.20)); border-radius: 8px; padding: 7px 14px; font-weight: 600; cursor: pointer; }
+    .refresh-btn:hover:not(:disabled) { opacity: 0.9; }
+    .stats-error { padding: 10px 14px; border-radius: 8px; background: var(--tone-danger-bg, rgba(217, 138, 140, 0.09)); border: 1px solid var(--tone-danger-border, rgba(217, 138, 140, 0.20)); color: var(--tone-danger-fg, #d98a8c); margin-bottom: 14px; }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .kpi-card { background: var(--card-bg, rgba(15, 23, 42, 0.72)); border: 1px solid var(--border-color, rgba(148, 163, 184, 0.18)); border-radius: 12px; padding: 14px 16px; }
-    .kpi-green { border-left: 3px solid #22c55e; }
-    .kpi-amber { border-left: 3px solid #f59e0b; }
-    .kpi-sky { border-left: 3px solid #38bdf8; }
-    .kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted, #94a3b8); }
-    .kpi-value { font-size: 1.85rem; font-weight: 800; margin: 4px 0; }
-    .kpi-meta { font-size: 0.78rem; color: var(--text-muted, #94a3b8); }
+    .kpi-card { background: var(--bg-card, rgba(18, 26, 43, 0.75)); border: 1px solid var(--border-card, rgba(148, 163, 184, 0.16)); border-radius: 12px; padding: 14px 16px; }
+    .kpi-green { border-left: 3px solid var(--tone-success-fg, #6ec4a7); }
+    .kpi-amber { border-left: 3px solid var(--tone-warning-fg, #d9b574); }
+    .kpi-sky { border-left: 3px solid var(--tone-info-fg, #7cb9dc); }
+    .kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted, #8b9bb0); }
+    .kpi-value { font-size: 1.85rem; font-weight: 800; margin: 4px 0; color: var(--text-main, #e2e8f0); }
+    .kpi-meta { font-size: 0.78rem; color: var(--text-muted, #8b9bb0); }
     .stats-two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .panel { background: var(--card-bg, rgba(15, 23, 42, 0.72)); border: 1px solid var(--border-color, rgba(148, 163, 184, 0.18)); border-radius: 12px; padding: 14px 16px; }
-    .panel-title { margin: 0 0 10px; font-size: 0.95rem; font-weight: 700; }
+    .panel { background: var(--bg-card, rgba(18, 26, 43, 0.75)); border: 1px solid var(--border-card, rgba(148, 163, 184, 0.16)); border-radius: 12px; padding: 14px 16px; }
+    .panel-title { margin: 0 0 10px; font-size: 0.95rem; font-weight: 700; color: var(--text-main, #e2e8f0); }
     .path-list { display: flex; flex-direction: column; gap: 8px; }
     .path-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 0.82rem; flex-wrap: wrap; }
-    .path-row span { color: var(--text-muted, #94a3b8); }
-    .path-row code { background: rgba(15, 23, 42, 0.6); padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; color: #7dd3fc; word-break: break-all; }
+    .path-row span { color: var(--text-secondary, #b8c4d4); }
+    .path-row code { background: var(--tone-info-bg, rgba(124, 185, 220, 0.09)); border: 1px solid var(--tone-info-border, rgba(124, 185, 220, 0.20)); padding: 3px 8px; border-radius: 6px; font-size: 0.78rem; color: var(--tone-info-fg, #7cb9dc); word-break: break-all; }
     .log-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
     .log-controls { display: flex; gap: 6px; flex-wrap: wrap; }
-    .log-pill { background: rgba(148, 163, 184, 0.12); color: var(--text-primary, #e2e8f0); border: 1px solid rgba(148, 163, 184, 0.25); border-radius: 999px; padding: 4px 10px; font-size: 0.76rem; cursor: pointer; }
-    .log-pill.active { background: rgba(56, 189, 248, 0.2); border-color: #38bdf8; color: #38bdf8; font-weight: 600; }
-    .log-meta { font-size: 0.76rem; color: var(--text-muted, #94a3b8); margin-bottom: 6px; }
-    .log-viewer { background: #0b1120; color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 8px; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; line-height: 1.45; max-height: 460px; overflow: auto; white-space: pre-wrap; margin: 0; }
+    .log-pill { background: var(--tone-neutral-bg, rgba(148, 163, 184, 0.08)); color: var(--tone-neutral-fg, #aeb8c6); border: 1px solid var(--tone-neutral-border, rgba(148, 163, 184, 0.16)); border-radius: 999px; padding: 4px 10px; font-size: 0.76rem; cursor: pointer; }
+    .log-pill.active { background: var(--tone-info-bg, rgba(124, 185, 220, 0.09)); border-color: var(--tone-info-border, rgba(124, 185, 220, 0.20)); color: var(--tone-info-fg, #7cb9dc); font-weight: 600; }
+    .log-meta { font-size: 0.76rem; color: var(--text-muted, #8b9bb0); margin-bottom: 6px; }
+    .log-viewer { background: #0b1120; color: #cbd5e1; border: 1px solid var(--border-card, rgba(148, 163, 184, 0.18)); border-radius: 8px; padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; line-height: 1.45; max-height: 460px; overflow: auto; white-space: pre-wrap; margin: 0; }
+    :host-context([data-theme='light']) .log-viewer { background: var(--bg-input, #f7f9fc); color: var(--text-main, #1e293b); border-color: var(--border-color, rgba(30, 41, 59, 0.13)); }
   `],
 })
 export class StatsComponent implements OnInit, OnDestroy {
@@ -248,6 +250,10 @@ export class StatsComponent implements OnInit, OnDestroy {
   logMeta = signal<string>('');
   accuracy = signal<AccuracySummary | null>(null);
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private refreshInFlight = false;
+  private onWsChange = () => {
+    if (!document.hidden && !this.refreshInFlight) void this.refreshAll(true);
+  };
 
   modelVersionRows(): Array<{ version: string; n: number; greenRate: string; pf: string }> {
     const map = this.accuracy()?.by_model_version;
@@ -262,17 +268,25 @@ export class StatsComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.refreshAll();
-    // Live progress: silently refresh counters + selected log every 5s while this view is open
+    // Push-first: refresh stats only when backend emits analysis/cache changes over /ws
+    wsService.on('analysis_done', this.onWsChange);
+    wsService.on('cache_invalidated', this.onWsChange);
+    // Fallback poll ONLY when WebSocket is disconnected and tab is visible
     this.pollTimer = setInterval(() => {
-      if (!document.hidden && !this.loading()) this.refreshAll(true);
-    }, 5000);
+      if (wsService.isConnected()) return;
+      if (!document.hidden && !this.refreshInFlight) void this.refreshAll(true);
+    }, 120_000);
   }
 
   ngOnDestroy(): void {
     if (this.pollTimer) clearInterval(this.pollTimer);
+    wsService.off('analysis_done', this.onWsChange);
+    wsService.off('cache_invalidated', this.onWsChange);
   }
 
   async refreshAll(silent = false): Promise<void> {
+    if (this.refreshInFlight) return;
+    this.refreshInFlight = true;
     if (!silent) this.loading.set(true);
     this.error.set(null);
     try {
@@ -297,6 +311,7 @@ export class StatsComponent implements OnInit, OnDestroy {
     } catch (e: unknown) {
       this.error.set(e instanceof Error ? e.message : 'Failed to load statistics');
     } finally {
+      this.refreshInFlight = false;
       if (!silent) this.loading.set(false);
     }
   }

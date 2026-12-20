@@ -280,3 +280,4 @@ export class WebSocketService {
 
 // Export singleton
 export const ws = new WebSocketService();
+export const wsService = ws;

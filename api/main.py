@@ -47,7 +47,7 @@ from tools.scheduler import Scheduler
 from tools import events_bus
 from api.observability import ObservabilityMiddleware
 from api.routes import routes, set_managers
-from api.services import load_active_monitored_symbols, invalidate_stocks_cache
+from api.services import load_active_monitored_symbols, invalidate_stocks_cache, start_background_cache_warmer
 from api.security import SecurityMiddleware, WebSocketSecurityMiddleware
 from api.ws import websocket_endpoint, manager as ws_manager
 
@@ -99,6 +99,9 @@ async def lifespan(app: Starlette):
 
     # Enable optional cross-process Redis events bridge (no-op when REDIS_URL is unset)
     events_bus.enable_redis_bridge()
+
+    # Pre-warm heavy dashboard & table caches in background so first page loads don't stall
+    start_background_cache_warmer(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine)
 
     # Start quote poller only when enabled (disable on API when dedicated worker polls)
     if QUOTE_POLL_ENABLED:

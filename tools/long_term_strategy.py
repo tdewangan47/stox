@@ -77,32 +77,68 @@ def _get_cached_multi_year_perf(symbol: str, current_price: float = 0.0, sector:
                 sec_3y_buckets: Dict[str, List[float]] = {}
                 pq_store = None
                 try:
+                    from config import CANDLES_PARQUET_PATH
                     from storage.parquet_candle_store import ParquetCandleStore
-                    _pq = ParquetCandleStore(os.path.join(os.path.dirname(os.path.abspath(CACHE_DB_PATH)), "candles.parquet"))
+                    _pq_path = CANDLES_PARQUET_PATH if os.path.exists(CANDLES_PARQUET_PATH) else os.path.join(os.path.dirname(os.path.abspath(CACHE_DB_PATH)), "candles.parquet")
+                    _pq = ParquetCandleStore(_pq_path)
                     if _pq.ready:
                         pq_store = _pq
                 except Exception:
                     pq_store = None
 
                 if pq_store is not None and sym_sec_map:
-                    pq_bulk = pq_store.get_bulk_ohlcv(list(sym_sec_map.keys()), limit_days=760)
-                    for sym, c_sec in sym_sec_map.items():
-                        candles = pq_bulk.get(sym) or []
-                        if not candles:
-                            continue
-                        desc = [
-                            (float(c.get("HIGH_PRICE") or c.get("CLOSE_PRICE") or 0.0), float(c.get("CLOSE_PRICE") or 0.0))
-                            for c in reversed(candles)
-                            if str(c.get("DATE") or "") >= cutoff_3y
-                        ]
-                        entry = _compute_symbol_perf_from_rows(desc, c_sec)
-                        if not entry:
-                            continue
-                        if entry["ret_1y_pct"] is not None:
-                            sec_1y_buckets.setdefault(c_sec, []).append(entry["ret_1y_pct"])
-                        if entry["ret_3y_pct"] is not None:
-                            sec_3y_buckets.setdefault(c_sec, []).append(entry["ret_3y_pct"])
-                        perf_map[sym] = entry
+                    try:
+                        import duckdb
+                        src_sql = pq_store._source_sql() if hasattr(pq_store, "_source_sql") else f"read_parquet('{_pq_path.replace(chr(92), '/')}')"
+                        con = duckdb.connect(":memory:")
+                        try:
+                            q = f"""
+                                WITH ranked AS (
+                                    SELECT
+                                        UPPER(TRIM(symbol)) AS sym,
+                                        CAST(COALESCE(high, close, 0) AS DOUBLE) AS h,
+                                        CAST(COALESCE(close, 0) AS DOUBLE) AS c,
+                                        ROW_NUMBER() OVER (PARTITION BY UPPER(TRIM(symbol)) ORDER BY date DESC) AS rn,
+                                        COUNT(*) OVER (PARTITION BY UPPER(TRIM(symbol))) AS cnt
+                                    FROM {src_sql}
+                                    WHERE date >= ?
+                                )
+                                SELECT
+                                    sym,
+                                    MAX(cnt) AS cnt,
+                                    MAX(CASE WHEN rn = 1 THEN c END) AS p0,
+                                    MAX(CASE WHEN rn = LEAST(252, cnt) THEN c END) AS c_1y,
+                                    MAX(CASE WHEN cnt >= 480 AND rn = LEAST(756, cnt) THEN c END) AS c_3y,
+                                    MAX(h) AS h_3y
+                                FROM ranked
+                                WHERE rn <= 760
+                                GROUP BY sym
+                                HAVING MAX(cnt) >= 200
+                            """
+                            agg_rows = con.execute(q, [cutoff_3y]).fetchall()
+                        finally:
+                            con.close()
+                        for sym, cnt, p0, c_1y, c_3y, h_3y in agg_rows:
+                            c_sec = sym_sec_map.get(sym)
+                            if not c_sec or not p0 or p0 <= 0:
+                                continue
+                            ret_1y = round(((p0 - c_1y) / c_1y) * 100.0, 2) if (c_1y and c_1y > 0) else None
+                            ret_3y = round(((p0 - c_3y) / c_3y) * 100.0, 2) if (c_3y and c_3y > 0) else None
+                            dd_3y = round(((p0 - h_3y) / h_3y) * 100.0, 2) if (h_3y and h_3y > 0) else None
+                            entry = {
+                                "ret_1y_pct": ret_1y,
+                                "ret_3y_pct": ret_3y,
+                                "drawdown_3y_pct": dd_3y,
+                                "high_3y": h_3y,
+                                "canon_sector": c_sec,
+                            }
+                            if ret_1y is not None:
+                                sec_1y_buckets.setdefault(c_sec, []).append(ret_1y)
+                            if ret_3y is not None:
+                                sec_3y_buckets.setdefault(c_sec, []).append(ret_3y)
+                            perf_map[sym] = entry
+                    except Exception:
+                        pass
                     sec_med_1y = {k: round(statistics.median(v), 2) for k, v in sec_1y_buckets.items() if v}
                     sec_med_3y = {k: round(statistics.median(v), 2) for k, v in sec_3y_buckets.items() if v}
                     for sym, p_entry in perf_map.items():

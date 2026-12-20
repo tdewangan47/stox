@@ -9,6 +9,7 @@ import asyncio
 import os
 import sys
 import threading
+import time
 import urllib.parse
 from datetime import datetime
 from typing import Dict, Any
@@ -50,6 +51,36 @@ def _json_response(data: Any, status_code: int = 200) -> Response:
 
 # Injected by app factory; these are set during app startup
 _managers: Dict[str, Any] = {}
+
+# Thread-safe single-flight TTL response cache for expensive read endpoints
+_route_cache: Dict[str, tuple] = {}
+_route_cache_meta_lock = threading.Lock()
+_route_cache_key_locks: Dict[str, threading.Lock] = {}
+
+
+def _ttl_cache_call(key: str, ttl_seconds: float, fn, force_refresh: bool = False):
+    """Single-flight TTL cache: only one thread computes a given key at a time."""
+    now = time.monotonic()
+    if not force_refresh:
+        cached = _route_cache.get(key)
+        if cached is not None and (now - cached[0]) < ttl_seconds:
+            return cached[1]
+
+    with _route_cache_meta_lock:
+        key_lock = _route_cache_key_locks.get(key)
+        if key_lock is None:
+            key_lock = threading.Lock()
+            _route_cache_key_locks[key] = key_lock
+
+    with key_lock:
+        now = time.monotonic()
+        if not force_refresh:
+            cached = _route_cache.get(key)
+            if cached is not None and (now - cached[0]) < ttl_seconds:
+                return cached[1]
+        val = fn()
+        _route_cache[key] = (time.monotonic(), val)
+        return val
 
 
 def set_managers(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, quote_poller, quote_service, get_workflow):
@@ -120,26 +151,29 @@ async def status(request: Request) -> Response:
         cache_mgr = _get_manager(request, "cache_mgr")
         queue_mgr = _get_manager(request, "queue_mgr")
 
-        q_status = queue_mgr.get_queue_status()
-        shared_bulletin = cache_mgr.get_latest_market_bulletin()
-        raw_macro = cache_mgr.get_cached_macro(max_age_hours=24) or cache_mgr.get_cached_macro(max_age_hours=72)
-        macro_items = sort_macro_indicators(raw_macro)
+        def _compute():
+            q_status = queue_mgr.get_queue_status()
+            shared_bulletin = cache_mgr.get_latest_market_bulletin()
+            raw_macro = cache_mgr.get_cached_macro(max_age_hours=24) or cache_mgr.get_cached_macro(max_age_hours=72)
+            macro_items = sort_macro_indicators(raw_macro)
 
-        with _running_lock:
-            running_syms = sorted(_running_symbols)
-        sched = _managers.get("scheduler")
-        sched_status = sched.get_status() if sched is not None and hasattr(sched, "get_status") else None
+            with _running_lock:
+                running_syms = sorted(_running_symbols)
+            sched = _managers.get("scheduler")
+            sched_status = sched.get_status() if sched is not None and hasattr(sched, "get_status") else None
 
-        resp_data = {
-            "model": ENGINE_LABEL,
-            "timestamp": datetime.now().isoformat(),
-            "ws_enabled": True,
-            "queue_status": q_status,
-            "scheduler": sched_status,
-            "running_symbols": running_syms,
-            "bulletin": shared_bulletin,
-            "macro_items": macro_items
-        }
+            return {
+                "model": ENGINE_LABEL,
+                "timestamp": datetime.now().isoformat(),
+                "ws_enabled": True,
+                "queue_status": q_status,
+                "scheduler": sched_status,
+                "running_symbols": running_syms,
+                "bulletin": shared_bulletin,
+                "macro_items": macro_items
+            }
+
+        resp_data = await asyncio.to_thread(_ttl_cache_call, "status", 3.0, _compute)
         return _json_response(resp_data)
     except Exception as e:
         return _json_response({"error": str(e)}, status_code=500)
@@ -675,20 +709,24 @@ async def macro_risk_shield(request: Request) -> Response:
         from tools.kite_portfolio import KitePortfolioEngine
 
         cache_mgr = _managers.get("cache_mgr")
-        macro_engine = GlobalMacroEngine(cache_mgr)
-        macro_res = await asyncio.to_thread(macro_engine.fetch_macro_indicators, max_age_hours=12)
-        indicators = macro_res.get("indicators", [])
-        sentiment = compute_macro_sentiment(indicators)
 
-        holdings = []
-        try:
-            port_engine = KitePortfolioEngine(cache_manager=cache_mgr)
-            port_data = await asyncio.to_thread(port_engine.evaluate_portfolio)
-            holdings = port_data.get("holdings", [])
-        except Exception:
-            pass
+        def _compute():
+            macro_engine = GlobalMacroEngine(cache_mgr)
+            macro_res = macro_engine.fetch_macro_indicators(max_age_hours=12)
+            indicators = macro_res.get("indicators", [])
+            sentiment = compute_macro_sentiment(indicators)
 
-        shield_data = await asyncio.to_thread(build_macro_risk_shield, sentiment, holdings)
+            holdings = []
+            try:
+                port_engine = KitePortfolioEngine(cache_manager=cache_mgr)
+                port_data = port_engine.evaluate_portfolio()
+                holdings = port_data.get("holdings", [])
+            except Exception:
+                pass
+
+            return build_macro_risk_shield(sentiment, holdings)
+
+        shield_data = await asyncio.to_thread(_ttl_cache_call, "macro_risk_shield", 120.0, _compute)
         return _json_response(shield_data)
     except Exception as e:
         return _json_response({"error": str(e), "risk_key": "UNAVAILABLE", "risk_label": "⚪ UNAVAILABLE"}, status_code=500)
@@ -724,7 +762,12 @@ async def auto_breakout_alerts(request: Request) -> Response:
         from tools.auto_alerts import get_auto_breakout_alerts
         cache_mgr = _managers["cache_mgr"]
         tech_engine = _managers["tech_engine"]
-        payload = await asyncio.to_thread(get_auto_breakout_alerts, cache_mgr, tech_engine)
+        payload = await asyncio.to_thread(
+            _ttl_cache_call,
+            "auto_breakout_alerts",
+            60.0,
+            lambda: get_auto_breakout_alerts(cache_mgr, tech_engine),
+        )
         return _json_response(payload)
     except Exception as e:
         return _json_response({"error": str(e), "alerts": [], "total": 0}, status_code=500)
@@ -736,7 +779,12 @@ async def top_patterns(request: Request) -> Response:
         cache_mgr = _managers["cache_mgr"]
         tech_engine = _managers["tech_engine"]
         min_upside = float(request.query_params.get("min_upside", 0.0))
-        picks = await asyncio.to_thread(get_top_pattern_picks, cache_mgr, tech_engine, min_upside=min_upside)
+        picks = await asyncio.to_thread(
+            _ttl_cache_call,
+            f"top_patterns:{min_upside}",
+            60.0,
+            lambda: get_top_pattern_picks(cache_mgr, tech_engine, min_upside=min_upside),
+        )
         return _json_response({"count": len(picks), "picks": picks})
     except Exception as e:
         return _json_response({"error": str(e), "picks": []}, status_code=500)
@@ -757,13 +805,17 @@ async def pre_breakout_patterns(request: Request) -> Response:
         except (ValueError, TypeError):
             limit = 60
         payload = await asyncio.to_thread(
-            get_pre_breakout_projections,
-            cache_mgr,
-            tech_engine,
-            universe=universe,
-            include_fresh=include_fresh,
-            limit=limit,
-            high_conviction_only=high_conviction,
+            _ttl_cache_call,
+            f"pre_breakout:{universe}:{include_fresh}:{high_conviction}:{limit}",
+            60.0,
+            lambda: get_pre_breakout_projections(
+                cache_mgr,
+                tech_engine,
+                universe=universe,
+                include_fresh=include_fresh,
+                limit=limit,
+                high_conviction_only=high_conviction,
+            ),
         )
         return _json_response(payload)
     except Exception as e:
@@ -943,7 +995,13 @@ async def sector_cycles_get(request: Request) -> Response:
     try:
         refresh = str(request.query_params.get("refresh", "0")).strip().lower() in ("1", "true", "yes")
         from tools.sector_cycle_engine import get_sector_cycles_report
-        payload = await asyncio.to_thread(get_sector_cycles_report, refresh)
+        payload = await asyncio.to_thread(
+            _ttl_cache_call,
+            "sector_cycles",
+            120.0,
+            lambda: get_sector_cycles_report(refresh),
+            refresh,
+        )
         return _json_response(payload)
     except Exception as e:
         return _json_response({"error": str(e), "sectors": []}, status_code=500)
@@ -1102,7 +1160,13 @@ async def btst_2pm(request: Request) -> Response:
         except Exception:
             max_picks = 12
         refresh = str(qp.get("refresh", "0")).lower() in ("1", "true", "yes")
-        data = await asyncio.to_thread(get_btst_2pm_response, cache_mgr, universe, max_picks, refresh)
+        data = await asyncio.to_thread(
+            _ttl_cache_call,
+            f"btst_2pm:{universe}:{max_picks}",
+            60.0,
+            lambda: get_btst_2pm_response(cache_mgr, universe, max_picks, refresh),
+            refresh,
+        )
         return _json_response(data)
     except Exception as e:
         return _json_response({"error": str(e), "picks": []}, status_code=500)
@@ -1120,7 +1184,12 @@ async def swing_5d(request: Request) -> Response:
         except Exception:
             max_picks = 5
         inc_bt = str(qp.get("backtest", "0")).lower() in ("1", "true", "yes")
-        data = await asyncio.to_thread(get_swing_5d_response, cache_mgr, universe, max_picks, inc_bt)
+        data = await asyncio.to_thread(
+            _ttl_cache_call,
+            f"swing_5d:{universe}:{max_picks}:{inc_bt}",
+            60.0,
+            lambda: get_swing_5d_response(cache_mgr, universe, max_picks, inc_bt),
+        )
         return _json_response(data)
     except Exception as e:
         return _json_response({"error": str(e), "picks": []}, status_code=500)
@@ -1180,7 +1249,12 @@ async def triggers_crossed(request: Request) -> Response:
         cache_mgr = _managers["cache_mgr"]
         tech_engine = _managers.get("tech_engine")
         universe = request.query_params.get("universe", "monitored").lower().strip()
-        data = await asyncio.to_thread(get_triggered_breakouts_response, cache_mgr, tech_engine, universe)
+        data = await asyncio.to_thread(
+            _ttl_cache_call,
+            f"triggers_crossed:{universe}",
+            60.0,
+            lambda: get_triggered_breakouts_response(cache_mgr, tech_engine, universe),
+        )
         return _json_response(data)
     except Exception as e:
         return _json_response({"error": str(e), "alerts": []}, status_code=500)
@@ -1255,12 +1329,49 @@ async def manage_stocks_toggle(request: Request) -> Response:
         return _json_response({"error": str(e)}, status_code=500)
 
 
+async def system_stats(request: Request) -> Response:
+    """GET /api/stats: Live database, analysis coverage, queue, and daily log statistics."""
+    try:
+        from api.services import get_system_statistics
+        cache_mgr = _managers["cache_mgr"]
+        queue_mgr = _managers["queue_mgr"]
+        data = await asyncio.to_thread(
+            _ttl_cache_call,
+            "system_stats",
+            15.0,
+            lambda: get_system_statistics(cache_mgr, queue_mgr),
+        )
+        return _json_response(data)
+    except Exception as e:
+        return _json_response({"error": str(e)}, status_code=500)
+
+
+async def daily_logs(request: Request) -> Response:
+    """GET /api/logs?file=&tail=400: Read a daily analysis log file."""
+    try:
+        from api.services import get_daily_log_content
+        filename = request.query_params.get("file") or None
+        try:
+            tail = max(10, min(int(request.query_params.get("tail", "400") or "400"), 2000))
+        except (ValueError, TypeError):
+            tail = 400
+        data = await asyncio.to_thread(get_daily_log_content, filename, tail)
+        return _json_response(data)
+    except Exception as e:
+        return _json_response({"error": str(e)}, status_code=500)
+
+
 async def command_center(request: Request) -> Response:
     """GET /api/command-center: Aggregated command center summary."""
     try:
         from api.services import get_command_center_summary
         cache_mgr = _managers["cache_mgr"]
-        data = await asyncio.to_thread(get_command_center_summary, cache_mgr)
+        data = await asyncio.to_thread(
+            _ttl_cache_call,
+            "command_center",
+            60.0,
+            lambda: get_command_center_summary(cache_mgr),
+        )
         return _json_response(data)
     except Exception as e:
         return _json_response({"error": str(e)}, status_code=500)
@@ -1345,6 +1456,8 @@ routes = [
     Route("/api/triggers/crossed", endpoint=triggers_crossed, methods=["GET"]),
     Route("/api/activity-feed", endpoint=activity_feed, methods=["GET"]),
     Route("/api/command-center", endpoint=command_center, methods=["GET"]),
+    Route("/api/stats", endpoint=system_stats, methods=["GET"]),
+    Route("/api/logs", endpoint=daily_logs, methods=["GET"]),
     Route("/api/forensic-recommendation", endpoint=forensic_recommendation, methods=["GET"]),
     Route("/api/recommendation", endpoint=forensic_recommendation, methods=["GET"]),
     Route("/favicon.ico", endpoint=favicon, methods=["GET"]),

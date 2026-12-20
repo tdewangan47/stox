@@ -1,6 +1,7 @@
 import { Component, OnInit, OnDestroy, signal, computed, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { apiService } from '../../core/services/api.service';
+import { wsService } from '../../core/services/ws.service';
 import { stocksStore } from '../../core/stores/stocks.store';
 
 interface FeedMessage {
@@ -277,13 +278,27 @@ export class ActivityChatComponent implements OnInit, OnDestroy {
     });
   }
 
+  private pollInFlight = false;
+  private onWsActivity = () => { void this.pollFeed(); };
+
   ngOnInit(): void {
     this.pollFeed();
-    this.pollHandle = setInterval(() => this.pollFeed(), 15000);
+    wsService.on('activity_event', this.onWsActivity);
+    wsService.on('analysis_done', this.onWsActivity);
+    wsService.on('trigger_alert', this.onWsActivity);
+    // Fallback poll ONLY when WebSocket is disconnected and tab is visible
+    this.pollHandle = setInterval(() => {
+      if (wsService.isConnected()) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void this.pollFeed();
+    }, 120_000);
   }
 
   ngOnDestroy(): void {
     if (this.pollHandle) clearInterval(this.pollHandle);
+    wsService.off('activity_event', this.onWsActivity);
+    wsService.off('analysis_done', this.onWsActivity);
+    wsService.off('trigger_alert', this.onWsActivity);
   }
 
   toggleOpen(): void {
@@ -304,6 +319,8 @@ export class ActivityChatComponent implements OnInit, OnDestroy {
   }
 
   async pollFeed(): Promise<void> {
+    if (this.pollInFlight) return;
+    this.pollInFlight = true;
     try {
       const res = await apiService.getActivityFeed(this.lastEventId, 60);
       if (res.latest_id > this.lastEventId) {
@@ -317,6 +334,8 @@ export class ActivityChatComponent implements OnInit, OnDestroy {
       }
     } catch {
       // Ignore transient poll errors
+    } finally {
+      this.pollInFlight = false;
     }
   }
 

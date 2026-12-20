@@ -5,9 +5,8 @@
 
 import { Component, OnInit, OnDestroy, HostListener, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterOutlet, NavigationEnd } from '@angular/router';
+import { Router, RouterOutlet, NavigationStart, NavigationEnd, NavigationCancel, NavigationError } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { filter } from 'rxjs/operators';
 import { TickerBarComponent } from './ticker-bar.component';
 import { HeaderComponent, AppView } from './header.component';
 import { BulletinComponent } from './bulletin.component';
@@ -58,7 +57,21 @@ import { AppStore } from '../../core/stores/app.store';
           (openPortfolio)="showPortfolioModal.set(true)"
           (openKiteSession)="showKiteModal.set(true)">
         </app-header>
+
+        <!-- Immediate Route-Transition Progress Bar (prevents perceived UI freeze) -->
+        @if (routeLoading()) {
+          <div class="route-progress-track" role="progressbar" aria-label="Loading view">
+            <div class="route-progress-bar"></div>
+          </div>
+        }
       </div>
+
+      @if (routeLoading()) {
+        <div class="route-loading-toast">
+          <span class="apb-spinner"></span>
+          <span>Loading view…</span>
+        </div>
+      }
 
       <app-bulletin></app-bulletin>
 
@@ -135,6 +148,55 @@ import { AppStore } from '../../core/stores/app.store';
       z-index: 120;
     }
 
+    .route-progress-track {
+      position: relative;
+      width: 100%;
+      height: 3px;
+      background: rgba(56, 189, 248, 0.14);
+      overflow: hidden;
+    }
+
+    .route-progress-bar {
+      position: absolute;
+      top: 0;
+      left: -35%;
+      width: 35%;
+      height: 100%;
+      background: linear-gradient(90deg, #0284c7, #38bdf8, #10b981);
+      animation: route-slide 1s ease-in-out infinite;
+    }
+
+    @keyframes route-slide {
+      0% { left: -35%; }
+      100% { left: 100%; }
+    }
+
+    .route-loading-toast {
+      position: fixed;
+      top: 76px;
+      right: 20px;
+      z-index: 250;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #e0f2fe;
+      font-size: 0.74rem;
+      font-weight: 600;
+      box-shadow: 0 8px 20px rgba(2, 6, 23, 0.45);
+      pointer-events: none;
+    }
+
+    :host-context([data-theme='light']) .route-loading-toast {
+      background: #ffffff;
+      border-color: rgba(3, 105, 161, 0.3);
+      color: #0369a1;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+    }
+
     .main-content {
       flex: 1;
       display: flex;
@@ -168,9 +230,15 @@ import { AppStore } from '../../core/stores/app.store';
       backdrop-filter: blur(8px);
       padding: 8px 16px;
       font-size: 11px;
-      color: #475569;
+      color: #94a3b8;
       text-align: center;
       line-height: 1.4;
+    }
+
+    :host-context([data-theme='light']) .app-footer {
+      background: rgba(244, 242, 236, 0.95);
+      border-top-color: rgba(41, 37, 36, 0.12);
+      color: #475569;
     }
 
     .footer-content {
@@ -368,6 +436,7 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   stocksStore = stocksStore;
   activeView = signal<AppView>(ShellComponent.readViewFromUrl());
+  routeLoading = signal<boolean>(false);
   showPortfolioModal = signal<boolean>(false);
   showKiteModal = signal<boolean>(false);
   detailSymbol = signal<string | null>(ShellComponent.readDetailSymbol());
@@ -416,9 +485,20 @@ export class ShellComponent implements OnInit, OnDestroy {
     } catch {}
 
     this.syncViewFromRouter();
-    this.routerSub = this.router.events
-      .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
-      .subscribe(() => this.syncViewFromRouter());
+    this.routerSub = this.router.events.subscribe((e) => {
+      if (e instanceof NavigationStart) {
+        this.routeLoading.set(true);
+      } else if (
+        e instanceof NavigationEnd ||
+        e instanceof NavigationCancel ||
+        e instanceof NavigationError
+      ) {
+        this.routeLoading.set(false);
+        if (e instanceof NavigationEnd) {
+          this.syncViewFromRouter();
+        }
+      }
+    });
   }
 
   ngOnDestroy(): void {
@@ -483,6 +563,7 @@ export class ShellComponent implements OnInit, OnDestroy {
 
   onViewChange(view: AppView): void {
     this.activeView.set(view);
+    this.routeLoading.set(true);
     void this.router.navigate(['/', view]);
   }
 }

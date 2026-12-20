@@ -7,6 +7,8 @@ and past agent analysis outputs to avoid redundant queries and reduce execution 
 import sqlite3
 import os
 import json
+import threading
+import time
 from datetime import datetime, timedelta
 from typing import Dict, Any, Optional, List
 
@@ -601,10 +603,43 @@ class CacheManager:
         """
         Reads candle summaries (25-bar sparkline, 52W high/low, latest close/date, prev_close) for all
         or selected symbols in a single Parquet/SQLite query instead of N per-symbol queries.
+        Uses a 60s thread-safe in-memory cache to avoid redundant full-Parquet DuckDB scans across
+        concurrent API endpoints.
         """
         lim = max(25, int(limit_days))
         clean_syms = sorted({str(s).upper().strip() for s in symbols if str(s).strip()}) if symbols else None
 
+        cache_key = (lim, int(sparkline_days), tuple(clean_syms) if clean_syms is not None else None)
+        if not hasattr(self, "_bulk_summary_cache"):
+            self._bulk_summary_cache: Dict[Any, tuple] = {}
+            self._bulk_summary_lock = threading.Lock()
+
+        now_mono = time.monotonic()
+        cached = self._bulk_summary_cache.get(cache_key)
+        if cached is not None and (now_mono - cached[0]) < 60.0:
+            return cached[1]
+
+        # If a broader (all-symbols) cache for the same (lim, sparkline_days) is warm, slice from it
+        if clean_syms is not None:
+            all_cached = self._bulk_summary_cache.get((lim, int(sparkline_days), None))
+            if all_cached is not None and (now_mono - all_cached[0]) < 60.0:
+                return {s: all_cached[1][s] for s in clean_syms if s in all_cached[1]}
+
+        with self._bulk_summary_lock:
+            now_mono = time.monotonic()
+            cached = self._bulk_summary_cache.get(cache_key)
+            if cached is not None and (now_mono - cached[0]) < 60.0:
+                return cached[1]
+            result = self._get_candles_bulk_summary_uncached(clean_syms, lim, sparkline_days)
+            self._bulk_summary_cache[cache_key] = (time.monotonic(), result)
+            return result
+
+    def _get_candles_bulk_summary_uncached(
+        self,
+        clean_syms: Optional[List[str]],
+        lim: int,
+        sparkline_days: int,
+    ) -> Dict[str, Dict[str, Any]]:
         if getattr(self, "parquet_store", None) and self.parquet_store.ready:
             try:
                 target_syms = clean_syms if clean_syms is not None else self.parquet_store.list_symbols()

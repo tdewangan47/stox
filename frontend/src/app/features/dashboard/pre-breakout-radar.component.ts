@@ -196,9 +196,9 @@ type StageFilter = 'ALL' | 'IMMINENT_BREAKOUT' | 'FORMING_PRE_BREAKOUT' | 'FRESH
   `,
   styles: [`
     .pb-count {
-      background: rgba(16, 185, 129, 0.16);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      color: #34d399;
+      background: var(--tone-success-bg, rgba(16, 185, 129, 0.16));
+      border: 1px solid var(--tone-success-border, rgba(16, 185, 129, 0.35));
+      color: var(--tone-success-fg, #34d399);
       padding: 1px 8px;
       border-radius: 999px;
       font-size: 0.7rem;

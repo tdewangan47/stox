@@ -2,6 +2,7 @@
 
 import { Injectable, signal, WritableSignal } from '@angular/core';
 import { ApiService } from '../services/api.service';
+import { wsService } from '../services/ws.service';
 import { Quote, MacroRiskShieldResponse } from '../models/stock.model';
 import { Status } from '../models/status.model';
 
@@ -18,36 +19,52 @@ export class AppStore {
   readonly marketState: WritableSignal<string> = signal('');
   readonly marketOpen: WritableSignal<boolean> = signal(false);
   readonly riskShield: WritableSignal<MacroRiskShieldResponse | null> = signal(null);
+  private quotesInFlight = false;
+  private eventsInFlight = false;
+  private riskShieldInFlight = false;
 
   constructor(private api: ApiService) {
-    // Initial load
-    this.refreshStatus().then(() => this.scheduleNextStatusPoll());
+    // Initial load once
+    this.refreshStatus();
     this.refreshQuotes();
     this.refreshEvents();
     this.refreshRiskShield();
 
-    // Periodic refresh – mimic the previous RxJS timers.
-    setInterval(() => this.refreshQuotes(), 15_000); // every 15 s
-    setInterval(() => this.refreshEvents(), 45_000); // every 45 s
-    setInterval(() => this.refreshRiskShield(), 120_000); // every 2 min
-  }
+    // Push-first: refresh only when backend emits a change over WebSocket /ws
+    wsService.on('quotes_updated', () => void this.refreshQuotes());
+    wsService.on('events_updated', () => void this.refreshEvents());
+    wsService.on('macro_updated', () => void this.refreshRiskShield());
+    wsService.on('analysis_done', () => {
+      void this.refreshStatus();
+      void this.refreshEvents();
+    });
+    wsService.on('cache_invalidated', () => {
+      void this.refreshStatus();
+      void this.refreshQuotes();
+    });
 
-  private scheduleNextStatusPoll(): void {
-    const s = this.status();
-    const isBusy = Boolean(s?.scheduler?.active || (s?.running_symbols?.length ?? 0) > 0);
-    const delayMs = isBusy ? 5_000 : 20_000;
-    setTimeout(() => {
-      this.refreshStatus().finally(() => this.scheduleNextStatusPoll());
-    }, delayMs);
+    // Fallback polling ONLY when WebSocket is disconnected and tab is visible
+    setInterval(() => {
+      if (wsService.isConnected()) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      void this.refreshStatus();
+      void this.refreshQuotes();
+      void this.refreshEvents();
+      void this.refreshRiskShield();
+    }, 120_000);
   }
 
   /** Refresh live Macro Risk Shield summary */
   async refreshRiskShield(): Promise<void> {
+    if (this.riskShieldInFlight) return;
+    this.riskShieldInFlight = true;
     try {
       const shield = await ApiService.getMacroRiskShield();
       this.riskShield.set(shield);
     } catch (e) {
       console.error('Failed to refresh macro risk shield', e);
+    } finally {
+      this.riskShieldInFlight = false;
     }
   }
 
@@ -66,15 +83,21 @@ export class AppStore {
 
   /** Refresh events data and push into the signal */
   private async refreshEvents(): Promise<void> {
+    if (this.eventsInFlight) return;
+    this.eventsInFlight = true;
     try {
       const data = await ApiService.getEvents();
       this.events.set(data);
     } catch (e) {
       console.error('Failed to refresh events', e);
+    } finally {
+      this.eventsInFlight = false;
     }
   }
 
   private async refreshQuotes(): Promise<void> {
+    if (this.quotesInFlight) return;
+    this.quotesInFlight = true;
     try {
       const resp = await ApiService.getQuotes();
       if (resp && resp.quotes) {
@@ -90,6 +113,8 @@ export class AppStore {
       }
     } catch (e) {
       console.error('Failed to refresh quotes', e);
+    } finally {
+      this.quotesInFlight = false;
     }
   }
 }

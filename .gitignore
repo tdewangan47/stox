@@ -69,3 +69,9 @@ storage/my_holdings.json
 .env.*
 *.env
 *.secret
+**/screenshots/*
+
+# Playwright E2E test outputs & audit reports
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/audit-report/

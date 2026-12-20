@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
+import { STOX_UI_COMPONENTS } from '../../shared/ui';
 import { stocksStore } from '../../core/stores/stocks.store';
 
 export interface SectorTopStock {
@@ -169,7 +170,7 @@ interface SectorCyclesResponse {
 @Component({
   selector: 'app-sector-cycles',
   standalone: true,
-  imports: [CommonModule, StoxGridComponent],
+  imports: [CommonModule, StoxGridComponent, ...STOX_UI_COMPONENTS],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Grid cell templates MUST live outside @if blocks for ViewChild static:true -->
@@ -237,42 +238,33 @@ interface SectorCyclesResponse {
 
     <div class="sector-cycles-page">
       <!-- Header Banner -->
-      <div class="stox-banner-wrap">
-        <div class="stox-banner-card stox-banner-card--emerald">
-          <div class="stox-banner-header">
-            <div class="stox-banner-title-block">
-              <h2 class="stox-banner-heading">🌀 Sector Quality, 100-Year Cycle &amp; Fibonacci Timing</h2>
-              <div class="stox-banner-sub">
-                Combines NSE constituent quality, live sectoral index trends vs Nifty 50,
-                100-year secular cycles (1926–Present), and Fibonacci price/time windows to spot when each sector will run.
-              </div>
-            </div>
-            <div class="stox-banner-controls">
-              <button
-                type="button"
-                class="refresh-btn"
-                [disabled]="loading()"
-                (click)="loadData(true)"
-                title="Refresh 100-year cycle data and live NSE sectoral indices"
-              >
-                {{ loading() ? '⏳ Refreshing…' : '🔄 Refresh Live Data' }}
-              </button>
-            </div>
-          </div>
-
-          <div class="meta-strip" *ngIf="dataSources() as ds">
-            <span class="meta-chip">📊 {{ ds.stock_quality }}</span>
-            <span class="meta-chip">📈 {{ ds.nse_indices }}</span>
-            <span class="meta-chip">🕰️ {{ ds.secular_100y }}</span>
-          </div>
+      <stox-banner
+        heading="🌀 Sector Quality, 100-Year Cycle & Fibonacci Timing"
+        subtitle="Combines NSE constituent quality, live sectoral index trends vs Nifty 50, 100-year secular cycles (1926–Present), and Fibonacci price/time windows to spot when each sector will run."
+        tone="emerald"
+      >
+        <button
+          actions
+          type="button"
+          class="refresh-btn"
+          [disabled]="loading()"
+          (click)="loadData(true)"
+          title="Refresh 100-year cycle data and live NSE sectoral indices"
+        >
+          {{ loading() ? '⏳ Refreshing…' : '🔄 Refresh Live Data' }}
+        </button>
+        <div meta class="meta-strip" *ngIf="dataSources() as ds">
+          <span class="meta-chip">📊 {{ ds.stock_quality }}</span>
+          <span class="meta-chip">📈 {{ ds.nse_indices }}</span>
+          <span class="meta-chip">🕰️ {{ ds.secular_100y }}</span>
         </div>
-      </div>
+      </stox-banner>
 
       <!-- Error / Loading -->
       @if (error()) {
-        <div class="status-box status-error">⚠️ {{ error() }}</div>
+        <stox-status-box tone="error">⚠️ {{ error() }}</stox-status-box>
       } @else if (loading() && sectors().length === 0) {
-        <div class="status-box">⏳ Computing sector quality, 100-year cycles &amp; Fibonacci timing windows…</div>
+        <stox-status-box tone="loading">⏳ Computing sector quality, 100-year cycles &amp; Fibonacci timing windows…</stox-status-box>
       } @else {
         <!-- Today's Index Derivation: Nifty 50, Bank Nifty & All Sectoral Indices -->
         @if (marketIndices(); as mi) {
@@ -389,21 +381,22 @@ interface SectorCyclesResponse {
           </div>
         }
 
-        <!-- Main Ranking Grid -->
-        <div class="grid-section">
-          <app-stox-grid
-            [data]="sectors()"
-            [columns]="columns"
-            [defaultSort]="defaultSort"
-            [clickable]="true"
-            emptyText="No sector cycle data available."
-            (rowClick)="selectSector($event)"
-          ></app-stox-grid>
-        </div>
+        <!-- Side-by-Side Split Layout: Ranking Grid (Left) + Cycle & Fibonacci Deep Dive (Right) -->
+        <div class="cycles-split-layout">
+          <div class="grid-section">
+            <app-stox-grid
+              [data]="sectors()"
+              [columns]="columns"
+              [defaultSort]="defaultSort"
+              [clickable]="true"
+              emptyText="No sector cycle data available."
+              (rowClick)="selectSector($event)"
+            ></app-stox-grid>
+          </div>
 
-        <!-- Selected Sector Deep-Dive Panel -->
-        @if (selectedSector(); as sec) {
-          <div class="detail-panel">
+          <!-- Selected Sector Deep-Dive Panel -->
+          @if (selectedSector(); as sec) {
+            <div class="detail-panel">
             <div class="detail-header">
               <div>
                 <h3 class="detail-title">{{ sec.name }} — Cycle &amp; Fibonacci Deep Dive</h3>
@@ -481,26 +474,143 @@ interface SectorCyclesResponse {
                 </div>
               </div>
 
-              <!-- Card 4: Fibonacci Price & Time -->
-              <div class="d-card">
-                <div class="d-card-title">🌀 Fibonacci Price &amp; Time Windows</div>
-                <div class="kv-grid" *ngIf="sec.fibonacci.price as fp">
-                  <div class="kv"><span>Current Fib Zone</span><strong class="accent-sky">{{ fp.zone }}</strong></div>
-                  <div class="kv"><span>Swing Low → High</span><strong>{{ fp.swing_low }} ({{ fp.swing_low_date }}) → {{ fp.swing_high }} ({{ fp.swing_high_date }})</strong></div>
-                  <div class="kv"><span>Fib 38.2% / 50.0%</span><strong>{{ fp.fib_382 }} / {{ fp.fib_500 }}</strong></div>
-                  <div class="kv"><span>Fib 61.8% (Golden)</span><strong>{{ fp.fib_618 }}</strong></div>
-                  <div class="kv"><span>Upside Ext 127.2% / 161.8%</span><strong class="accent-green">{{ fp.fib_ext_1272 }} / {{ fp.fib_ext_1618 }}</strong></div>
-                  <div class="kv"><span>Next Run Window</span><strong class="accent-green">{{ sec.fibonacci.time.next_run_window }}</strong></div>
+              <!-- Card 4: Graphical Fibonacci Price & Time Chart -->
+              <div class="d-card d-card--wide">
+                <div class="d-card-title-row">
+                  <div class="d-card-title">🌀 Fibonacci Retracement, Extension &amp; Time-Cycle Chart</div>
+                  <div class="fib-header-pills" *ngIf="sec.fibonacci.price as fp">
+                    @if (fibGraphic(); as fg) {
+                      <stox-badge [tone]="fg.trendTone">{{ fg.trendLabel }}</stox-badge>
+                    }
+                    <span class="fib-zone-chip">{{ fp.zone }}</span>
+                    <span class="fib-next-chip">Next Window: {{ sec.fibonacci.time.next_run_window }}</span>
+                  </div>
                 </div>
-                <div class="fib-timeline" *ngIf="sec.fibonacci.time.projected_windows.length > 0">
-                  <span
-                    class="fib-pill"
-                    *ngFor="let w of sec.fibonacci.time.projected_windows"
-                    [class.fib-pill-now]="w.months_away >= -2 && w.months_away <= 2"
-                  >
-                    {{ w.label }}: {{ w.date }}
-                  </span>
-                </div>
+
+                @if (fibGraphic(); as fg) {
+                  <div class="fib-graphic-wrap">
+                    <!-- Graphical Price Retracement & Extension Ladder SVG -->
+                    <svg class="fib-svg" viewBox="0 0 640 260" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Fibonacci Price Retracement and Extension Chart">
+                      <defs>
+                        <linearGradient id="fibGoldenGrad" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.18" />
+                          <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.06" />
+                        </linearGradient>
+                        <linearGradient id="fibExtGrad" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stop-color="#10b981" stop-opacity="0.16" />
+                          <stop offset="100%" stop-color="#10b981" stop-opacity="0.04" />
+                        </linearGradient>
+                        <marker id="fibTrendArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                          <path d="M 0 1.5 L 9 5 L 0 8.5 z" [attr.fill]="fg.trendColor" />
+                        </marker>
+                      </defs>
+
+                      <!-- Shaded Upside Extension Zone (100% -> 161.8%) -->
+                      <rect
+                        x="92"
+                        [attr.y]="fg.extZoneTop"
+                        width="446"
+                        [attr.height]="fg.extZoneHeight"
+                        fill="url(#fibExtGrad)"
+                        rx="4"
+                      />
+
+                      <!-- Shaded Golden Pocket Zone (50% -> 61.8%) -->
+                      <rect
+                        x="92"
+                        [attr.y]="fg.goldenZoneTop"
+                        width="446"
+                        [attr.height]="fg.goldenZoneHeight"
+                        fill="url(#fibGoldenGrad)"
+                        rx="4"
+                      />
+
+                      <!-- Horizontal Fibonacci Level Lines -->
+                      @for (lvl of fg.levels; track lvl.key) {
+                        <g class="fib-lvl-row">
+                          <line
+                            x1="92"
+                            [attr.y1]="lvl.y"
+                            x2="538"
+                            [attr.y2]="lvl.y"
+                            [attr.stroke]="lvl.color"
+                            [attr.stroke-width]="lvl.emphasis ? 1.6 : 1"
+                            [attr.stroke-dasharray]="lvl.dashed ? '4 4' : null"
+                            stroke-opacity="0.75"
+                          />
+                          <text x="84" [attr.y]="lvl.y + 4" text-anchor="end" class="fib-svg-label" [attr.fill]="lvl.color">
+                            {{ lvl.label }}
+                          </text>
+                          <text x="546" [attr.y]="lvl.y + 4" text-anchor="start" class="fib-svg-price" [attr.fill]="lvl.color">
+                            {{ lvl.price | number:'1.0-1' }}
+                          </text>
+                        </g>
+                      }
+
+                      <!-- Chronological Color-Coded Trend Wave with Arrowhead -->
+                      <path
+                        [attr.d]="fg.wavePath"
+                        fill="none"
+                        [attr.stroke]="fg.trendColor"
+                        stroke-width="2.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        marker-end="url(#fibTrendArrow)"
+                      />
+
+                      <!-- Swing Low Dot -->
+                      <circle [attr.cx]="fg.lowPt.x" [attr.cy]="fg.lowPt.y" r="4.5" fill="#ef4444" stroke="#0f172a" stroke-width="1.5" />
+                      <text [attr.x]="fg.lowPt.x" [attr.y]="fg.lowPt.y + 14" text-anchor="middle" class="fib-svg-meta">
+                        Low {{ fg.lowDate }}
+                      </text>
+
+                      <!-- Swing High Dot -->
+                      <circle [attr.cx]="fg.highPt.x" [attr.cy]="fg.highPt.y" r="4.5" fill="#10b981" stroke="#0f172a" stroke-width="1.5" />
+                      <text [attr.x]="fg.highPt.x" [attr.y]="fg.highPt.y - 8" text-anchor="middle" class="fib-svg-meta">
+                        High {{ fg.highDate }}
+                      </text>
+
+                      <!-- Current Index Level Marker -->
+                      @if (fg.curPt; as cp) {
+                        <line x1="92" [attr.y1]="cp.y" x2="538" [attr.y2]="cp.y" [attr.stroke]="fg.trendColor" stroke-width="1.2" stroke-dasharray="2 3" stroke-opacity="0.7" />
+                        <circle [attr.cx]="cp.x" [attr.cy]="cp.y" r="8" [attr.fill]="fg.trendColor" fill-opacity="0.22" />
+                        <circle [attr.cx]="cp.x" [attr.cy]="cp.y" r="4.5" [attr.fill]="fg.trendColor" stroke="#ffffff" stroke-width="1.5" />
+                        <rect [attr.x]="cp.x - 46" [attr.y]="cp.y - 25" width="92" height="18" rx="8" [attr.fill]="fg.trendColor" />
+                        <text [attr.x]="cp.x" [attr.y]="cp.y - 13" text-anchor="middle" class="fib-svg-cur">
+                          {{ fg.trendArrow }} {{ cp.price | number:'1.0-0' }}
+                        </text>
+                      }
+                    </svg>
+
+                    <!-- Graphical Fibonacci Time-Cycle Timeline SVG -->
+                    @if (fg.timeNodes.length > 0) {
+                      <div class="fib-time-section">
+                        <div class="fib-time-title">Fibonacci Time-Cycle Turn Windows</div>
+                        <svg class="fib-time-svg" viewBox="0 0 640 72" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Fibonacci Time Windows">
+                          <line x1="36" y1="34" x2="604" y2="34" class="fib-time-axis" stroke-width="2" />
+                          @for (tn of fg.timeNodes; track tn.label) {
+                            <g>
+                              <circle
+                                [attr.cx]="tn.x"
+                                cy="34"
+                                [attr.r]="tn.isNow ? 6.5 : 5"
+                                [attr.fill]="tn.isNow ? '#10b981' : '#38bdf8'"
+                              />
+                              <text [attr.x]="tn.x" y="18" text-anchor="middle" class="fib-time-lbl" [class.fib-time-lbl--now]="tn.isNow">
+                                {{ tn.label }}
+                              </text>
+                              <text [attr.x]="tn.x" y="56" text-anchor="middle" class="fib-time-date">
+                                {{ tn.date }}
+                              </text>
+                            </g>
+                          }
+                        </svg>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="fib-empty-note">Fibonacci price levels unavailable for this sector index.</div>
+                }
               </div>
             </div>
 
@@ -521,19 +631,19 @@ interface SectorCyclesResponse {
               </div>
             </div>
           </div>
-        }
+          }
+        </div>
       }
     </div>
   `,
   styles: [`
     .sector-cycles-page {
-      padding: 16px 20px 32px;
+      padding: 14px 16px 28px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      max-width: 1600px;
+      gap: 14px;
       width: 100%;
-      margin: 0 auto;
+      max-width: none;
       box-sizing: border-box;
     }
 
@@ -592,6 +702,17 @@ interface SectorCyclesResponse {
     .trend-mid { background: rgba(245, 158, 11, 0.16); color: #fbbf24; border-color: rgba(245, 158, 11, 0.35); }
     .trend-down { background: rgba(239, 68, 68, 0.16); color: #f87171; border-color: rgba(239, 68, 68, 0.35); }
 
+    .cycles-split-layout {
+      display: grid;
+      grid-template-columns: minmax(460px, 1.05fr) minmax(460px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .cycles-split-layout .grid-section {
+      min-width: 0;
+    }
+
     .detail-panel {
       background: rgba(15, 23, 42, 0.85);
       border: 1px solid rgba(56, 189, 248, 0.25);
@@ -600,6 +721,23 @@ interface SectorCyclesResponse {
       display: flex;
       flex-direction: column;
       gap: 14px;
+      min-width: 0;
+      position: sticky;
+      top: 76px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    @media (max-width: 1199px) {
+      .cycles-split-layout {
+        grid-template-columns: 1fr;
+      }
+      .detail-panel {
+        position: static;
+        max-height: none;
+        overflow-y: visible;
+      }
     }
     .detail-header {
       display: flex;
@@ -621,6 +759,141 @@ interface SectorCyclesResponse {
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 10px;
       padding: 12px 14px;
+    }
+    .d-card--wide {
+      grid-column: 1 / -1;
+    }
+    .d-card-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .d-card-title-row .d-card-title {
+      margin-bottom: 0;
+    }
+    .fib-header-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .fib-zone-chip,
+    .fib-next-chip {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .fib-zone-chip {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .fib-next-chip {
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .fib-graphic-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .fib-svg {
+      width: 100%;
+      max-height: 270px;
+      display: block;
+      background: rgba(2, 6, 23, 0.35);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 10px;
+    }
+    .fib-svg-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .fib-svg-price {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+    .fib-svg-meta {
+      font-size: 9.5px;
+      font-weight: 600;
+      fill: #cbd5e1;
+    }
+    .fib-svg-cur {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      fill: #ffffff;
+    }
+    .fib-time-section {
+      padding-top: 6px;
+      border-top: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .fib-time-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #94a3b8;
+      margin-bottom: 4px;
+    }
+    .fib-time-svg {
+      width: 100%;
+      max-height: 76px;
+      display: block;
+    }
+    .fib-time-axis {
+      stroke: rgba(148, 163, 184, 0.35);
+    }
+    .fib-time-lbl {
+      font-size: 10.5px;
+      font-weight: 700;
+      fill: #cbd5e1;
+    }
+    .fib-time-lbl--now {
+      fill: #34d399;
+    }
+    .fib-time-date {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      fill: #94a3b8;
+    }
+    .fib-empty-note {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      padding: 12px 0;
+    }
+
+    :host-context([data-theme='light']) .fib-svg {
+      background: #f8fafc;
+      border-color: rgba(41, 37, 36, 0.14);
+    }
+    :host-context([data-theme='light']) .fib-zone-chip {
+      background: #e0f2fe;
+      color: #0369a1;
+      border-color: rgba(3, 105, 161, 0.3);
+    }
+    :host-context([data-theme='light']) .fib-next-chip {
+      background: #d1fae5;
+      color: #065f46;
+      border-color: rgba(5, 150, 105, 0.3);
+    }
+    :host-context([data-theme='light']) .fib-svg-meta,
+    :host-context([data-theme='light']) .fib-time-lbl {
+      fill: #334155;
+    }
+    :host-context([data-theme='light']) .fib-time-lbl--now {
+      fill: #047857;
+    }
+    :host-context([data-theme='light']) .fib-time-title,
+    :host-context([data-theme='light']) .fib-empty-note {
+      color: #475569;
+    }
+    :host-context([data-theme='light']) .fib-time-date {
+      fill: #475569;
     }
     .d-card-title {
       font-size: 0.78rem;
@@ -773,10 +1046,10 @@ interface SectorCyclesResponse {
     .sic-mid { margin: 4px 0 2px; }
     .sic-lvl { font-size: 0.82rem; font-weight: 700; color: #f8fafc; font-family: 'JetBrains Mono', monospace; }
     .sic-pct { font-size: 0.76rem; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
-    .sic-ticker { font-size: 0.64rem; color: #64748b; font-family: 'JetBrains Mono', monospace; }
+    .sic-ticker { font-size: 0.64rem; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
     .sic-contrib { font-size: 0.68rem; font-weight: 600; font-family: 'JetBrains Mono', monospace; }
-    .pos { color: #34d399 !important; }
-    .neg { color: #fb7185 !important; }
+    .pos { color: var(--accent-green) !important; }
+    .neg { color: var(--accent-red) !important; }
     :host-context([data-theme='light']) .indices-panel { background: #ffffff; border-color: #cbd5e1; }
     :host-context([data-theme='light']) .indices-title,
     :host-context([data-theme='light']) .bench-name,
@@ -785,6 +1058,23 @@ interface SectorCyclesResponse {
     :host-context([data-theme='light']) .sic-lvl { color: #0f172a; }
     :host-context([data-theme='light']) .bench-card,
     :host-context([data-theme='light']) .sec-idx-card { background: #f8fafc; border-color: #e2e8f0; }
+    :host-context([data-theme='light']) .meta-chip,
+    :host-context([data-theme='light']) .indices-sub,
+    :host-context([data-theme='light']) .indices-sub span,
+    :host-context([data-theme='light']) .indices-sub strong,
+    :host-context([data-theme='light']) .bench-ticker,
+    :host-context([data-theme='light']) .sic-wt,
+    :host-context([data-theme='light']) .sec-name-sub,
+    :host-context([data-theme='light']) .cycle-sub,
+    :host-context([data-theme='light']) .detail-sub,
+    :host-context([data-theme='light']) .top-stocks-label,
+    :host-context([data-theme='light']) .kv span,
+    :host-context([data-theme='light']) .metric-box span { color: var(--text-muted) !important; }
+    :host-context([data-theme='light']) .contrib-tag { background: var(--tone-neutral-bg); color: var(--tone-success-fg); }
+    :host-context([data-theme='light']) .breadth-pill.breadth-up { background: var(--tone-success-bg); color: var(--tone-success-fg); }
+    :host-context([data-theme='light']) .breadth-pill.breadth-down { background: var(--tone-danger-bg); color: var(--tone-danger-fg); }
+    :host-context([data-theme='light']) .breadth-pill.breadth-net.pos { background: var(--tone-info-bg); color: var(--tone-success-fg); }
+    :host-context([data-theme='light']) .sc-verdict { color: var(--tone-warning-fg) !important; }
   `],
 })
 export class SectorCyclesComponent implements OnInit {
@@ -958,4 +1248,102 @@ export class SectorCyclesComponent implements OnInit {
     if (outlook.includes('WAIT') || outlook.includes('LATE')) return 'trend-down';
     return 'trend-mid';
   }
+
+  readonly fibGraphic = computed(() => {
+    const sec = this.selectedSector();
+    const fp = sec?.fibonacci?.price;
+    if (!sec || !fp || fp.swing_low === null || fp.swing_high === null || fp.swing_high <= fp.swing_low) {
+      return null;
+    }
+
+    const topPad = 24;
+    const botPad = 228;
+    const minPrice = fp.swing_low;
+    const maxPrice = Math.max(
+      fp.fib_ext_1618 ?? fp.swing_high,
+      fp.swing_high,
+      sec.trend.index_level ?? fp.swing_high
+    );
+    const span = Math.max(maxPrice - minPrice, 1);
+    const yOf = (price: number): number =>
+      Math.round((botPad - ((price - minPrice) / span) * (botPad - topPad)) * 10) / 10;
+
+    const rawLevels: Array<{
+      key: string;
+      label: string;
+      price: number | null;
+      color: string;
+      dashed?: boolean;
+      emphasis?: boolean;
+    }> = [
+      { key: '1618', label: '161.8% Ext', price: fp.fib_ext_1618, color: '#10b981', dashed: true },
+      { key: '1272', label: '127.2% Ext', price: fp.fib_ext_1272, color: '#10b981', dashed: true },
+      { key: '100', label: '100% High', price: fp.swing_high, color: '#0284c7', emphasis: true },
+      { key: '236', label: '23.6%', price: fp.fib_236, color: '#64748b', dashed: true },
+      { key: '382', label: '38.2%', price: fp.fib_382, color: '#0ea5e9', dashed: true },
+      { key: '500', label: '50.0%', price: fp.fib_500, color: '#d97706', emphasis: true },
+      { key: '618', label: '61.8% Gold', price: fp.fib_618, color: '#d97706', emphasis: true },
+      { key: '0', label: '0% Low', price: fp.swing_low, color: '#ef4444', emphasis: true },
+    ];
+
+    const levels = rawLevels
+      .filter((l): l is typeof l & { price: number } => l.price !== null && l.price !== undefined)
+      .map((l) => ({ ...l, y: yOf(l.price) }));
+
+    const yHigh = yOf(fp.swing_high);
+    const yExtTop = yOf(fp.fib_ext_1618 ?? fp.swing_high);
+    const y50 = yOf(fp.fib_500 ?? (fp.swing_low + fp.swing_high) / 2);
+    const y618 = yOf(fp.fib_618 ?? fp.swing_low);
+
+    const highFirst = Boolean(fp.swing_high_date && fp.swing_low_date && fp.swing_high_date < fp.swing_low_date);
+    const lowPt = { x: highFirst ? 315 : 145, y: yOf(fp.swing_low) };
+    const highPt = { x: highFirst ? 145 : 315, y: yHigh };
+    const curPrice = sec.trend.index_level;
+    const curPt = curPrice !== null && curPrice !== undefined ? { x: 465, y: yOf(curPrice), price: curPrice } : null;
+
+    const firstPt = highFirst ? highPt : lowPt;
+    const secondPt = highFirst ? lowPt : highPt;
+    const wavePath = curPt
+      ? `M ${firstPt.x} ${firstPt.y} L ${secondPt.x} ${secondPt.y} L ${curPt.x - 6} ${curPt.y}`
+      : `M ${firstPt.x} ${firstPt.y} L ${secondPt.x} ${secondPt.y}`;
+
+    const regime = (sec.trend.trend_regime || '').toUpperCase();
+    const isUp = regime.includes('UPTREND') || regime.includes('REVERSAL');
+    const isDown = regime.includes('DOWNTREND');
+    const trendTone: 'success' | 'danger' | 'warning' = isUp ? 'success' : isDown ? 'danger' : 'warning';
+    const trendColor = isUp ? '#059669' : isDown ? '#dc2626' : '#d97706';
+    const trendArrow = isUp ? '↗' : isDown ? '↘' : '→';
+    const retStr = sec.trend.ret_3m !== null ? ` (${sec.trend.ret_3m > 0 ? '+' : ''}${sec.trend.ret_3m.toFixed(1)}% 3M)` : '';
+    const trendLabel = `${trendArrow} ${isUp ? 'UPTREND' : isDown ? 'DOWNTREND' : 'SIDEWAYS'}${retStr}`;
+
+    const windows = sec.fibonacci.time?.projected_windows ?? [];
+    const timeNodes = windows.map((w, i) => {
+      const x = windows.length === 1 ? 320 : Math.round(70 + (i / (windows.length - 1)) * 500);
+      return {
+        label: w.label,
+        date: w.date,
+        x,
+        isNow: w.months_away >= -2 && w.months_away <= 2,
+      };
+    });
+
+    return {
+      levels,
+      extZoneTop: Math.min(yExtTop, yHigh),
+      extZoneHeight: Math.max(Math.abs(yHigh - yExtTop), 2),
+      goldenZoneTop: Math.min(y50, y618),
+      goldenZoneHeight: Math.max(Math.abs(y618 - y50), 2),
+      lowPt,
+      highPt,
+      curPt,
+      lowDate: fp.swing_low_date || '',
+      highDate: fp.swing_high_date || '',
+      wavePath,
+      trendTone,
+      trendColor,
+      trendArrow,
+      trendLabel,
+      timeNodes,
+    };
+  });
 }

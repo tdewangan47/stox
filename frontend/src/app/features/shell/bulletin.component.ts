@@ -189,6 +189,21 @@ import { AppStore } from '../../core/stores/app.store';
     :host-context([data-theme='light']) .bulletin-badge { color: #0f172a; }
     :host-context([data-theme='light']) .bulletin-body { color: #334155; }
     :host-context([data-theme='light']) .bulletin-meta { color: #64748b; }
+    :host-context([data-theme='light']) .sentiment-pill.bullish {
+      background: #d1fae5;
+      color: #065f46;
+      border-color: rgba(5, 150, 105, 0.35);
+    }
+    :host-context([data-theme='light']) .sentiment-pill.bearish {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: rgba(220, 38, 38, 0.35);
+    }
+    :host-context([data-theme='light']) .sentiment-pill.neutral {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: rgba(217, 119, 6, 0.35);
+    }
     :host-context([data-theme='light']) .bulletin-action-link {
       background: #f8fafc;
       border-color: #cbd5e1;

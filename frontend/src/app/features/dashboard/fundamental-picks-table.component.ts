@@ -8,6 +8,7 @@ import { CommonModule } from '@angular/common';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { ApiService } from '../../core/services/api.service';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
+import { StoxStatusBoxComponent } from '../../shared/ui';
 
 interface FundPickRow {
   symbol: string;
@@ -36,9 +37,9 @@ interface FundPickBacktest {
 @Component({
   selector: 'app-fundamental-picks-table',
   standalone: true,
-  imports: [CommonModule, StoxGridComponent],
+  imports: [CommonModule, StoxGridComponent, StoxStatusBoxComponent],
   template: `
-    <div class="stox-banner-wrap" *ngIf="picks().length || rerunning()">
+    <div class="stox-banner-wrap">
       <div class="stox-banner-card stox-banner-card--emerald">
         <div class="stox-banner-header">
           <div class="stox-banner-title-block">
@@ -103,12 +104,18 @@ interface FundPickBacktest {
             </div>
           </div>
 
-          <app-stox-grid
-            [data]="filteredPicks()"
-            [columns]="gridColumns()"
-            emptyText="No fundamental picks match the selected filters."
-            (rowClick)="onSelect($event.symbol)"
-          ></app-stox-grid>
+          @if (loading() && !picks().length) {
+            <stox-status-box tone="loading">Loading Top 10 Fundamental Picks…</stox-status-box>
+          } @else if (error() && !picks().length) {
+            <stox-status-box tone="error">{{ error() }}</stox-status-box>
+          } @else {
+            <app-stox-grid
+              [data]="filteredPicks()"
+              [columns]="gridColumns()"
+              emptyText="No fundamental picks match the selected filters."
+              (rowClick)="onSelect($event.symbol)"
+            ></app-stox-grid>
+          }
         </div>
       </div>
     </div>
@@ -117,6 +124,7 @@ interface FundPickBacktest {
     <ng-template #fpSymTpl let-p><button class="sym-pill sym-pill--green">{{ p.symbol }} ↗</button></ng-template>
     <ng-template #fpScoreTpl let-p><span class="score-pill" [class.high-score]="p.score >= 75">{{ p.score }}</span></ng-template>
     <ng-template #fpLtpTpl let-p><span class="col-mono">{{ p.ltp != null ? ('Rs. ' + (p.ltp | number:'1.2-2')) : 'N/A' }}</span></ng-template>
+    <ng-template #fpPegTpl let-p><span class="col-mono">{{ p.peg }}</span></ng-template>
     <ng-template #fpIvTpl let-p>
       <span class="col-mono">{{ p.intrinsic_value }}</span>
       <small *ngIf="p.margin_of_safety !== null" [class]="p.margin_of_safety >= 0 ? 'accent-green bold' : 'accent-red bold'" style="margin-left: 4px;">
@@ -132,6 +140,8 @@ interface FundPickBacktest {
 export class FundamentalPicksTableComponent {
   stocksStore = stocksStore;
   collapsed = signal(false);
+  loading = signal(true);
+  error = signal<string | null>(null);
   rerunning = signal(false);
   backtest = signal<FundPickBacktest | null>(null);
   picks = signal<FundPickRow[]>([]);
@@ -182,6 +192,7 @@ export class FundamentalPicksTableComponent {
   @ViewChild('fpSymTpl', { static: true }) fpSymTpl!: TemplateRef<any>;
   @ViewChild('fpScoreTpl', { static: true }) fpScoreTpl!: TemplateRef<any>;
   @ViewChild('fpLtpTpl', { static: true }) fpLtpTpl!: TemplateRef<any>;
+  @ViewChild('fpPegTpl', { static: true }) fpPegTpl!: TemplateRef<any>;
   @ViewChild('fpIvTpl', { static: true }) fpIvTpl!: TemplateRef<any>;
   @ViewChild('fpValTpl', { static: true }) fpValTpl!: TemplateRef<any>;
   @ViewChild('fp52Tpl', { static: true }) fp52Tpl!: TemplateRef<any>;
@@ -194,7 +205,7 @@ export class FundamentalPicksTableComponent {
     { id: 'score', header: 'Score', accessorFn: r => r.score, cellTemplate: this.fpScoreTpl },
     { id: 'sector', header: 'Sector', accessorFn: r => r.sector, cellClass: 'col-muted' },
     { id: 'ltp', header: 'LTP', accessorFn: r => r.ltp ?? 0, cellTemplate: this.fpLtpTpl, cellClass: 'col-mono' },
-    { id: 'peg', header: 'PEG', accessorFn: r => r.peg_num, cellClass: 'col-mono' },
+    { id: 'peg', header: 'PEG', accessorFn: r => r.peg_num, cellTemplate: this.fpPegTpl, cellClass: 'col-mono' },
     { id: 'intrinsic_value', header: 'Intrinsic Value', accessorFn: r => r.margin_of_safety ?? -999, cellTemplate: this.fpIvTpl, cellClass: 'col-mono' },
     { id: 'valuation', header: 'Valuation', accessorFn: r => r.valuation, cellTemplate: this.fpValTpl },
     { id: 'pct_52w', header: '% From 52W High', accessorFn: r => r.pct_52w_num, cellTemplate: this.fp52Tpl, cellClass: 'col-mono' },
@@ -217,12 +228,19 @@ export class FundamentalPicksTableComponent {
 
   private async loadPicks(universe: string, forceRefresh: boolean = false): Promise<void> {
     const seq = ++this.fetchSeq;
+    this.error.set(null);
+    if (!this.picks().length) {
+      this.loading.set(true);
+    }
     if (forceRefresh) {
       this.rerunning.set(true);
     }
     try {
       const resp = await ApiService.getFundamentalPicks(universe, forceRefresh);
       if (seq !== this.fetchSeq) return;
+      if (resp?.error) {
+        this.error.set(String(resp.error));
+      }
       this.backtest.set(resp?.backtest && typeof resp.backtest === 'object' ? resp.backtest : null);
       const rawPicks = Array.isArray(resp?.picks) ? resp.picks : [];
       this.picks.set(rawPicks.map((p: any): FundPickRow => {
@@ -264,12 +282,14 @@ export class FundamentalPicksTableComponent {
           lt_rating: String(p.lt_verdict || '—'),
         };
       }));
-    } catch (err) {
+    } catch (err: any) {
       if (seq !== this.fetchSeq) return;
       console.error('[FundamentalPicks] Failed to load picks:', err);
+      this.error.set(err?.message || 'Failed to load fundamental picks.');
       this.picks.set([]);
     } finally {
       if (seq === this.fetchSeq) {
+        this.loading.set(false);
         this.rerunning.set(false);
       }
     }

@@ -10,6 +10,7 @@ import { Component, OnInit, OnDestroy, TemplateRef, ViewChild, signal, computed 
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
+import { wsService } from '../../core/services/ws.service';
 import { PatternPick, Stock } from '../../core/models/stock.model';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
@@ -595,6 +596,9 @@ type CategoryFilter = 'ALL' | 'Moving Average' | 'Reversal' | 'Breakout' | 'Accu
       border-color: #cbd5e1;
       color: #0f172a;
     }
+    :host-context([data-theme='light']) .state-empty h3 { color: #334155; }
+    :host-context([data-theme='light']) .state-empty p { color: #475569; }
+    :host-context([data-theme='light']) .state-empty code { background: #e2e8f0; color: #0f172a; }
   `]
 })
 export class PatternScreenerComponent implements OnInit, OnDestroy {
@@ -745,15 +749,26 @@ export class PatternScreenerComponent implements OnInit, OnDestroy {
   });
 
   private refreshTimer: any;
+  private onWsPattern = () => {
+    if (typeof document === 'undefined' || !document.hidden) this.loadPicks();
+  };
 
   ngOnInit(): void {
     this.loadPicks();
-    // Auto-refresh every 60 s while page is open
-    this.refreshTimer = setInterval(() => this.loadPicks(), 60_000);
+    wsService.on('analysis_done', this.onWsPattern);
+    wsService.on('cache_invalidated', this.onWsPattern);
+    // Fallback poll ONLY when WebSocket is disconnected and tab is visible
+    this.refreshTimer = setInterval(() => {
+      if (wsService.isConnected()) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      this.loadPicks();
+    }, 120_000);
   }
 
   ngOnDestroy(): void {
     if (this.refreshTimer) clearInterval(this.refreshTimer);
+    wsService.off('analysis_done', this.onWsPattern);
+    wsService.off('cache_invalidated', this.onWsPattern);
   }
 
   setMode(m: ScreenerMode): void {

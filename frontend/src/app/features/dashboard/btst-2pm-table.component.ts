@@ -11,11 +11,12 @@ import { CommonModule } from '@angular/common';
 import { ApiService, BtstPick, BtstResponse } from '../../core/services/api.service';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
+import { STOX_UI_COMPONENTS } from '../../shared/ui';
 
 @Component({
   selector: 'app-btst-2pm-table',
   standalone: true,
-  imports: [CommonModule, StoxGridComponent],
+  imports: [CommonModule, StoxGridComponent, ...STOX_UI_COMPONENTS],
   template: `
     <div class="stox-banner-wrap">
       <div class="stox-banner-card">
@@ -93,29 +94,29 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
     <!-- Templates MUST stay outside @if blocks for @ViewChild(..., { static: true }) -->
     <ng-template #symTpl let-row>
       <div class="stox-sym-cell">
-        <button type="button" class="sym-pill" [class.sym-pill--green]="row.verdict === 'BTST BUY'">{{ row.symbol }} ↗</button>
+        <stox-symbol-pill [symbol]="row.symbol" [tone]="row.verdict === 'BTST BUY' ? 'success' : 'info'" [showArrow]="true"></stox-symbol-pill>
         <div class="stox-sym-sub">{{ row.sector || 'Indian Equities' }}</div>
       </div>
     </ng-template>
 
     <ng-template #verdictTpl let-row>
-      <span class="verdict-pill" [class.accent-green]="row.verdict === 'BTST BUY'">{{ row.verdict }}</span>
+      <stox-badge [tone]="row.verdict === 'BTST BUY' ? 'success' : 'info'">{{ row.verdict }}</stox-badge>
     </ng-template>
 
     <ng-template #scoreTpl let-row>
-      <span class="score-pill" [class.high-score]="row.btst_score >= 78">{{ row.btst_score }}</span>
+      <stox-metric-chip [tone]="row.btst_score >= 78 ? 'success' : 'info'">{{ row.btst_score }}</stox-metric-chip>
     </ng-template>
 
     <ng-template #entryTpl let-row>
-      <span class="entry-chip">₹{{ row.entry_price | number:'1.1-2' }}</span>
+      <stox-metric-chip tone="info">₹{{ row.entry_price | number:'1.1-2' }}</stox-metric-chip>
     </ng-template>
 
     <ng-template #targetTpl let-row>
-      <span class="upside-pill">₹{{ row.target_price | number:'1.1-2' }} (+{{ row.expected_next_day_pct | number:'1.1-1' }}%)</span>
+      <stox-metric-chip tone="success">₹{{ row.target_price | number:'1.1-2' }} (+{{ row.expected_next_day_pct | number:'1.1-1' }}%)</stox-metric-chip>
     </ng-template>
 
     <ng-template #slTpl let-row>
-      <span class="sl-chip">₹{{ row.stop_loss | number:'1.1-2' }} (-{{ row.risk_pct | number:'1.1-1' }}%)</span>
+      <stox-metric-chip tone="danger">₹{{ row.stop_loss | number:'1.1-2' }} (-{{ row.risk_pct | number:'1.1-1' }}%)</stox-metric-chip>
     </ng-template>
 
     <ng-template #rrTpl let-row>

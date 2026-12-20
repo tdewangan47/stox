@@ -16,8 +16,8 @@ services:
     build: .
     ports:
       - "127.0.0.1:8765:8765"
-    mem_limit: 768m
-    cpus: 1.5
+    mem_limit: 2048m
+    cpus: 2.0
     environment:
       DASHBOARD_HOST: "0.0.0.0"
       AUTO_SCHEDULE: "0"

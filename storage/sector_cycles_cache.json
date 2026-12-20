@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-19T23:54:51.646222",
+  "generated_at": "2026-12-20T19:43:02.437532",
   "data_sources": {
     "stock_quality": "Local NSE Stock Summaries (Deterministic Scores)",
     "nse_indices": "NSE Sectoral Indices via Yahoo Finance (Max History)",

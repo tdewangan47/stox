@@ -226,6 +226,16 @@ const GROUP_MAP: Record<string, TickerGroup> = {
       font-family: 'JetBrains Mono', monospace;
     }
 
+    :host-context([data-theme='light']) .ticker-up {
+      color: #065f46;
+      font-weight: 700;
+    }
+
+    :host-context([data-theme='light']) .ticker-down {
+      color: #b91c1c;
+      font-weight: 700;
+    }
+
     .loading {
       color: #64748b;
       font-style: italic;

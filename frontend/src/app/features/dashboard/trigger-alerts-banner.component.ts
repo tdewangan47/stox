@@ -10,6 +10,7 @@
 import { Component, OnInit, OnDestroy, TemplateRef, ViewChild, computed, effect, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ApiService } from '../../core/services/api.service';
+import { wsService } from '../../core/services/ws.service';
 import { TriggerCrossAlert, TriggerCrossResponse } from '../../core/models/stock.model';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
@@ -195,18 +196,18 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
   `,
   styles: [`
     .trig-badge-count {
-      background: rgba(16, 185, 129, 0.2);
-      border: 1px solid rgba(16, 185, 129, 0.4);
-      color: #34d399;
+      background: var(--tone-success-bg, rgba(16, 185, 129, 0.2));
+      border: 1px solid var(--tone-success-border, rgba(16, 185, 129, 0.4));
+      color: var(--tone-success-fg, #34d399);
       padding: 1px 8px;
       border-radius: 999px;
       font-size: 0.7rem;
       font-weight: 700;
     }
     .trig-badge-hq {
-      background: rgba(56, 189, 248, 0.16);
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      color: #7dd3fc;
+      background: var(--tone-info-bg, rgba(56, 189, 248, 0.16));
+      border: 1px solid var(--tone-info-border, rgba(56, 189, 248, 0.4));
+      color: var(--tone-info-fg, #7dd3fc);
       padding: 1px 8px;
       border-radius: 999px;
       font-size: 0.7rem;
@@ -233,22 +234,25 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
       font-weight: 800;
       letter-spacing: 0.03em;
     }
-    .pill-buy-conf { background: rgba(16, 185, 129, 0.22); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.45); }
-    .pill-mod-conf { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.4); }
-    .pill-intraday { background: rgba(245, 158, 11, 0.18); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.4); }
-    .pill-caution { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .pill-buy-conf { background: var(--tone-success-bg, rgba(16, 185, 129, 0.22)); color: var(--tone-success-fg, #34d399); border: 1px solid var(--tone-success-border, rgba(16, 185, 129, 0.45)); }
+    .pill-mod-conf { background: var(--tone-info-bg, rgba(56, 189, 248, 0.18)); color: var(--tone-info-fg, #7dd3fc); border: 1px solid var(--tone-info-border, rgba(56, 189, 248, 0.4)); }
+    .pill-intraday { background: var(--tone-warning-bg, rgba(245, 158, 11, 0.18)); color: var(--tone-warning-fg, #fbbf24); border: 1px solid var(--tone-warning-border, rgba(245, 158, 11, 0.4)); }
+    .pill-caution { background: var(--tone-danger-bg, rgba(239, 68, 68, 0.16)); color: var(--tone-danger-fg, #f87171); border: 1px solid var(--tone-danger-border, rgba(239, 68, 68, 0.4)); }
     .trig-sub-mode { font-size: 0.66rem; color: #94a3b8; }
     .trig-arrow { color: #64748b; margin: 0 4px; }
     .trig-crossed-pct { font-size: 0.67rem; color: #34d399; }
     .trig-pat-name { font-weight: 700; color: #e2e8f0; }
     .score-pill.ft-low {
-      background: rgba(239, 68, 68, 0.16);
-      color: #f87171;
-      border-color: rgba(239, 68, 68, 0.35);
+      background: var(--tone-danger-bg, rgba(239, 68, 68, 0.16));
+      color: var(--tone-danger-fg, #f87171);
+      border-color: var(--tone-danger-border, rgba(239, 68, 68, 0.35));
     }
 
     :host-context([data-theme='light']) .trig-pat-name { color: #0f172a; }
     :host-context([data-theme='light']) .trig-crossed-pct { color: #047857; }
+    :host-context([data-theme='light']) .trig-sub-mode { color: #475569; }
+    :host-context([data-theme='light']) .trig-loading,
+    :host-context([data-theme='light']) .trig-empty { color: #475569; }
   `]
 })
 export class TriggerAlertsBannerComponent implements OnInit, OnDestroy {
@@ -347,14 +351,29 @@ export class TriggerAlertsBannerComponent implements OnInit, OnDestroy {
       { id: 'pattern', header: 'Pattern & Signals', accessorFn: a => a.pattern_name, cellTemplate: this.patTpl, sortable: true, cellClass: 'col-pattern' },
     ];
     this.load();
-    this.pollHandle = setInterval(() => this.load(true), 60000);
+    wsService.on('trigger_alert', this.onWsTrigger);
+    wsService.on('quotes_updated', this.onWsTrigger);
+    wsService.on('analysis_done', this.onWsTrigger);
+    // Fallback poll ONLY when WebSocket is disconnected and tab is visible
+    this.pollHandle = setInterval(() => {
+      if (wsService.isConnected()) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      this.load(true);
+    }, 120_000);
   }
+
+  private onWsTrigger = () => {
+    if (typeof document === 'undefined' || !document.hidden) this.load(true);
+  };
 
   ngOnDestroy(): void {
     if (this.pollHandle) {
       clearInterval(this.pollHandle);
       this.pollHandle = null;
     }
+    wsService.off('trigger_alert', this.onWsTrigger);
+    wsService.off('quotes_updated', this.onWsTrigger);
+    wsService.off('analysis_done', this.onWsTrigger);
   }
 
   setScope(mode: 'universe' | 'monitored'): void {

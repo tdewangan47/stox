@@ -384,7 +384,7 @@ import { SparklineComponent } from './sparkline.component';
     }
     .sparkline-label {
       font-size: 10px;
-      color: #64748b;
+      color: var(--text-muted);
       text-transform: uppercase;
       letter-spacing: 0.3px;
     }
