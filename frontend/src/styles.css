@@ -657,68 +657,74 @@ pre code {
 }
 
 :root[data-theme='light'] .verdict-badge,
-:root[data-theme='light'] .verdict-pill {
-  background: #dcd8ce !important;
-  color: #3f3b36 !important;
-  border: 1px solid rgba(63, 59, 54, 0.22) !important;
-  font-weight: 700 !important;
+:root[data-theme='light'] .verdict-pill,
+:root[data-theme='light'] .verdict-mini {
+  background: var(--tone-neutral-bg) !important;
+  color: var(--tone-neutral-fg) !important;
+  border: 1px solid var(--tone-neutral-border) !important;
+  font-weight: 600 !important;
   letter-spacing: 0.02em;
 }
 
-/* BUY: Deep Forest Emerald capsule with crisp white text */
+/* BUY: Unified soft emerald token across sidebar, cards, tables, and filters */
 :root[data-theme='light'] .verdict-BUY,
 :root[data-theme='light'] .verdict-badge.buy,
 :root[data-theme='light'] .verdict-badge.strong-buy,
 :root[data-theme='light'] .verdict-pill.v-buy,
 :root[data-theme='light'] .verdict-pill.buy,
+:root[data-theme='light'] .verdict-mini.buy,
 :root[data-theme='light'] .p-chip.p-buy,
 :root[data-theme='light'] .stox-filter-pill.pill-buy.active {
-  background: #1b7a56 !important;
-  color: #ffffff !important;
-  border: 1px solid #146345 !important;
+  background: var(--tone-success-bg) !important;
+  color: var(--tone-success-fg) !important;
+  border: 1px solid var(--tone-success-border) !important;
 }
 
-/* ACCUMULATE: Distinct Calm Indigo-Steel capsule with crisp white text */
+/* ACCUMULATE: Unified soft slate-blue token across sidebar, cards, tables, and filters */
 :root[data-theme='light'] .verdict-ACCUMULATE,
 :root[data-theme='light'] .verdict-badge.accumulate,
 :root[data-theme='light'] .verdict-pill.accumulate,
+:root[data-theme='light'] .verdict-mini.accumulate,
 :root[data-theme='light'] .p-chip.p-acc,
 :root[data-theme='light'] .stox-filter-pill.pill-acc.active {
-  background: #3b5998 !important;
-  color: #ffffff !important;
-  border: 1px solid #2f477a !important;
+  background: var(--tone-info-bg) !important;
+  color: var(--tone-info-fg) !important;
+  border: 1px solid var(--tone-info-border) !important;
 }
 
-/* HOLD: Warm Ochre Sand capsule with deep espresso ink */
+/* HOLD: Unified warm amber/sand token across sidebar, cards, tables, and filters */
 :root[data-theme='light'] .verdict-HOLD,
 :root[data-theme='light'] .verdict-badge.hold,
 :root[data-theme='light'] .verdict-pill.hold,
+:root[data-theme='light'] .verdict-mini.hold,
 :root[data-theme='light'] .p-chip.p-hold,
 :root[data-theme='light'] .stox-filter-pill.pill-hold.active {
-  background: #e8d5b0 !important;
-  color: #5c3d0e !important;
-  border: 1px solid #c9a96e !important;
+  background: var(--tone-warning-bg) !important;
+  color: var(--tone-warning-fg) !important;
+  border: 1px solid var(--tone-warning-border) !important;
 }
 
-/* REDUCE: Muted Burnt-Sienna capsule with crisp white text */
+/* REDUCE: Unified warm amber/sand token across sidebar, cards, and tables */
 :root[data-theme='light'] .verdict-REDUCE,
 :root[data-theme='light'] .verdict-badge.reduce,
-:root[data-theme='light'] .verdict-pill.reduce {
-  background: #c26538 !important;
-  color: #ffffff !important;
-  border: 1px solid #a3522b !important;
+:root[data-theme='light'] .verdict-pill.reduce,
+:root[data-theme='light'] .verdict-mini.reduce {
+  background: var(--tone-warning-bg) !important;
+  color: var(--tone-warning-fg) !important;
+  border: 1px solid var(--tone-warning-border) !important;
 }
 
-/* SELL / AVOID: Muted Terracotta-Crimson capsule with crisp white text */
+/* SELL / AVOID: Unified soft rose-red token across sidebar, cards, tables, and filters */
 :root[data-theme='light'] .verdict-SELL,
 :root[data-theme='light'] .verdict-badge.sell,
 :root[data-theme='light'] .verdict-badge.avoid,
 :root[data-theme='light'] .verdict-pill.sell,
+:root[data-theme='light'] .verdict-mini.sell,
 :root[data-theme='light'] .p-chip.p-sell,
 :root[data-theme='light'] .stox-filter-pill.pill-sell.active {
-  background: #b83b3b !important;
-  color: #ffffff !important;
-  border: 1px solid #962f2f !important;
+  background: var(--tone-danger-bg) !important;
+  color: var(--tone-danger-fg) !important;
+  border: 1px solid var(--tone-danger-border) !important;
 }
 
 /* PENDING / RUNNING: Neutral Warm Stone */

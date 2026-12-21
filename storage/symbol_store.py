@@ -328,18 +328,24 @@ class SQLiteSymbolStore:
         return out
 
     def get_last_analyzed_map(self) -> Dict[str, str]:
-        """Returns {SYMBOL: latest_timestamp_iso} from agent_runs for Master Prediction Synthesizer Agent."""
+        """Returns {SYMBOL: latest_timestamp_iso} from agent_runs_cache for Master Prediction Synthesizer Agent."""
         self._ensure_initialized()
         with self._lock:
             conn = self._connect()
             try:
-                has_runs = conn.execute(
-                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='agent_runs'"
-                ).fetchone()
-                if not has_runs:
+                table_name = None
+                for candidate in ("agent_runs_cache", "agent_runs"):
+                    has_tbl = conn.execute(
+                        "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                        (candidate,),
+                    ).fetchone()
+                    if has_tbl:
+                        table_name = candidate
+                        break
+                if not table_name:
                     return {}
                 rows = conn.execute(
-                    "SELECT UPPER(symbol), MAX(timestamp) FROM agent_runs "
+                    f"SELECT UPPER(symbol), MAX(timestamp) FROM {table_name} "
                     "WHERE agent_name = 'Master Prediction Synthesizer Agent' "
                     "GROUP BY UPPER(symbol)"
                 ).fetchall()

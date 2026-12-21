@@ -55,6 +55,10 @@ const initialState: StocksStoreState = {
 class StocksStore {
   private state = signal<StocksStoreState>(initialState);
   private loadSeq = 0;
+  private refreshInFlight = false;
+  private refreshQueued = false;
+  private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastRefreshAt = 0;
 
   // Expose individual signals for fine-grained reactivity
   stocks = computed(() => this.state().stocks);
@@ -527,7 +531,36 @@ class StocksStore {
     }
   }
 
+  /**
+   * Coalesce rapid WebSocket events (e.g. bulk worker analysis_done bursts) into
+   * at most one /api/stocks refresh per `minIntervalMs`, never overlapping in-flight requests.
+   */
+  scheduleRefresh(minIntervalMs = 5000): void {
+    if (typeof document !== 'undefined' && document.hidden) {
+      return;
+    }
+    if (this.refreshInFlight) {
+      this.refreshQueued = true;
+      return;
+    }
+    if (this.refreshTimer !== null) {
+      return;
+    }
+    const elapsed = Date.now() - this.lastRefreshAt;
+    const delay = elapsed >= minIntervalMs ? 800 : Math.max(800, minIntervalMs - elapsed);
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = null;
+      void this.refreshCurrentUniverse();
+    }, delay);
+  }
+
   async refreshCurrentUniverse(): Promise<void> {
+    if (this.refreshInFlight) {
+      this.refreshQueued = true;
+      return;
+    }
+    this.refreshInFlight = true;
+    this.refreshQueued = false;
     const seq = ++this.loadSeq;
     const universe = this.state().activeUniverse;
     try {
@@ -538,6 +571,13 @@ class StocksStore {
       this.writeCachedUniverse(universe, list);
     } catch (err) {
       console.error('[StocksStore] Failed to refresh current universe:', err);
+    } finally {
+      this.lastRefreshAt = Date.now();
+      this.refreshInFlight = false;
+      if (this.refreshQueued) {
+        this.refreshQueued = false;
+        this.scheduleRefresh(5000);
+      }
     }
   }
 

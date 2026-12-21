@@ -250,9 +250,14 @@ export class StatsComponent implements OnInit, OnDestroy {
   logMeta = signal<string>('');
   accuracy = signal<AccuracySummary | null>(null);
   private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private wsDebounceTimer: ReturnType<typeof setTimeout> | null = null;
   private refreshInFlight = false;
   private onWsChange = () => {
-    if (!document.hidden && !this.refreshInFlight) void this.refreshAll(true);
+    if (document.hidden || this.wsDebounceTimer) return;
+    this.wsDebounceTimer = setTimeout(() => {
+      this.wsDebounceTimer = null;
+      if (!document.hidden && !this.refreshInFlight) void this.refreshAll(true);
+    }, 5000);
   };
 
   modelVersionRows(): Array<{ version: string; n: number; greenRate: string; pf: string }> {
@@ -280,6 +285,7 @@ export class StatsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     if (this.pollTimer) clearInterval(this.pollTimer);
+    if (this.wsDebounceTimer) clearTimeout(this.wsDebounceTimer);
     wsService.off('analysis_done', this.onWsChange);
     wsService.off('cache_invalidated', this.onWsChange);
   }

@@ -45,25 +45,25 @@ type SidebarFilter = 'ALL' | 'BUY' | 'ACCUMULATE' | 'HOLD' | 'SELL' | 'ACTIVE' |
 
         <!-- Filter Count Chips -->
         <div class="sidebar-filters">
-          <button class="sidebar-filter-chip" [class.active]="filterMode() === 'ALL'" (click)="setFilter('ALL')">
+          <button class="stox-filter-pill" [class.active]="filterMode() === 'ALL'" (click)="setFilter('ALL')">
             All <span>{{ counts().all }}</span>
           </button>
-          <button class="sidebar-filter-chip" [class.active]="filterMode() === 'BUY'" (click)="setFilter('BUY')">
-            Buy <span>{{ counts().buy }}</span>
+          <button class="stox-filter-pill pill-buy" [class.active]="filterMode() === 'BUY'" (click)="setFilter('BUY')">
+            BUY <span>{{ counts().buy }}</span>
           </button>
-          <button class="sidebar-filter-chip" [class.active]="filterMode() === 'ACCUMULATE'" (click)="setFilter('ACCUMULATE')">
-            Accumulate <span>{{ counts().accumulate }}</span>
+          <button class="stox-filter-pill pill-acc" [class.active]="filterMode() === 'ACCUMULATE'" (click)="setFilter('ACCUMULATE')">
+            ACCUMULATE <span>{{ counts().accumulate }}</span>
           </button>
-          <button class="sidebar-filter-chip" [class.active]="filterMode() === 'HOLD'" (click)="setFilter('HOLD')">
-            Hold <span>{{ counts().hold }}</span>
+          <button class="stox-filter-pill pill-hold" [class.active]="filterMode() === 'HOLD'" (click)="setFilter('HOLD')">
+            HOLD <span>{{ counts().hold }}</span>
           </button>
-          <button class="sidebar-filter-chip" [class.active]="filterMode() === 'SELL'" (click)="setFilter('SELL')">
-            Sell <span>{{ counts().sell }}</span>
+          <button class="stox-filter-pill pill-sell" [class.active]="filterMode() === 'SELL'" (click)="setFilter('SELL')">
+            SELL <span>{{ counts().sell }}</span>
           </button>
-          <button class="sidebar-filter-chip" [class.active]="filterMode() === 'ACTIVE'" (click)="setFilter('ACTIVE')">
+          <button class="stox-filter-pill" [class.active]="filterMode() === 'ACTIVE'" (click)="setFilter('ACTIVE')">
             Active <span>{{ counts().active }}</span>
           </button>
-          <button class="sidebar-filter-chip" [class.active]="filterMode() === 'ML'" (click)="setFilter('ML')" title="Show stocks with ML Win Probability">
+          <button class="stox-filter-pill" [class.active]="filterMode() === 'ML'" (click)="setFilter('ML')" title="Show stocks with ML Win Probability">
             🤖 ML <span>{{ counts().ml }}</span>
           </button>
         </div>
@@ -445,35 +445,44 @@ type SidebarFilter = 'ALL' | 'BUY' | 'ACCUMULATE' | 'HOLD' | 'SELL' | 'ACTIVE' |
     }
 
     .verdict-mini {
+      display: inline-flex;
+      align-items: center;
       font-size: 0.62rem;
-      font-weight: 700;
-      padding: 1px 6px;
-      border-radius: 8px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
       text-transform: uppercase;
+      white-space: nowrap;
     }
     .verdict-mini.buy {
-      background: rgba(16, 185, 129, 0.2);
-      color: #34d399;
-      border: 1px solid rgba(16, 185, 129, 0.35);
+      background: var(--tone-success-bg, rgba(110, 196, 167, 0.09));
+      color: var(--tone-success-fg, #6ec4a7);
+      border: 1px solid var(--tone-success-border, rgba(110, 196, 167, 0.20));
     }
     .verdict-mini.accumulate {
-      background: rgba(56, 189, 248, 0.18);
-      color: #7dd3fc;
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: var(--tone-info-bg, rgba(124, 185, 220, 0.09));
+      color: var(--tone-info-fg, #7cb9dc);
+      border: 1px solid var(--tone-info-border, rgba(124, 185, 220, 0.20));
     }
     .verdict-mini.hold {
-      background: rgba(245, 158, 11, 0.2);
-      color: #fbbf24;
-      border: 1px solid rgba(245, 158, 11, 0.35);
+      background: var(--tone-neutral-bg, rgba(148, 163, 184, 0.08));
+      color: var(--tone-neutral-fg, #aeb8c6);
+      border: 1px solid var(--tone-neutral-border, rgba(148, 163, 184, 0.16));
+    }
+    .verdict-mini.reduce {
+      background: var(--tone-warning-bg, rgba(217, 181, 116, 0.10));
+      color: var(--tone-warning-fg, #d9b574);
+      border: 1px solid var(--tone-warning-border, rgba(217, 181, 116, 0.22));
     }
     .verdict-mini.sell {
-      background: rgba(239, 68, 68, 0.2);
-      color: #f87171;
-      border: 1px solid rgba(239, 68, 68, 0.35);
+      background: var(--tone-danger-bg, rgba(217, 138, 140, 0.09));
+      color: var(--tone-danger-fg, #d98a8c);
+      border: 1px solid var(--tone-danger-border, rgba(217, 138, 140, 0.20));
     }
     .verdict-mini.active {
-      background: rgba(56, 189, 248, 0.2);
-      color: #38bdf8;
+      background: var(--tone-neutral-bg, rgba(148, 163, 184, 0.08));
+      color: var(--tone-neutral-fg, #aeb8c6);
+      border: 1px solid var(--tone-neutral-border, rgba(148, 163, 184, 0.16));
     }
 
     .stock-item-bottom {
@@ -691,6 +700,7 @@ export class SidebarComponent implements OnDestroy {
     if (v.includes('ACCUMULATE')) return 'accumulate';
     if (v.includes('BUY')) return 'buy';
     if (v.includes('HOLD')) return 'hold';
+    if (v.includes('REDUCE')) return 'reduce';
     if (v.includes('SELL')) return 'sell';
     return 'active';
   }

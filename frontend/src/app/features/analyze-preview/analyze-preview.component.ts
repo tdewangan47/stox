@@ -15,7 +15,12 @@ export interface PreviewEntry {
   inCatalog: boolean;
   stock: any;
   analyzedAt: string;
+  savedAt: number;
 }
+
+const QUICK_ANALYZE_STORAGE_KEY = 'stox_quick_analyze_history_v1';
+const QUICK_ANALYZE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days (1 month)
+const QUICK_ANALYZE_MAX_ITEMS = 50;
 
 @Component({
   selector: 'app-analyze-preview',
@@ -220,12 +225,12 @@ export interface PreviewEntry {
         </div>
       }
 
-      <!-- Session Preview History -->
+      <!-- 30-Day Saved Preview History -->
       @if (history().length > 0) {
         <div class="history-card">
           <div class="history-header">
-            <h4>Recent Session Previews ({{ history().length }})</h4>
-            <span class="history-hint">Not saved to catalog unless you click "+ Add to Catalog"</span>
+            <h4>Saved Quick Previews ({{ history().length }})</h4>
+            <span class="history-hint">Saved locally for 30 days · Click "+ Add to Catalog" to track permanently</span>
           </div>
           <div class="history-list">
             @for (item of history(); track item.symbol) {
@@ -336,6 +341,42 @@ export class AnalyzePreviewComponent {
 
   private searchTimer: any = null;
 
+  constructor() {
+    const saved = this.loadSavedHistory();
+    if (saved.length > 0) {
+      this.history.set(saved);
+    }
+  }
+
+  private loadSavedHistory(): PreviewEntry[] {
+    try {
+      const raw = localStorage.getItem(QUICK_ANALYZE_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      const cutoff = Date.now() - QUICK_ANALYZE_TTL_MS;
+      const valid = parsed
+        .filter((e: any) => e && typeof e.symbol === 'string' && e.stock && typeof e.savedAt === 'number' && e.savedAt >= cutoff)
+        .slice(0, QUICK_ANALYZE_MAX_ITEMS) as PreviewEntry[];
+      if (valid.length !== parsed.length) {
+        this.persistHistory(valid);
+      }
+      return valid;
+    } catch {
+      return [];
+    }
+  }
+
+  private persistHistory(entries: PreviewEntry[]): void {
+    try {
+      const cutoff = Date.now() - QUICK_ANALYZE_TTL_MS;
+      const pruned = entries.filter(e => e.savedAt >= cutoff).slice(0, QUICK_ANALYZE_MAX_ITEMS);
+      localStorage.setItem(QUICK_ANALYZE_STORAGE_KEY, JSON.stringify(pruned));
+    } catch {
+      // Ignore storage quota / private mode errors
+    }
+  }
+
   onQueryChange(val: string): void {
     this.query.set(val);
     this.selectedMeta.set(null);
@@ -377,15 +418,19 @@ export class AnalyzePreviewComponent {
     try {
       const resp = await ApiService.analyzePreview(raw, meta?.name || '', meta?.sector || '');
       if (resp && resp.status === 'ok' && resp.stock) {
+        const now = Date.now();
         const entry: PreviewEntry = {
           symbol: resp.symbol || raw,
           inCatalog: Boolean(resp.in_catalog),
           stock: resp.stock,
-          analyzedAt: new Date().toLocaleTimeString(),
+          analyzedAt: new Date(now).toLocaleString(),
+          savedAt: now,
         };
         this.activeEntry.set(entry);
         const prev = this.history().filter(h => h.symbol !== entry.symbol);
-        this.history.set([entry, ...prev].slice(0, 15));
+        const next = [entry, ...prev].slice(0, QUICK_ANALYZE_MAX_ITEMS);
+        this.history.set(next);
+        this.persistHistory(next);
       } else {
         this.error.set(resp?.message || `Failed to analyze ${raw}.`);
       }
@@ -407,7 +452,9 @@ export class AnalyzePreviewComponent {
       await ApiService.addSymbol(entry.symbol, name, sector, 'NSE');
       const updated: PreviewEntry = { ...entry, inCatalog: true };
       this.activeEntry.set(updated);
-      this.history.set(this.history().map(h => (h.symbol === entry.symbol ? updated : h)));
+      const next = this.history().map(h => (h.symbol === entry.symbol ? updated : h));
+      this.history.set(next);
+      this.persistHistory(next);
       this.successMsg.set(`${entry.symbol} added to your Catalog.`);
       stocksStore.loadUniverse(stocksStore.activeUniverse());
     } catch (err: any) {

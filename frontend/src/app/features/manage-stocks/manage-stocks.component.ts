@@ -31,6 +31,10 @@ export interface ManagedStockRow {
   active: boolean;
   updated_at?: string;
   last_analyzed?: string;
+  candle_latest_date?: string;
+  candle_updated_at?: string;
+  candle_status?: 'fresh' | 'stale' | 'missing';
+  analysis_status?: 'fresh' | 'stale' | 'missing';
 }
 
 @Component({
@@ -57,11 +61,26 @@ export interface ManagedStockRow {
       <ng-template #noTags><span class="col-muted">—</span></ng-template>
     </ng-template>
 
+    <ng-template #candlesTpl let-row>
+      <div class="ms-fresh-cell">
+        <stox-badge [tone]="row.candle_status === 'fresh' ? 'success' : (row.candle_status === 'stale' ? 'warning' : 'danger')">
+          {{ row.candle_status === 'fresh' ? 'FRESH' : (row.candle_status === 'stale' ? 'STALE' : 'MISSING') }}
+        </stox-badge>
+        <span class="col-mono ms-sub-date" *ngIf="row.candle_latest_date" [title]="row.candle_updated_at || row.candle_latest_date">
+          {{ row.candle_latest_date }}<ng-container *ngIf="row.candle_updated_at"> · {{ formatLastAnalyzed(row.candle_updated_at) }}</ng-container>
+        </span>
+      </div>
+    </ng-template>
+
     <ng-template #lastAnalyzedTpl let-row>
-      <span class="col-mono" *ngIf="row.last_analyzed; else neverAnalyzed" [title]="row.last_analyzed">
-        {{ formatLastAnalyzed(row.last_analyzed) }}
-      </span>
-      <ng-template #neverAnalyzed><span class="col-muted">Never</span></ng-template>
+      <div class="ms-fresh-cell">
+        <stox-badge [tone]="row.analysis_status === 'fresh' ? 'success' : (row.analysis_status === 'stale' ? 'warning' : 'danger')">
+          {{ row.analysis_status === 'fresh' ? 'DONE' : (row.analysis_status === 'stale' ? 'STALE' : 'MISSING') }}
+        </stox-badge>
+        <span class="col-mono ms-sub-date" *ngIf="row.last_analyzed" [title]="row.last_analyzed">
+          {{ formatLastAnalyzed(row.last_analyzed) }}
+        </span>
+      </div>
     </ng-template>
 
     <ng-template #actionTpl let-row>
@@ -134,6 +153,22 @@ export interface ManagedStockRow {
           >
             Disabled ({{ disabledCount() }})
           </button>
+          <button
+            type="button"
+            class="ms-pill"
+            [class.active]="statusFilter() === 'stale_candles'"
+            (click)="statusFilter.set('stale_candles')"
+          >
+            ⚠️ Stale Candles ({{ staleCandleCount() }})
+          </button>
+          <button
+            type="button"
+            class="ms-pill"
+            [class.active]="statusFilter() === 'stale_analysis'"
+            (click)="statusFilter.set('stale_analysis')"
+          >
+            ⏳ Stale Analysis ({{ staleAnalysisCount() }})
+          </button>
         </div>
 
         <select
@@ -184,6 +219,17 @@ export interface ManagedStockRow {
       flex-direction: column;
       gap: 14px;
       padding: 16px 20px 32px;
+    }
+
+    .ms-fresh-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .ms-sub-date {
+      font-size: 0.72rem;
+      color: var(--tone-neutral-fg, #94a3b8);
     }
 
     .ms-kpi {
@@ -306,6 +352,7 @@ export class ManageStocksComponent implements OnInit {
   @ViewChild('symTpl', { static: true }) symTpl!: TemplateRef<any>;
   @ViewChild('statusTpl', { static: true }) statusTpl!: TemplateRef<any>;
   @ViewChild('tagsTpl', { static: true }) tagsTpl!: TemplateRef<any>;
+  @ViewChild('candlesTpl', { static: true }) candlesTpl!: TemplateRef<any>;
   @ViewChild('lastAnalyzedTpl', { static: true }) lastAnalyzedTpl!: TemplateRef<any>;
   @ViewChild('actionTpl', { static: true }) actionTpl!: TemplateRef<any>;
 
@@ -333,7 +380,7 @@ export class ManageStocksComponent implements OnInit {
   bulkBusy = signal<boolean>(false);
 
   searchQuery = signal<string>('');
-  statusFilter = signal<'all' | 'active' | 'disabled'>('all');
+  statusFilter = signal<'all' | 'active' | 'disabled' | 'stale_candles' | 'stale_analysis'>('all');
   sectorFilter = signal<string>('');
 
   columns: StoxGridColumn<ManagedStockRow>[] = [];
@@ -341,6 +388,8 @@ export class ManageStocksComponent implements OnInit {
   readonly totalCount = computed(() => this.rows().length);
   readonly activeCount = computed(() => this.rows().filter(r => r.active).length);
   readonly disabledCount = computed(() => this.rows().filter(r => !r.active).length);
+  readonly staleCandleCount = computed(() => this.rows().filter(r => r.candle_status !== 'fresh').length);
+  readonly staleAnalysisCount = computed(() => this.rows().filter(r => r.analysis_status !== 'fresh').length);
 
   readonly sectors = computed(() => {
     const set = new Set<string>();
@@ -357,6 +406,8 @@ export class ManageStocksComponent implements OnInit {
     return this.rows().filter(r => {
       if (st === 'active' && !r.active) return false;
       if (st === 'disabled' && r.active) return false;
+      if (st === 'stale_candles' && r.candle_status === 'fresh') return false;
+      if (st === 'stale_analysis' && r.analysis_status === 'fresh') return false;
       if (sec && r.sector !== sec) return false;
       if (q) {
         const hay = `${r.symbol} ${r.name} ${r.sector}`.toLowerCase();
@@ -395,8 +446,15 @@ export class ManageStocksComponent implements OnInit {
         sortable: false,
       },
       {
+        id: 'candles',
+        header: 'Candles',
+        accessorFn: r => r.candle_latest_date || '',
+        cellTemplate: this.candlesTpl,
+        sortable: true,
+      },
+      {
         id: 'last_analyzed',
-        header: 'Last Analyzed',
+        header: 'Analysis',
         accessorFn: r => r.last_analyzed || '',
         cellTemplate: this.lastAnalyzedTpl,
         sortable: true,

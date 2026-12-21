@@ -410,6 +410,72 @@ async def trigger(request: Request) -> Response:
         return _json_response({"status": "error", "message": str(e)}, status_code=500)
 
 
+async def trigger_bulk(request: Request) -> Response:
+    """POST /api/trigger-bulk: Refresh candles & re-analyze a list of selected symbols in background."""
+    try:
+        cache_mgr = _managers["cache_mgr"]
+        queue_mgr = _managers["queue_mgr"]
+        get_workflow = _managers["get_workflow"]
+
+        data = await request.json()
+        raw_syms = data.get("symbols") or []
+        if not isinstance(raw_syms, list) or not raw_syms:
+            return _json_response({"status": "error", "message": "Missing symbols list"}, status_code=400)
+
+        symbols = []
+        seen = set()
+        for s in raw_syms[:500]:
+            su = str(s or "").upper().strip()
+            if su and su not in seen and valid_symbol(su):
+                seen.add(su)
+                symbols.append(su)
+        if not symbols:
+            return _json_response({"status": "error", "message": "No valid symbols provided"}, status_code=400)
+
+        from storage.symbol_store import get_symbol_store
+        store = get_symbol_store()
+        meta_map = {
+            str(r.get("symbol") or "").upper(): (r.get("name", ""), r.get("sector", ""))
+            for r in store.list_symbols(universe="catalog", active_only=False)
+        }
+
+        def _run_bulk():
+            try:
+                from tools.historical_data import HistoricalDataEngine
+                hist = HistoricalDataEngine(cache_manager=cache_mgr)
+                try:
+                    hist.sync_all_symbols(symbols, force_refresh=True)
+                except Exception as sync_err:
+                    print(f"⚠️ Bulk candle sync warning: {sync_err}")
+
+                wf = get_workflow()
+                for sym in symbols:
+                    c_name, c_sec = meta_map.get(sym, ("", ""))
+                    try:
+                        with cache_mgr._get_connection() as conn:
+                            conn.execute("UPDATE persistent_stock_queue SET status = 'in_progress' WHERE symbol = ?", (sym,))
+                        wf.run_analysis(sym, company_name=c_name, sector=c_sec, force_refresh=True)
+                        queue_mgr.mark_completed(sym)
+                        events_bus.publish(events_bus.ANALYSIS_DONE, {
+                            "symbol": sym,
+                            "timestamp": datetime.now().isoformat(),
+                        })
+                    except Exception as e:
+                        print(f"⚠️ Bulk refresh error for {sym}: {e}")
+            except Exception as outer_err:
+                print(f"⚠️ Bulk refresh worker failed: {outer_err}")
+
+        threading.Thread(target=_run_bulk, daemon=True).start()
+        return _json_response({
+            "status": "triggered",
+            "count": len(symbols),
+            "symbols": symbols,
+            "message": f"Queued candle sync & re-analysis for {len(symbols)} stock(s).",
+        })
+    except Exception as e:
+        return _json_response({"status": "error", "message": str(e)}, status_code=500)
+
+
 async def analyze_preview(request: Request) -> Response:
     """POST /api/analyze-preview: Run full multi-agent analysis on any symbol WITHOUT adding it to the catalog."""
     try:
@@ -1274,14 +1340,79 @@ async def activity_feed(request: Request) -> Response:
 
 
 async def manage_stocks_list(request: Request) -> Response:
-    """GET /api/manage-stocks: Full linear list of all DB stocks with active/disabled status."""
+    """GET /api/manage-stocks: Full linear list of all DB stocks with active/disabled and candle/analysis freshness."""
     try:
+        import os
+        import pandas as pd
         from storage.symbol_store import get_symbol_store
+        from tools import market_calendar
+
         store = get_symbol_store()
         all_rows = store.list_symbols(universe="catalog", active_only=False)
         last_map = store.get_last_analyzed_map()
+
+        last_sess_str = market_calendar.last_completed_session().isoformat()
+        candle_latest_map: dict[str, str] = {}
+        candle_mtime_map: dict[str, str] = {}
+        candles_dir = os.path.join("storage", "candles")
+        candles_path = os.path.join("storage", "candles.parquet")
+        if os.path.isdir(candles_dir):
+            try:
+                from datetime import datetime, timezone
+                with os.scandir(candles_dir) as it:
+                    for entry in it:
+                        if entry.is_file() and entry.name.endswith(".parquet"):
+                            sym_key = entry.name[:-8].upper()
+                            try:
+                                mtime = entry.stat().st_mtime
+                                candle_mtime_map[sym_key] = datetime.fromtimestamp(mtime, tz=timezone.utc).isoformat()
+                            except OSError:
+                                pass
+            except Exception:
+                pass
+            try:
+                import duckdb
+                glob_expr = os.path.join(candles_dir, "*.parquet").replace("\\", "/")
+                rows = duckdb.sql(
+                    f"SELECT UPPER(CAST(symbol AS VARCHAR)) AS sym, MAX(SUBSTR(CAST(date AS VARCHAR), 1, 10)) AS max_dt "
+                    f"FROM read_parquet('{glob_expr}', union_by_name=true) "
+                    f"GROUP BY 1"
+                ).fetchall()
+                candle_latest_map = {str(r[0]): str(r[1] or "") for r in rows if r[0] and r[1]}
+            except Exception:
+                pass
+        if not candle_latest_map and os.path.exists(candles_path):
+            try:
+                cdf = pd.read_parquet(candles_path, columns=["symbol", "date"])
+                if not cdf.empty:
+                    cdf["symbol"] = cdf["symbol"].astype(str).str.upper()
+                    cdf["date"] = cdf["date"].astype(str).str.slice(0, 10)
+                    candle_latest_map = cdf.groupby("symbol")["date"].max().to_dict()
+            except Exception:
+                pass
+
         for r in all_rows:
-            r["last_analyzed"] = last_map.get(r["symbol"], "")
+            sym_u = str(r.get("symbol") or "").upper()
+            la = last_map.get(r["symbol"], "") or ""
+            r["last_analyzed"] = la
+            c_date = candle_latest_map.get(sym_u, "")
+            r["candle_latest_date"] = c_date
+            r["candle_updated_at"] = candle_mtime_map.get(sym_u, "")
+            if not c_date:
+                r["candle_status"] = "missing"
+            elif c_date >= last_sess_str:
+                r["candle_status"] = "fresh"
+            else:
+                r["candle_status"] = "stale"
+
+            la_date = str(la)[:10] if la else ""
+            if not la_date:
+                r["analysis_status"] = "missing"
+            elif la_date >= last_sess_str:
+                r["analysis_status"] = "fresh"
+            else:
+                r["analysis_status"] = "stale"
+
         active_count = sum(1 for r in all_rows if r.get("active", True))
         total_count = len(all_rows)
         return _json_response({
@@ -1289,6 +1420,7 @@ async def manage_stocks_list(request: Request) -> Response:
             "total_count": total_count,
             "active_count": active_count,
             "disabled_count": total_count - active_count,
+            "last_session": last_sess_str,
         })
     except Exception as e:
         return _json_response({"error": str(e), "stocks": []}, status_code=500)
@@ -1435,6 +1567,7 @@ routes = [
     Route("/api/financial/{ticker}/balance", endpoint=financial_balance, methods=["GET"]),
     Route("/api/financial/{ticker}/cashflow", endpoint=financial_cashflow, methods=["GET"]),
     Route("/api/trigger", endpoint=trigger, methods=["POST"]),
+    Route("/api/trigger-bulk", endpoint=trigger_bulk, methods=["POST"]),
     Route("/api/analyze-preview", endpoint=analyze_preview, methods=["POST"]),
     Route("/api/kite/status", endpoint=kite_status, methods=["GET"]),
     Route("/api/kite/session", endpoint=kite_session_exchange, methods=["POST"]),

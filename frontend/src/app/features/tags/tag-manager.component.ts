@@ -77,6 +77,15 @@ import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-g
           <button type="button" class="tm-btn" (click)="clearSelection()" [disabled]="selectedCount() === 0">
             Clear ({{ selectedCount() }})
           </button>
+          <button
+            type="button"
+            class="tm-btn tm-btn-primary"
+            [disabled]="saving() || refreshing() || selectedCount() === 0"
+            (click)="refreshSelected()"
+            title="Sync fresh candles and re-run analysis for selected stocks"
+          >
+            {{ refreshing() ? '⏳ Queueing…' : '🔄 Refresh Selected (' + selectedCount() + ')' }}
+          </button>
         </div>
 
         <div class="tm-toolbar-row">
@@ -418,6 +427,7 @@ export class TagManagerComponent implements OnInit {
   bulkTagInput = signal<string>('');
   selectedSymbols = signal<Set<string>>(new Set());
   saving = signal<boolean>(false);
+  refreshing = signal<boolean>(false);
   statusMsg = signal<string>('');
 
   columns: StoxGridColumn<Stock>[] = [];
@@ -477,6 +487,29 @@ export class TagManagerComponent implements OnInit {
 
   clearSelection(): void {
     this.selectedSymbols.set(new Set());
+  }
+
+  async refreshSelected(): Promise<void> {
+    const syms = Array.from(this.selectedSymbols());
+    if (syms.length === 0 || this.refreshing()) return;
+    this.refreshing.set(true);
+    try {
+      const resp = await fetch('/api/trigger-bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ symbols: syms }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        this.statusMsg.set(data?.message || `Failed to queue refresh (HTTP ${resp.status}).`);
+      } else {
+        this.statusMsg.set(data?.message || `🔄 Queued refresh for ${syms.length} stock(s).`);
+      }
+    } catch (e: any) {
+      this.statusMsg.set(e?.message || 'Failed to queue refresh.');
+    } finally {
+      this.refreshing.set(false);
+    }
   }
 
   async applyBulkAdd(): Promise<void> {

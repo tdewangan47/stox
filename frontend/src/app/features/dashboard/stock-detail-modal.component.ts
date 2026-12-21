@@ -351,6 +351,17 @@ interface RecHistorySummary {
                 <button class="tab-btn" [class.active]="chartDays() === 1095" (click)="changeDays(1095)">3Y</button>
                 <button class="tab-btn" [class.active]="chartDays() === 1825" (click)="changeDays(1825)">5Y</button>
               </div>
+              <span
+                class="duration-return-pill col-mono"
+                *ngIf="chartMode() === 'price' && durationReturn() as dr"
+                [class.ret-up]="dr.pct >= 0"
+                [class.ret-down]="dr.pct < 0"
+                [title]="dr.label + ' Range: Low ₹' + (dr.low | number:'1.2-2') + ' – High ₹' + (dr.high | number:'1.2-2') + ' (' + dr.startDate + ' → ' + dr.endDate + ')'"
+              >
+                <span class="dr-label">{{ dr.label }}:</span>
+                <strong>{{ dr.pct >= 0 ? '+' : '' }}{{ dr.pct | number:'1.2-2' }}%</strong>
+                <span class="dr-abs">({{ dr.abs >= 0 ? '+' : '' }}₹{{ dr.abs | number:'1.2-2' }})</span>
+              </span>
               <ng-container *ngIf="chartMode() === 'price'">
                 <div class="tab-group tick-group" title="Candle Tick Interval (15m to 1M)">
                   <span class="tick-label">Tick:</span>
@@ -1211,23 +1222,131 @@ interface RecHistorySummary {
     }
 
     :host-context([data-theme='light']) .modal-overlay.standalone-page {
-      background: #f1f5f9;
+      background: #f1f5f9 !important;
     }
     :host-context([data-theme='light']) .detail-hero-header,
-    :host-context([data-theme='light']) .company-profile-card {
-      background: #ffffff;
-      border-color: #e2e8f0;
+    :host-context([data-theme='light']) .company-profile-card,
+    :host-context([data-theme='light']) .ps-card,
+    :host-context([data-theme='light']) .forensic-box,
+    :host-context([data-theme='light']) .detail-card.financials-tab-card,
+    :host-context([data-theme='light']) .synthesizer-report-box {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    :host-context([data-theme='light']) .tv-chart-shell {
+      background: #ffffff !important;
+      border-color: #cbd5e1 !important;
+    }
+    :host-context([data-theme='light']) .ps-card input,
+    :host-context([data-theme='light']) .ps-input-group input {
+      background: #f8fafc !important;
+      border-color: #cbd5e1 !important;
+      color: #0f172a !important;
     }
     :host-context([data-theme='light']) .hero-company-name,
     :host-context([data-theme='light']) .hero-price-val,
+    :host-context([data-theme='light']) .hero-mcap-inline b,
     :host-context([data-theme='light']) .cp-heading,
-    :host-context([data-theme='light']) .cp-fact-value {
-      color: #0f172a;
+    :host-context([data-theme='light']) .cp-fact-value,
+    :host-context([data-theme='light']) .ps-title,
+    :host-context([data-theme='light']) .ps-val,
+    :host-context([data-theme='light']) .forensic-title,
+    :host-context([data-theme='light']) .synthesizer-report-box h1,
+    :host-context([data-theme='light']) .synthesizer-report-box h2,
+    :host-context([data-theme='light']) .synthesizer-report-box h3,
+    :host-context([data-theme='light']) .synthesizer-report-box strong {
+      color: #0f172a !important;
     }
-    :host-context([data-theme='light']) .cp-about-text {
-      color: #334155;
+    :host-context([data-theme='light']) .cp-about-text,
+    :host-context([data-theme='light']) .synthesizer-report-box,
+    :host-context([data-theme='light']) .synthesizer-report-box p,
+    :host-context([data-theme='light']) .synthesizer-report-box li {
+      color: #334155 !important;
     }
+    :host-context([data-theme='light']) .hero-back-btn {
+      background: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+      color: #334155 !important;
+    }
+    :host-context([data-theme='light']) .hero-exchange-chip {
+      background: var(--tone-purple-bg) !important;
+      border-color: var(--tone-purple-border) !important;
+      color: var(--tone-purple-fg) !important;
+    }
+    :host-context([data-theme='light']) .hero-sector-chip,
+    :host-context([data-theme='light']) .hero-symbol-badge {
+      background: var(--tone-info-bg) !important;
+      border-color: var(--tone-info-border) !important;
+      color: var(--tone-info-fg) !important;
+    }
+    :host-context([data-theme='light']) .hero-industry-chip {
+      background: var(--tone-neutral-bg) !important;
+      border-color: var(--tone-neutral-border) !important;
+      color: var(--tone-neutral-fg) !important;
+    }
+    :host-context([data-theme='light']) .hero-chg-pill.chg-up {
+      background: var(--tone-success-bg) !important;
+      color: var(--tone-success-fg) !important;
+    }
+    :host-context([data-theme='light']) .hero-chg-pill.chg-down {
+      background: var(--tone-danger-bg) !important;
+      color: var(--tone-danger-fg) !important;
+    }
+    :host-context([data-theme='light']) .btn-reanalyze {
+      background: #0284c7 !important;
+      border-color: #0369a1 !important;
+      color: #ffffff !important;
+    }
+    :host-context([data-theme='light']) .hero-mcap-inline,
+    :host-context([data-theme='light']) .cp-updated-badge,
+    :host-context([data-theme='light']) .cp-fact-label,
+    :host-context([data-theme='light']) .cp-comp-label,
+    :host-context([data-theme='light']) .legend-item,
+    :host-context([data-theme='light']) .ps-label,
+    :host-context([data-theme='light']) .ps-note {
+      color: #475569 !important;
+    }
+    :host-context([data-theme='light']) .cp-read-more,
+    :host-context([data-theme='light']) .cp-fact-link {
+      color: #0369a1 !important;
+    }
+    :host-context([data-theme='light']) .tab-btn,
+    :host-context([data-theme='light']) .fin-tab-btn {
+      background: #f1f5f9 !important;
+      border-color: #cbd5e1 !important;
+      color: #334155 !important;
+    }
+    :host-context([data-theme='light']) .tab-btn.active,
+    :host-context([data-theme='light']) .fin-tab-btn.active {
+      background: #0284c7 !important;
+      border-color: #0369a1 !important;
+      color: #ffffff !important;
+    }
+    .duration-return-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .duration-return-pill.ret-up {
+      background: var(--tone-success-bg, rgba(110, 196, 167, 0.12));
+      color: var(--tone-success-fg, #6ec4a7);
+      border-color: var(--tone-success-border, rgba(110, 196, 167, 0.25));
+    }
+    .duration-return-pill.ret-down {
+      background: var(--tone-danger-bg, rgba(217, 138, 140, 0.12));
+      color: var(--tone-danger-fg, #d98a8c);
+      border-color: var(--tone-danger-border, rgba(217, 138, 140, 0.25));
+    }
+    .duration-return-pill .dr-label { opacity: 0.85; font-weight: 500; }
+    .duration-return-pill .dr-abs { opacity: 0.85; font-size: 0.69rem; }
     :host-context([data-theme='light']) .cp-fact-item {
       background: #f8fafc;
       border-color: #e2e8f0;
@@ -2274,6 +2393,36 @@ export class StockDetailModalComponent implements OnInit, AfterViewInit, OnDestr
   chartInterval = signal<ChartInterval>('1d');
   chartNote = signal<string>('');
   candles = signal<Candle[]>([]);
+  durationReturn = computed(() => {
+    const list = this.candles();
+    if (!list || list.length < 2) return null;
+    const first = list[0];
+    const last = list[list.length - 1];
+    const startPrice = Number(first.close || first.open || 0);
+    const endPrice = Number(last.close || last.open || 0);
+    if (!Number.isFinite(startPrice) || startPrice <= 0 || !Number.isFinite(endPrice)) return null;
+    const abs = endPrice - startPrice;
+    const pct = (abs / startPrice) * 100;
+    let high = -Infinity;
+    let low = Infinity;
+    for (const c of list) {
+      if (typeof c.high === 'number' && c.high > high) high = c.high;
+      if (typeof c.low === 'number' && c.low < low) low = c.low;
+    }
+    const d = this.chartDays();
+    const labelMap: Record<number, string> = {
+      30: '30D', 60: '60D', 90: '90D', 180: '6M', 365: '1Y', 1095: '3Y', 1825: '5Y'
+    };
+    return {
+      label: labelMap[d] || `${d}D`,
+      pct,
+      abs,
+      high: Number.isFinite(high) ? high : endPrice,
+      low: Number.isFinite(low) ? low : startPrice,
+      startDate: String((first as any).date || (first as any).time || ''),
+      endDate: String((last as any).date || (last as any).time || ''),
+    };
+  });
   historyPatterns = signal<PatternResult[]>([]);
   showProjection = signal<boolean>(true);
   showEmaCrossover = signal<boolean>(true);

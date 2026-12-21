@@ -41,10 +41,9 @@ export class AppComponent implements OnInit, OnDestroy {
       }
     });
 
-    ws.on('analysis_done', (data) => {
-      console.log('[App] Analysis done:', data);
-      // Refresh stocks for current active universe without resetting filters/modal
-      stocksStore.refreshCurrentUniverse();
+    ws.on('analysis_done', () => {
+      // Coalesce rapid bulk-worker analysis events into a single throttled refresh
+      stocksStore.scheduleRefresh(5000);
     });
 
     ws.onStateChange((state) => {

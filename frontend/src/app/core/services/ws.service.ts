@@ -28,6 +28,7 @@ export class WebSocketService {
   private reconnectDelay = 3000; // Start at 3s (was 1s — too aggressive)
   private maxReconnectDelay = 60000; // Cap at 60s (was 30s)
   private pollTimer: number | null = null;
+  private pollInFlight = false;
   private state: 'connected' | 'connecting' | 'disconnected' = 'disconnected';
   private pollInterval = 30000; // 30s fallback polling (was 20s)
   private universeProvider: () => string = () => 'catalog';
@@ -243,6 +244,10 @@ export class WebSocketService {
         this.clearPollTimer();
         return;
       }
+      if (this.pollInFlight || (typeof document !== 'undefined' && document.hidden)) {
+        return;
+      }
+      this.pollInFlight = true;
 
       try {
         // Poll for fresh stock data in the active universe
@@ -257,6 +262,8 @@ export class WebSocketService {
         }
       } catch (error) {
         // Polling failure is silent
+      } finally {
+        this.pollInFlight = false;
       }
     }, this.pollInterval);
   }

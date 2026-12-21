@@ -12,6 +12,7 @@ runs on Saturday).
 
 import concurrent.futures
 import gc
+import os
 import threading
 from datetime import datetime, time as dtime, timedelta
 from typing import Any, Callable, Dict, List, Optional
@@ -262,8 +263,25 @@ class Scheduler:
 
         return ran
 
+    def _get_candle_latest_dates(self) -> Dict[str, str]:
+        """Return {SYMBOL: 'YYYY-MM-DD'} of the latest candle in partitioned storage/candles/*.parquet."""
+        candles_dir = os.path.join("storage", "candles")
+        if not os.path.isdir(candles_dir):
+            return {}
+        try:
+            import duckdb
+            glob_expr = os.path.join(candles_dir, "*.parquet").replace("\\", "/")
+            rows = duckdb.sql(
+                f"SELECT UPPER(CAST(symbol AS VARCHAR)) AS sym, MAX(SUBSTR(CAST(date AS VARCHAR), 1, 10)) AS max_dt "
+                f"FROM read_parquet('{glob_expr}', union_by_name=true) "
+                f"GROUP BY 1"
+            ).fetchall()
+            return {str(r[0]): str(r[1] or "") for r in rows if r[0] and r[1]}
+        except Exception:
+            return {}
+
     def find_stale_symbols(self, now: Optional[datetime] = None) -> List[Dict[str, Any]]:
-        """Return active symbols whose latest Master Synthesizer analysis is missing or stale."""
+        """Return active symbols whose candles OR Master Synthesizer analysis are missing or stale."""
         n = now or self.clock()
         symbols = self.symbols_loader() or []
         if not symbols or not hasattr(self.cache, "get_latest_agent_outputs_bulk"):
@@ -271,16 +289,25 @@ class Scheduler:
 
         sym_names = [str(item.get("symbol") or "").upper().strip() for item in symbols if item.get("symbol")]
         bulk_outputs = self.cache.get_latest_agent_outputs_bulk(symbols=sym_names) or {}
-        age_cutoff = n - timedelta(hours=STALE_ANALYSIS_MAX_HOURS)
         last_sess = market_calendar.last_completed_session(n)
+        last_sess_str = last_sess.isoformat()
+        n_naive = n.replace(tzinfo=None)
+        age_cutoff = n_naive - timedelta(hours=STALE_ANALYSIS_MAX_HOURS)
         session_cutoff = datetime.combine(last_sess, dtime(15, 30))
-        effective_cutoff = max(age_cutoff, session_cutoff) if n >= datetime.combine(last_sess, POSTCLOSE_FROM) else age_cutoff
+        effective_cutoff = max(age_cutoff, session_cutoff) if n_naive >= datetime.combine(last_sess, POSTCLOSE_FROM) else age_cutoff
+        candle_dates = self._get_candle_latest_dates()
 
         stale_with_ts: List[tuple] = []
         for item in symbols:
             sym = str(item.get("symbol") or "").upper().strip()
             if not sym:
                 continue
+            # Self-heal if candles are missing or behind the last completed market session
+            if candle_dates:
+                c_dt = candle_dates.get(sym, "")
+                if not c_dt or c_dt < last_sess_str:
+                    stale_with_ts.append((datetime.min, item))
+                    continue
             agents = bulk_outputs.get(sym) or {}
             entry = (
                 agents.get("Master Prediction Synthesizer Agent")
@@ -461,8 +488,8 @@ class Scheduler:
             with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
                 list(pool.map(_fetch_news, symbols))
             try:
-                from tools.catalyst_early_warning import CatalystEarlyWarningEngine
-                CatalystEarlyWarningEngine(cache_manager=self.cache).scan_and_store()
+                from tools.catalyst_scanner import CatalystScannerEngine
+                CatalystScannerEngine(cache_manager=self.cache).run_live_scan()
             except Exception as e:
                 print(f"⚠️ [Scheduler] premarket catalyst scan warning: {type(e).__name__}: {e}", flush=True)
             try:

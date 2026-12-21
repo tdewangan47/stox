@@ -461,28 +461,28 @@ app-stox-grid {
 }
 
 .verdict-HOLD {
-  background: rgba(100, 116, 139, 0.15);
-  color: #94a3b8;
-  border: 1px solid rgba(100, 116, 139, 0.3);
+  background: var(--tone-neutral-bg, rgba(148, 163, 184, 0.08));
+  color: var(--tone-neutral-fg, #aeb8c6);
+  border: 1px solid var(--tone-neutral-border, rgba(148, 163, 184, 0.16));
 }
 
 .verdict-REDUCE {
-  background: rgba(245, 158, 11, 0.15);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  background: var(--tone-warning-bg, rgba(217, 181, 116, 0.10));
+  color: var(--tone-warning-fg, #d9b574);
+  border: 1px solid var(--tone-warning-border, rgba(217, 181, 116, 0.22));
 }
 
 .verdict-SELL {
-  background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: var(--tone-danger-bg, rgba(217, 138, 140, 0.09));
+  color: var(--tone-danger-fg, #d98a8c);
+  border: 1px solid var(--tone-danger-border, rgba(217, 138, 140, 0.20));
 }
 
 .verdict-RUNNING,
 .verdict-PENDING {
-  background: rgba(100, 116, 139, 0.12);
-  color: #64748b;
-  border: 1px solid rgba(100, 116, 139, 0.2);
+  background: var(--tone-neutral-bg, rgba(148, 163, 184, 0.08));
+  color: var(--tone-neutral-fg, #aeb8c6);
+  border: 1px solid var(--tone-neutral-border, rgba(148, 163, 184, 0.16));
 }
 
 .category-badge {

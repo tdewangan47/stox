@@ -47,43 +47,43 @@ export function verdictInfo(bucket: VerdictBucket, confidence?: number): Verdict
       bucket: 'buy',
       label: 'BUY',
       icon: '🚀',
-      color: 'var(--accent-green)',
-      bgColor: 'rgba(16, 185, 129, 0.15)'
+      color: 'var(--tone-success-fg)',
+      bgColor: 'var(--tone-success-bg)'
     },
     'accumulate': {
       bucket: 'accumulate',
       label: 'ACCUMULATE',
       icon: '📈',
-      color: 'var(--accent-green)',
-      bgColor: 'rgba(16, 185, 129, 0.08)'
+      color: 'var(--tone-info-fg)',
+      bgColor: 'var(--tone-info-bg)'
     },
     'hold': {
       bucket: 'hold',
       label: 'HOLD',
       icon: '⏸️',
-      color: 'var(--accent-blue)',
-      bgColor: 'rgba(56, 189, 248, 0.08)'
+      color: 'var(--tone-neutral-fg)',
+      bgColor: 'var(--tone-neutral-bg)'
     },
     'reduce': {
       bucket: 'reduce',
       label: 'REDUCE',
       icon: '📉',
-      color: 'var(--accent-red)',
-      bgColor: 'rgba(239, 68, 68, 0.08)'
+      color: 'var(--tone-warning-fg)',
+      bgColor: 'var(--tone-warning-bg)'
     },
     'sell': {
       bucket: 'sell',
       label: 'SELL',
       icon: '⛔',
-      color: 'var(--accent-red)',
-      bgColor: 'rgba(239, 68, 68, 0.15)'
+      color: 'var(--tone-danger-fg)',
+      bgColor: 'var(--tone-danger-bg)'
     },
     'pending': {
       bucket: 'pending',
       label: 'PENDING',
       icon: '⏳',
-      color: 'var(--text-muted)',
-      bgColor: 'rgba(156, 163, 175, 0.08)'
+      color: 'var(--tone-neutral-fg)',
+      bgColor: 'var(--tone-neutral-bg)'
     }
   };
 
