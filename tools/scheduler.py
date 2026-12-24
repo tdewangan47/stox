@@ -264,8 +264,10 @@ class Scheduler:
         return ran
 
     def _get_candle_latest_dates(self) -> Dict[str, str]:
-        """Return {SYMBOL: 'YYYY-MM-DD'} of the latest candle in partitioned storage/candles/*.parquet."""
-        candles_dir = os.path.join("storage", "candles")
+        """Return {SYMBOL: 'YYYY-MM-DD'} of the latest candle in partitioned candles/*.parquet."""
+        from config import DB_PATH
+        db_candles_dir = os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "candles")
+        candles_dir = db_candles_dir if os.path.isdir(db_candles_dir) else os.path.join("storage", "candles")
         if not os.path.isdir(candles_dir):
             return {}
         try:
