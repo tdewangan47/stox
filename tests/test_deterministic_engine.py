@@ -638,6 +638,9 @@ class IncrementalHistoryTests(unittest.TestCase):
         from datetime import datetime as _dt, time as _t
         from tools import market_calendar as _mc
         self.today = pd.bdate_range(end=pd.Timestamp.now().normalize(), periods=1)[0]
+        _holidays = _mc.load_holidays()
+        while self.today.weekday() >= 5 or self.today.strftime("%Y-%m-%d") in _holidays:
+            self.today -= pd.Timedelta(days=1)
         self._clock = unittest.mock.patch.object(
             _mc, "now_ist", return_value=_dt.combine(self.today.date(), _t(18, 0), tzinfo=_mc.IST))
         self._clock.start()
@@ -2285,6 +2288,7 @@ class Phase2WaveCTests(unittest.TestCase):
             parse_nse_corporate_actions,
             parse_nse_board_meetings,
             compute_nse_fo_expiry_dates,
+            compute_nse_weekly_expiry_dates,
             evaluate_pre_event_guardrail,
         )
 
@@ -2316,6 +2320,17 @@ class Phase2WaveCTests(unittest.TestCase):
         for ex in expiries:
             ex_d = date.fromisoformat(ex["date"])
             self.assertLess(ex_d.weekday(), 5)
+
+        monthly_dates = {ex["date"] for ex in expiries}
+        weekly = compute_nse_weekly_expiry_dates(
+            start_date=date(2026, 11, 20), weeks_ahead=4, exclude_dates=monthly_dates
+        )
+        self.assertEqual(len(weekly), 4)
+        for wx in weekly:
+            wx_d = date.fromisoformat(wx["date"])
+            self.assertLess(wx_d.weekday(), 5)
+            self.assertNotIn(wx["date"], monthly_dates)
+            self.assertIn("Weekly F&O Expiry", wx["event_name"])
 
         # Synthesizer pre-event guardrails:
         # 1) T-2 Earnings suppresses fresh BUY -> HOLD and caps confidence <= 65

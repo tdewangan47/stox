@@ -12,6 +12,7 @@ import { ApiService } from '../../core/services/api.service';
 import { PatternPick, Stock } from '../../core/models/stock.model';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
+import { PatternGlyphComponent } from '../../shared/ui/pattern-glyph.component';
 
 type ScopeMode = 'universe' | 'monitored';
 type StageFilter = 'ALL' | 'IMMINENT_BREAKOUT' | 'FORMING_PRE_BREAKOUT' | 'FRESH_BREAKOUT';
@@ -19,7 +20,7 @@ type StageFilter = 'ALL' | 'IMMINENT_BREAKOUT' | 'FORMING_PRE_BREAKOUT' | 'FRESH
 @Component({
   selector: 'app-pre-breakout-radar',
   standalone: true,
-  imports: [CommonModule, StoxGridComponent],
+  imports: [CommonModule, StoxGridComponent, PatternGlyphComponent],
   template: `
     <div class="stox-banner-wrap">
       <div class="stox-banner-card stox-banner-card--emerald">
@@ -127,11 +128,14 @@ type StageFilter = 'ALL' | 'IMMINENT_BREAKOUT' | 'FORMING_PRE_BREAKOUT' | 'FRESH
     <ng-template #symTpl let-p><button class="sym-pill sym-pill--green">{{ p.symbol }} ↗</button></ng-template>
     <ng-template #ltpTpl let-p><span class="col-mono ltp-bold">Rs. {{ p.last_price | number:'1.2-2' }}</span></ng-template>
     <ng-template #patTpl let-p>
-      <div class="pat-cell">
-        <span class="pat-name">{{ p.pattern_name }}</span>
-        <span class="stage-badge" [ngClass]="stageClass(p.setup_stage)">
-          {{ stageLabel(p.setup_stage, p.entry_window) }}
-        </span>
+      <div style="display:flex;align-items:center;gap:9px;">
+        <app-pattern-glyph [pattern]="p.pattern_name" [direction]="p.direction" [width]="40" [height]="28"></app-pattern-glyph>
+        <div class="pat-cell">
+          <span class="pat-name">{{ p.pattern_name }}</span>
+          <span class="stage-badge" [ngClass]="stageClass(p.setup_stage)">
+            {{ stageLabel(p.setup_stage, p.entry_window) }}
+          </span>
+        </div>
       </div>
     </ng-template>
     <ng-template #scoreTpl let-p>

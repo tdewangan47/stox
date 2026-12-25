@@ -1535,6 +1535,74 @@ async def forensic_recommendation(request: Request) -> Response:
         return _json_response({"error": str(e)}, status_code=500)
 
 
+async def sector_taxonomy_get(request: Request) -> Response:
+    """GET /api/sector-taxonomy?universe=all_nse_catalog|analyzed: Major Sector -> Sub-Sector -> Multi-Sub-Sector tree."""
+    try:
+        from tools.sector_taxonomy import build_sector_taxonomy
+        from storage.symbol_store import get_symbol_store
+
+        universe = (request.query_params.get("universe", "all_nse_catalog") or "all_nse_catalog").strip().lower()
+        cache_mgr = _managers["cache_mgr"]
+
+        # Fast path: read latest cached synthesizer outputs & quotes directly from SQLite (<50ms)
+        def _build_fast() -> Dict[str, Any]:
+            store = get_symbol_store()
+            all_symbols = store.list_symbols(active_only=False)
+            synth_bulk = cache_mgr.get_latest_agent_outputs_bulk("synthesizer") if hasattr(cache_mgr, "get_latest_agent_outputs_bulk") else {}
+            quotes_bulk = cache_mgr.get_all_quotes() if hasattr(cache_mgr, "get_all_quotes") else {}
+
+            stocks_list = []
+            seen = set()
+            for row in all_symbols:
+                sym = str(row.get("symbol") or "").upper().strip()
+                if not sym or sym in seen:
+                    continue
+                seen.add(sym)
+                synth_out = synth_bulk.get(sym) if isinstance(synth_bulk, dict) else None
+                has_analysis = bool(synth_out)
+                if universe == "analyzed" and not has_analysis:
+                    continue
+                q_info = quotes_bulk.get(sym) if isinstance(quotes_bulk, dict) else None
+                price_info = q_info if isinstance(q_info, dict) else {}
+                stocks_list.append({
+                    "symbol": sym,
+                    "name": row.get("name") or sym,
+                    "sector": row.get("sector") or "",
+                    "sub_sector": row.get("sub_sector") or "",
+                    "tags": row.get("tags") or [],
+                    "has_analysis": has_analysis,
+                    "price_info": price_info,
+                    "synth_output": synth_out,
+                })
+            tax = build_sector_taxonomy(stocks_list)
+            tax["universe"] = universe
+            return tax
+
+        taxonomy = await asyncio.to_thread(_build_fast)
+        return _json_response(taxonomy)
+    except Exception as e:
+        return _json_response({"error": str(e)}, status_code=500)
+
+
+async def sector_taxonomy_enrich(request: Request) -> Response:
+    """POST /api/sector-taxonomy/enrich: Start background NSE + Yahoo Finance sector enrichment."""
+    try:
+        from tools.sector_enricher import start_background_enrichment
+        status_payload = await asyncio.to_thread(start_background_enrichment)
+        return _json_response(status_payload)
+    except Exception as e:
+        return _json_response({"error": str(e)}, status_code=500)
+
+
+async def sector_taxonomy_enrich_status(request: Request) -> Response:
+    """GET /api/sector-taxonomy/enrich-status: Poll live sector enrichment progress."""
+    try:
+        from tools.sector_enricher import get_enrich_status
+        return _json_response(get_enrich_status())
+    except Exception as e:
+        return _json_response({"error": str(e)}, status_code=500)
+
+
 # Route definitions
 routes = [
     Route("/healthz", endpoint=healthz, methods=["GET"]),
@@ -1576,6 +1644,9 @@ routes = [
     Route("/api/add-symbol", endpoint=add_symbol, methods=["POST"]),
     Route("/api/remove-symbol", endpoint=remove_symbol, methods=["POST"]),
     Route("/api/sector-cycles", endpoint=sector_cycles_get, methods=["GET"]),
+    Route("/api/sector-taxonomy", endpoint=sector_taxonomy_get, methods=["GET"]),
+    Route("/api/sector-taxonomy/enrich", endpoint=sector_taxonomy_enrich, methods=["POST"]),
+    Route("/api/sector-taxonomy/enrich-status", endpoint=sector_taxonomy_enrich_status, methods=["GET"]),
     Route("/api/sector-research", endpoint=sector_research_list, methods=["GET"]),
     Route("/api/sector-research", endpoint=sector_research_create, methods=["POST"]),
     Route("/api/sector-research/{run_id:int}", endpoint=sector_research_detail, methods=["GET"]),

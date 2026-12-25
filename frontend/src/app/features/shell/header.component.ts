@@ -23,6 +23,7 @@ export type AppView =
   | 'table-fundamentals'
   | 'sector'
   | 'sector-cycles'
+  | 'sector-map'
   | 'catalysts'
   | 'tags'
   | 'history'
@@ -88,6 +89,10 @@ export type AppView =
           </button>
           <div class="dropdown-panel dropdown-panel-left" *ngIf="openMenu() === 'views'">
             <div class="dropdown-group-label">Research &amp; Management</div>
+            <button type="button" class="dropdown-item" [class.active-item]="activeView === 'sector-map'" (click)="switchView('sector-map'); closeMenu()">
+              <span>🗺️</span> Sector &amp; Sub-Sector Map
+              <span class="nav-badge">GRAPH</span>
+            </button>
             <button type="button" class="dropdown-item" [class.active-item]="activeView === 'sector-cycles'" (click)="switchView('sector-cycles'); closeMenu()">
               <span>🌀</span> Sector Cycles &amp; Quality
               <span class="nav-badge">100Y + FIB</span>
@@ -779,6 +784,7 @@ export class HeaderComponent implements OnInit {
 
   isMoreView(): boolean {
     return (
+      this.activeView === 'sector-map' ||
       this.activeView === 'sector-cycles' ||
       this.activeView === 'sector' ||
       this.activeView === 'catalysts' ||
@@ -792,6 +798,8 @@ export class HeaderComponent implements OnInit {
 
   activeViewLabel(): string {
     switch (this.activeView) {
+      case 'sector-map':
+        return '🗺️ Sector & Sub-Sector Map';
       case 'sector-cycles':
         return '🌀 Sector Cycles & Quality';
       case 'sector':

@@ -14,6 +14,7 @@ import { wsService } from '../../core/services/ws.service';
 import { PatternPick, Stock } from '../../core/models/stock.model';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
+import { PatternGlyphComponent } from '../../shared/ui/pattern-glyph.component';
 
 type SortKey = 'readiness_score' | 'upside_pct' | 'risk_reward' | 'confidence_score' | 'timestamp';
 type ScreenerMode = 'pre_breakout' | 'all_patterns';
@@ -25,7 +26,7 @@ type CategoryFilter = 'ALL' | 'Moving Average' | 'Reversal' | 'Breakout' | 'Accu
 @Component({
   selector: 'app-pattern-screener',
   standalone: true,
-  imports: [CommonModule, FormsModule, StoxGridComponent],
+  imports: [CommonModule, FormsModule, StoxGridComponent, PatternGlyphComponent],
   template: `
     <div class="screener-wrapper">
 
@@ -258,27 +259,30 @@ type CategoryFilter = 'ALL' | 'Moving Average' | 'Reversal' | 'Breakout' | 'Accu
       </ng-template>
       <ng-template #psLtpTpl let-pick><span class="col-mono ltp-bold">Rs. {{ pick.last_price | number:'1.2-2' }}</span></ng-template>
       <ng-template #psPatTpl let-pick>
-        <div class="pattern-block">
-          <div class="pattern-top-line">
-            <span class="pattern-name">{{ pick.pattern_name }}</span>
-            <span class="category-badge" [class]="'cat-' + categoryClass(pick.pattern_category)">
-              {{ pick.pattern_category }}
-            </span>
-          </div>
-          <span class="proj-line" *ngIf="pick.projection_summary" [title]="pick.projection_summary">{{ pick.projection_summary }}</span>
-          <div class="micro-tags" *ngIf="pick.rsi_14 != null || pick.rvol != null || pick.up_down_vol_ratio != null || pick.retest_hold_confirmed || pick.confirmation_status === 'INTRADAY_CROSS' || pick.regime_ok === false">
-            <span class="micro-tag" *ngIf="pick.rsi_14 != null">RSI {{ pick.rsi_14 | number:'1.0-0' }}</span>
-            <span class="micro-tag" [class.micro-tag--good]="(pick.rvol ?? 0) >= 1.5" *ngIf="pick.rvol != null">
-              Vol {{ pick.rvol | number:'1.1-1' }}x
-            </span>
-            <span class="micro-tag" [class.micro-tag--good]="(pick.up_down_vol_ratio ?? 0) >= 1.2" *ngIf="pick.up_down_vol_ratio != null">
-              U/D {{ pick.up_down_vol_ratio | number:'1.1-1' }}x
-            </span>
-            <span class="micro-tag micro-tag--good" *ngIf="pick.retest_hold_confirmed">
-              {{ pick.confirmation_status === 'RETEST_HOLD' ? '✓ Retest Hold' : '✓ 2D Hold' }}
-            </span>
-            <span class="micro-tag micro-tag--warn" *ngIf="pick.confirmation_status === 'INTRADAY_CROSS'">Await Close</span>
-            <span class="micro-tag micro-tag--warn" *ngIf="pick.regime_ok === false">⚠ Weak Sector/Mkt</span>
+        <div class="pattern-cell-flex">
+          <app-pattern-glyph [pattern]="pick.pattern_name" [direction]="pick.direction"></app-pattern-glyph>
+          <div class="pattern-block">
+            <div class="pattern-top-line">
+              <span class="pattern-name">{{ pick.pattern_name }}</span>
+              <span class="category-badge" [class]="'cat-' + categoryClass(pick.pattern_category)">
+                {{ pick.pattern_category }}
+              </span>
+            </div>
+            <span class="proj-line" *ngIf="pick.projection_summary" [title]="pick.projection_summary">{{ pick.projection_summary }}</span>
+            <div class="micro-tags" *ngIf="pick.rsi_14 != null || pick.rvol != null || pick.up_down_vol_ratio != null || pick.retest_hold_confirmed || pick.confirmation_status === 'INTRADAY_CROSS' || pick.regime_ok === false">
+              <span class="micro-tag" *ngIf="pick.rsi_14 != null">RSI {{ pick.rsi_14 | number:'1.0-0' }}</span>
+              <span class="micro-tag" [class.micro-tag--good]="(pick.rvol ?? 0) >= 1.5" *ngIf="pick.rvol != null">
+                Vol {{ pick.rvol | number:'1.1-1' }}x
+              </span>
+              <span class="micro-tag" [class.micro-tag--good]="(pick.up_down_vol_ratio ?? 0) >= 1.2" *ngIf="pick.up_down_vol_ratio != null">
+                U/D {{ pick.up_down_vol_ratio | number:'1.1-1' }}x
+              </span>
+              <span class="micro-tag micro-tag--good" *ngIf="pick.retest_hold_confirmed">
+                {{ pick.confirmation_status === 'RETEST_HOLD' ? '✓ Retest Hold' : '✓ 2D Hold' }}
+              </span>
+              <span class="micro-tag micro-tag--warn" *ngIf="pick.confirmation_status === 'INTRADAY_CROSS'">Await Close</span>
+              <span class="micro-tag micro-tag--warn" *ngIf="pick.regime_ok === false">⚠ Weak Sector/Mkt</span>
+            </div>
           </div>
         </div>
       </ng-template>
@@ -346,6 +350,11 @@ type CategoryFilter = 'ALL' | 'Moving Average' | 'Reversal' | 'Breakout' | 'Accu
     </div>
   `,
   styles: [`
+    .pattern-cell-flex {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
     :host {
       display: block;
       flex: 1;

@@ -3,7 +3,7 @@
  * Direct parity with Jinja fundPicksBanner (Image 2).
  */
 
-import { Component, TemplateRef, ViewChild, computed, effect, signal } from '@angular/core';
+import { Component, TemplateRef, ViewChild, computed, effect, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { ApiService } from '../../core/services/api.service';
@@ -216,9 +216,10 @@ export class FundamentalPicksTableComponent {
   constructor() {
     effect(() => {
       const universe = this.stocksStore.activeUniverse();
-      // Re-fetch backend-scored picks whenever universe switches or stock list refreshes
-      this.stocksStore.stocks();
-      void this.loadPicks(universe);
+      // Re-fetch backend-scored picks only when universe changes (untracked prevents signal feedback loops)
+      untracked(() => {
+        void this.loadPicks(universe);
+      });
     });
   }
 

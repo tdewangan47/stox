@@ -1871,44 +1871,34 @@ def start_background_cache_warmer(
         _warmer_started = True
 
     def _enqueue_warm_cycle(include_startup_bt: bool = False):
-        _trigger_bg_refresh(
-            "warm:stocks:catalog",
-            lambda: get_stocks_response_body(cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe="catalog"),
-        )
-        _trigger_bg_refresh(
-            "warm:patterns:top",
-            lambda: get_top_pattern_picks(cache_mgr, tech_engine, min_upside=0.0),
-        )
-        for u_tbl in ("monitored", "curated", "midcap250"):
-            _trigger_bg_refresh(
-                f"warm:prebreakout:{u_tbl}",
-                lambda u=u_tbl: get_pre_breakout_projections(cache_mgr, tech_engine, universe=u, include_fresh=True, limit=60, high_conviction_only=True),
-            )
-            _trigger_bg_refresh(
-                f"warm:triggered:{u_tbl}",
-                lambda u=u_tbl: get_triggered_breakouts_response(cache_mgr, tech_engine=tech_engine, universe=u),
-            )
-        for u_btst in ("midcap250", "curated", "monitored"):
-            _trigger_bg_refresh(
-                f"warm:btst2pm:{u_btst}",
-                lambda u=u_btst: get_btst_2pm_response(cache_mgr, universe=u, max_picks=12, force_refresh=False),
-            )
-        for u_fund in ("catalog", "curated", "midcap250"):
-            _trigger_bg_refresh(
-                f"warm:fundamental:{u_fund}",
-                lambda u=u_fund: get_fundamental_picks_data(cache_mgr, universe=u),
-            )
-        for u_5d in ("midcap250", "curated"):
-            _trigger_bg_refresh(
-                f"warm:swing5d:{u_5d}",
-                lambda u=u_5d: get_swing_5d_response(cache_mgr, universe=u, max_picks=5, include_backtest=False),
-            )
+        import gc
+
+        def _warm_catalog():
+            try:
+                return get_stocks_response_body(
+                    cache_mgr, queue_mgr, hist_engine, tech_engine, events_engine, universe="catalog"
+                )
+            finally:
+                gc.collect()
+
+        def _warm_patterns():
+            try:
+                return get_top_pattern_picks(cache_mgr, tech_engine, min_upside=0.0)
+            finally:
+                gc.collect()
+
+        # Pre-warm only the 2 core views; secondary tables compute lazily on-demand and cache cleanly.
+        _trigger_bg_refresh("warm:stocks:catalog", _warm_catalog)
+        _trigger_bg_refresh("warm:patterns:top", _warm_patterns)
 
     def _loop():
+        # Brief delay so HTTP server is immediately responsive on startup
+        time.sleep(5)
         _enqueue_warm_cycle(include_startup_bt=False)
-        print(f"⚡ [CacheWarmer] Queued initial dashboard warmups (serialized, refresh every {interval_seconds}s).", flush=True)
+        refresh_sec = max(300, int(interval_seconds))
+        print(f"⚡ [CacheWarmer] Queued lean core warmups (catalog + patterns, refresh every {refresh_sec}s).", flush=True)
         while True:
-            time.sleep(max(60, int(interval_seconds)))
+            time.sleep(refresh_sec)
             _enqueue_warm_cycle(include_startup_bt=False)
 
     threading.Thread(target=_loop, daemon=True, name="dashboard-cache-warmer").start()

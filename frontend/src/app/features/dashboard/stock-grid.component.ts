@@ -10,6 +10,7 @@ import { Stock } from '../../core/models/stock.model';
 import { stocksStore, HorizonStrategy } from '../../core/stores/stocks.store';
 import { StockCardComponent } from './stock-card.component';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
+import { PatternGlyphComponent } from '../../shared/ui/pattern-glyph.component';
 
 export type GridViewMode = 'cards' | 'table';
 
@@ -84,7 +85,7 @@ function buildSparkPoints(prices: number[] | undefined): string {
 @Component({
   selector: 'app-stock-grid',
   standalone: true,
-  imports: [CommonModule, ScrollingModule, StockCardComponent, StoxGridComponent],
+  imports: [CommonModule, ScrollingModule, StockCardComponent, StoxGridComponent, PatternGlyphComponent],
   template: `
     <!-- Horizon Strategy Filter Bar + Pure-UI Cards/Table View Switcher -->
     <div class="horizon-filter-bar">
@@ -264,9 +265,12 @@ function buildSparkPoints(prices: number[] | undefined): string {
       <span class="na-val" *ngIf="row.ltp === null">—</span>
     </ng-template>
     <ng-template #sgPatTpl let-row>
-      <div class="pattern-block" style="align-items: flex-start;">
-        <span class="pattern-name">{{ row.pattern }}</span>
-        <span class="category-badge" [class]="'cat-' + row.catClass">{{ row.patternCategory }}</span>
+      <div style="display:flex;align-items:center;gap:9px;">
+        <app-pattern-glyph *ngIf="row.pattern && row.pattern !== '—' && row.pattern !== 'None'" [pattern]="row.pattern" [width]="38" [height]="26"></app-pattern-glyph>
+        <div class="pattern-block" style="align-items: flex-start;">
+          <span class="pattern-name">{{ row.pattern }}</span>
+          <span class="category-badge" [class]="'cat-' + row.catClass">{{ row.patternCategory }}</span>
+        </div>
       </div>
     </ng-template>
     <ng-template #sgVerdTpl let-row>

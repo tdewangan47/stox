@@ -9,6 +9,7 @@ import { stocksStore } from '../../core/stores/stocks.store';
 import { Stock } from '../../core/models/stock.model';
 import { fmtPrice } from '../../core/utils/price';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
+import { PatternGlyphComponent } from '../../shared/ui/pattern-glyph.component';
 
 interface QuickPickRow {
   symbol: string;
@@ -27,7 +28,7 @@ interface QuickPickRow {
 @Component({
   selector: 'app-quick-picks-table',
   standalone: true,
-  imports: [CommonModule, StoxGridComponent],
+  imports: [CommonModule, StoxGridComponent, PatternGlyphComponent],
   template: `
     <div class="stox-banner-wrap" *ngIf="picks().length">
       <div class="stox-banner-card">
@@ -100,7 +101,12 @@ interface QuickPickRow {
     <ng-template #qpSlTpl let-p><span class="col-mono sl-chip">Rs. {{ p.stop_loss | number:'1.2-2' }}</span></ng-template>
     <ng-template #qpUpTpl let-p><span class="upside-pill">{{ p.upside }}</span></ng-template>
     <ng-template #qpRrTpl let-p><span class="rr-pill">{{ p.rr }}x</span></ng-template>
-    <ng-template #qpPatTpl let-p><span class="pat-chip" [title]="p.pattern">{{ p.pattern }}</span></ng-template>
+    <ng-template #qpPatTpl let-p>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <app-pattern-glyph *ngIf="p.pattern && p.pattern !== '—'" [pattern]="p.pattern" direction="Bullish" [width]="38" [height]="26"></app-pattern-glyph>
+        <span class="pat-chip" [title]="p.pattern">{{ p.pattern }}</span>
+      </div>
+    </ng-template>
   `,
 })
 export class QuickPicksTableComponent {

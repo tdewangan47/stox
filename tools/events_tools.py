@@ -78,6 +78,47 @@ def compute_nse_fo_expiry_dates(
     return results
 
 
+def compute_nse_weekly_expiry_dates(
+    start_date: Optional[date] = None,
+    weeks_ahead: int = 4,
+    exclude_dates: Optional[set] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Computes upcoming NSE Weekly F&O Expiry dates (every Tuesday, rolling backward
+    past weekends and listed NSE holidays in data/nse_holidays.json), excluding any
+    dates already covered by Monthly F&O Expiry.
+    """
+    ref = start_date or date.today()
+    holidays = load_holidays()
+    excluded = set(exclude_dates or ())
+    seen: set = set()
+    results: List[Dict[str, Any]] = []
+
+    # Find the Tuesday on or after ref (weekday() == 1)
+    days_to_tue = (1 - ref.weekday()) % 7
+    base_tue = ref + timedelta(days=days_to_tue)
+
+    # Scan enough weeks to collect `weeks_ahead` non-excluded weekly expiries
+    for week_idx in range(max(1, weeks_ahead) + 6):
+        d = base_tue + timedelta(days=7 * week_idx)
+        while d.weekday() >= 5 or d.isoformat() in holidays:
+            d -= timedelta(days=1)
+        iso = d.isoformat()
+        if d < ref or iso in excluded or iso in seen:
+            continue
+        seen.add(iso)
+        results.append({
+            "event_name": f"NSE Weekly F&O Expiry ({d.strftime('%d %b')})",
+            "date": iso,
+            "impact": "Medium",
+            "affected_sectors": ["Nifty 50", "Index F&O"],
+            "note": "Weekly index options expiry & intraday gamma volatility session.",
+        })
+        if len(results) >= weeks_ahead:
+            break
+    return results
+
+
 def parse_nse_corporate_actions(
     rows: Any, symbol: str, as_of_date: Optional[date] = None
 ) -> Dict[str, Any]:
@@ -401,9 +442,14 @@ class EventsEngine:
                 "note": "Post-Budget repo rate decision, stance, and liquidity commentary."
             }
         ]
-        today = datetime.now().strftime("%Y-%m-%d")
-        fo_expiries = compute_nse_fo_expiry_dates(start_date=date.today(), months_ahead=2)
-        combined = [e for e in (events + fo_expiries) if e["date"] >= today]
+        today_d = date.today()
+        today = today_d.isoformat()
+        monthly_expiries = compute_nse_fo_expiry_dates(start_date=today_d, months_ahead=2)
+        monthly_dates = {e["date"] for e in monthly_expiries}
+        weekly_expiries = compute_nse_weekly_expiry_dates(
+            start_date=today_d, weeks_ahead=4, exclude_dates=monthly_dates
+        )
+        combined = [e for e in (events + monthly_expiries + weekly_expiries) if e["date"] >= today]
         combined.sort(key=lambda e: e["date"])
         return combined
 
@@ -431,10 +477,7 @@ class EventsEngine:
             if data.get("dividend_ex_date") and data["dividend_ex_date"] < today:
                 data["dividend_ex_date"] = None
                 data["dividend_amount"] = None
-            if isinstance(data.get("upcoming_macro_catalysts"), list):
-                data["upcoming_macro_catalysts"] = [
-                    m for m in data["upcoming_macro_catalysts"] if (m.get("date") or "") >= today
-                ]
+            data["upcoming_macro_catalysts"] = self.get_upcoming_macro_events()[:10]
             return data
         except Exception:
             return {}
@@ -617,7 +660,7 @@ class EventsEngine:
 
         # Add upcoming macroeconomic events
         macro_events = self.get_upcoming_macro_events()
-        events_found["upcoming_macro_catalysts"] = macro_events[:3]
+        events_found["upcoming_macro_catalysts"] = macro_events[:10]
 
         # Save to SQLite events_cache
         try:

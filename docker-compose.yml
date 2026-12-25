@@ -17,14 +17,19 @@ services:
     ports:
       - "127.0.0.1:8765:8765"
     mem_limit: 2048m
-    cpus: 2.0
+    cpus: 1.0
     environment:
       DASHBOARD_HOST: "0.0.0.0"
       AUTO_SCHEDULE: "0"
       QUOTE_POLL_ENABLED: "0"
+      MAX_SYMBOL_WORKERS: "1"
+      MAX_PARALLEL_WORKERS: "1"
       REDIS_URL: "redis://redis:6379/0"
       STOX_DB_PATH: "/app/db/cache.db"
       PYTHONUNBUFFERED: "1"
+      MALLOC_TRIM_THRESHOLD_: "131072"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
     env_file:
       - path: .env
         required: false
@@ -48,10 +53,11 @@ services:
     build: .
     command: ["python", "worker.py"]
     mem_limit: 1536m
-    cpus: 1.0
+    cpus: 0.75
     environment:
       AUTO_SCHEDULE: "1"
       QUOTE_POLL_ENABLED: "1"
+      QUOTE_POLL_SECONDS: "60"
       AUTO_RETRAIN_ML: "1"
       ML_RETRAIN_INITIAL_DELAY_SECONDS: "600"
       MAX_SYMBOL_WORKERS: "1"
@@ -59,6 +65,9 @@ services:
       REDIS_URL: "redis://redis:6379/0"
       STOX_DB_PATH: "/app/db/cache.db"
       PYTHONUNBUFFERED: "1"
+      MALLOC_TRIM_THRESHOLD_: "131072"
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
     env_file:
       - path: .env
         required: false

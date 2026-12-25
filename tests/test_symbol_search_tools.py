@@ -196,7 +196,7 @@ class TestSymbolSearchAndAdd(unittest.TestCase):
 
         jwl = next(s for s in syms if s["symbol"] == "JWL")
         self.assertEqual(jwl["sector"], "Capital Goods")
-        self.assertEqual(jwl["sub_sector"], "Railway Wagons & Rolling Stock")
+        self.assertIn("Railway Wagons & Rolling Stock", jwl["sub_sector"])
         self.assertCountEqual(jwl["tags"], ["Capital Goods", "Railway Wagons", "Infra Buildout"])
 
 

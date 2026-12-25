@@ -33,6 +33,11 @@ export const APP_ROUTES: Routes = [
           import('./features/sector-cycles/sector-cycles.component').then(m => m.SectorCyclesComponent),
       },
       {
+        path: 'sector-map',
+        loadComponent: () =>
+          import('./features/sector-map/sector-map.component').then(m => m.SectorMapComponent),
+      },
+      {
         path: 'sector',
         loadComponent: () =>
           import('./features/sector-research/sector-research.component').then(m => m.SectorResearchComponent),

@@ -14,13 +14,14 @@ import { wsService } from '../../core/services/ws.service';
 import { TriggerCrossAlert, TriggerCrossResponse } from '../../core/models/stock.model';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { StoxGridComponent, StoxGridColumn } from '../../shared/data-grid/stox-grid.component';
+import { PatternGlyphComponent } from '../../shared/ui/pattern-glyph.component';
 
 type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED' | 'HIGH_FT';
 
 @Component({
   selector: 'app-trigger-alerts-banner',
   standalone: true,
-  imports: [CommonModule, StoxGridComponent],
+  imports: [CommonModule, StoxGridComponent, PatternGlyphComponent],
   template: `
     <!-- Cell templates placed outside *ngIf so @ViewChild(..., { static: true }) resolves -->
     <ng-template #idxTpl let-i="index"><span class="col-num">{{ i + 1 }}</span></ng-template>
@@ -80,12 +81,15 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
     </ng-template>
 
     <ng-template #patTpl let-a>
-      <div class="trig-pat-cell">
-        <span class="trig-pat-name">{{ a.pattern_name }}</span>
-        <span class="proj-line" *ngIf="a.cautions.length > 0; else goodChecks">⚠️ {{ a.cautions[0] }}</span>
-        <ng-template #goodChecks>
-          <span class="proj-line" *ngIf="a.checklist.length > 0">{{ a.checklist.slice(0, 3).join(' • ') }}</span>
-        </ng-template>
+      <div class="trig-pat-flex">
+        <app-pattern-glyph [pattern]="a.pattern_name" direction="Bullish" [width]="40" [height]="28"></app-pattern-glyph>
+        <div class="trig-pat-cell">
+          <span class="trig-pat-name">{{ a.pattern_name }}</span>
+          <span class="proj-line" *ngIf="a.cautions.length > 0; else goodChecks">⚠️ {{ a.cautions[0] }}</span>
+          <ng-template #goodChecks>
+            <span class="proj-line" *ngIf="a.checklist.length > 0">{{ a.checklist.slice(0, 3).join(' • ') }}</span>
+          </ng-template>
+        </div>
       </div>
     </ng-template>
 
@@ -195,6 +199,11 @@ type TriggerFilter = 'ALL' | 'CONFIRMED_DAILY_CLOSE' | 'INTRADAY_TRIGGER_CROSSED
     </div>
   `,
   styles: [`
+    .trig-pat-flex {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
     .trig-badge-count {
       background: var(--tone-success-bg, rgba(16, 185, 129, 0.2));
       border: 1px solid var(--tone-success-border, rgba(16, 185, 129, 0.4));

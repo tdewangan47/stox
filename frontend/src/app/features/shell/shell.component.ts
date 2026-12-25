@@ -14,6 +14,7 @@ import { PortfolioModalComponent } from '../dashboard/portfolio-modal.component'
 import { KiteSessionModalComponent } from '../dashboard/kite-session-modal.component';
 import { StockDetailModalComponent } from '../dashboard/stock-detail-modal.component';
 import { ActivityChatComponent } from './activity-chat.component';
+import { StockCapsuleTooltipComponent } from '../../shared/ui/stock-capsule-tooltip.component';
 import { stocksStore } from '../../core/stores/stocks.store';
 import { AppStore } from '../../core/stores/app.store';
 
@@ -30,6 +31,7 @@ import { AppStore } from '../../core/stores/app.store';
     KiteSessionModalComponent,
     StockDetailModalComponent,
     ActivityChatComponent,
+    StockCapsuleTooltipComponent,
   ],
   template: `
     @if (detailSymbol(); as sym) {
@@ -113,6 +115,9 @@ import { AppStore } from '../../core/stores/app.store';
 
       <!-- Floating Live Tool Change Chat-Box -->
       <app-activity-chat></app-activity-chat>
+
+      <!-- Global Stock Capsule Hover Tooltip -->
+      <app-stock-capsule-tooltip></app-stock-capsule-tooltip>
 
       <footer class="app-footer">
         <div class="footer-content">
@@ -216,6 +221,7 @@ import { AppStore } from '../../core/stores/app.store';
     .main-content > app-table-page,
     .main-content > app-command-center,
     .main-content > app-sector-cycles,
+    .main-content > app-sector-map,
     .main-content > app-catalyst-radar,
     .main-content > app-tag-manager,
     .main-content > app-manage-stocks-tags,
@@ -427,6 +433,7 @@ export class ShellComponent implements OnInit, OnDestroy {
     'sector',
     'command-center',
     'sector-cycles',
+    'sector-map',
     'catalysts',
     'tags',
     'history',

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-21T11:11:03.013865",
+  "generated_at": "2026-12-25T09:32:32.339848",
   "data_sources": {
     "stock_quality": "Local NSE Stock Summaries (Deterministic Scores)",
     "nse_indices": "NSE Sectoral Indices via Yahoo Finance (Max History)",
@@ -12,11 +12,11 @@
       "ticker": "^NSEI",
       "index_name": "Nifty 50",
       "available": true,
-      "level": 25614.0,
-      "prev_close": 25728.55,
-      "day_change_pts": -114.55,
-      "day_change_pct": -0.45,
-      "date": "2026-12-21",
+      "level": 25280.4,
+      "prev_close": 25526.0,
+      "day_change_pts": -245.6,
+      "day_change_pct": -0.96,
+      "date": "2026-12-24",
       "nifty_weight_pct": 0.0,
       "nifty_contribution_pts": null
     },
@@ -26,11 +26,11 @@
       "ticker": "^BSESN",
       "index_name": "BSE Sensex",
       "available": true,
-      "level": 83331.06,
-      "prev_close": 83654.4,
-      "day_change_pts": -323.34,
-      "day_change_pct": -0.39,
-      "date": "2026-12-21",
+      "level": 82179.2,
+      "prev_close": 82965.33,
+      "day_change_pts": -786.12,
+      "day_change_pct": -0.95,
+      "date": "2026-12-24",
       "nifty_weight_pct": 0.0,
       "nifty_contribution_pts": null
     },
@@ -40,31 +40,31 @@
       "ticker": "^NSEBANK",
       "index_name": "Nifty Bank",
       "available": true,
-      "level": 63170.95,
-      "prev_close": 63909.6,
-      "day_change_pts": -738.65,
-      "day_change_pct": -1.16,
-      "date": "2026-12-21",
+      "level": 62977.1,
+      "prev_close": 62990.5,
+      "day_change_pts": -13.4,
+      "day_change_pct": -0.02,
+      "date": "2026-12-24",
       "nifty_weight_pct": 34.0,
-      "nifty_contribution_pts": -101.5
+      "nifty_contribution_pts": -1.7
     },
-    "net_derived_nifty_pts": -155.2,
-    "advancing_sectors": 1,
-    "declining_sectors": 8,
+    "net_derived_nifty_pts": -186.9,
+    "advancing_sectors": 0,
+    "declining_sectors": 9,
     "sector_indices": [
       {
-        "id": "banking_fin",
-        "sector_name": "Banking & Financial Services",
-        "ticker": "^NSEBANK",
-        "index_name": "Nifty Bank",
+        "id": "it_digital",
+        "sector_name": "Information Technology",
+        "ticker": "^CNXIT",
+        "index_name": "Nifty IT",
         "available": true,
-        "level": 63170.95,
-        "prev_close": 63909.6,
-        "day_change_pts": -738.65,
-        "day_change_pct": -1.16,
-        "date": "2026-12-21",
-        "nifty_weight_pct": 34.0,
-        "nifty_contribution_pts": -101.5
+        "level": 31582.5,
+        "prev_close": 32353.1,
+        "day_change_pts": -770.6,
+        "day_change_pct": -2.38,
+        "date": "2026-12-24",
+        "nifty_weight_pct": 13.5,
+        "nifty_contribution_pts": -82.0
       },
       {
         "id": "fmcg_consumer",
@@ -72,55 +72,13 @@
         "ticker": "^CNXFMCG",
         "index_name": "Nifty FMCG",
         "available": true,
-        "level": 48498.25,
-        "prev_close": 49103.9,
-        "day_change_pts": -605.65,
-        "day_change_pct": -1.23,
-        "date": "2026-12-21",
+        "level": 47574.65,
+        "prev_close": 48589.85,
+        "day_change_pts": -1015.2,
+        "day_change_pct": -2.09,
+        "date": "2026-12-24",
         "nifty_weight_pct": 8.5,
-        "nifty_contribution_pts": -26.9
-      },
-      {
-        "id": "it_digital",
-        "sector_name": "Information Technology",
-        "ticker": "^CNXIT",
-        "index_name": "Nifty IT",
-        "available": true,
-        "level": 32812.2,
-        "prev_close": 32692.7,
-        "day_change_pts": 119.5,
-        "day_change_pct": 0.37,
-        "date": "2026-12-21",
-        "nifty_weight_pct": 13.5,
-        "nifty_contribution_pts": 12.9
-      },
-      {
-        "id": "pharma_health",
-        "sector_name": "Pharmaceuticals & Healthcare",
-        "ticker": "^CNXPHARMA",
-        "index_name": "Nifty Pharma",
-        "available": true,
-        "level": 31372.8,
-        "prev_close": 31693.9,
-        "day_change_pts": -321.1,
-        "day_change_pct": -1.01,
-        "date": "2026-12-21",
-        "nifty_weight_pct": 4.5,
-        "nifty_contribution_pts": -11.7
-      },
-      {
-        "id": "metals_mining",
-        "sector_name": "Metals & Mining",
-        "ticker": "^CNXMETAL",
-        "index_name": "Nifty Metal",
-        "available": true,
-        "level": 11517.35,
-        "prev_close": 11638.2,
-        "day_change_pts": -120.85,
-        "day_change_pct": -1.04,
-        "date": "2026-12-21",
-        "nifty_weight_pct": 4.0,
-        "nifty_contribution_pts": -10.7
+        "nifty_contribution_pts": -45.3
       },
       {
         "id": "auto_mobility",
@@ -128,13 +86,13 @@
         "ticker": "^CNXAUTO",
         "index_name": "Nifty Auto",
         "available": true,
-        "level": 28252.85,
-        "prev_close": 28396.55,
-        "day_change_pts": -143.7,
-        "day_change_pct": -0.51,
-        "date": "2026-12-21",
+        "level": 27921.15,
+        "prev_close": 28382.9,
+        "day_change_pts": -461.75,
+        "day_change_pct": -1.63,
+        "date": "2026-12-24",
         "nifty_weight_pct": 7.5,
-        "nifty_contribution_pts": -9.8
+        "nifty_contribution_pts": -31.2
       },
       {
         "id": "infra_capgoods",
@@ -142,13 +100,55 @@
         "ticker": "^CNXINFRA",
         "index_name": "Nifty Infra",
         "available": true,
-        "level": 9281.15,
-        "prev_close": 9322.8,
-        "day_change_pts": -41.65,
-        "day_change_pct": -0.45,
-        "date": "2026-12-21",
+        "level": 9126.8,
+        "prev_close": 9228.95,
+        "day_change_pts": -102.15,
+        "day_change_pct": -1.11,
+        "date": "2026-12-24",
         "nifty_weight_pct": 6.5,
-        "nifty_contribution_pts": -7.5
+        "nifty_contribution_pts": -18.4
+      },
+      {
+        "id": "pharma_health",
+        "sector_name": "Pharmaceuticals & Healthcare",
+        "ticker": "^CNXPHARMA",
+        "index_name": "Nifty Pharma",
+        "available": true,
+        "level": 31476.7,
+        "prev_close": 31650.4,
+        "day_change_pts": -173.7,
+        "day_change_pct": -0.55,
+        "date": "2026-12-24",
+        "nifty_weight_pct": 4.5,
+        "nifty_contribution_pts": -6.3
+      },
+      {
+        "id": "metals_mining",
+        "sector_name": "Metals & Mining",
+        "ticker": "^CNXMETAL",
+        "index_name": "Nifty Metal",
+        "available": true,
+        "level": 11410.95,
+        "prev_close": 11433.3,
+        "day_change_pts": -22.35,
+        "day_change_pct": -0.2,
+        "date": "2026-12-24",
+        "nifty_weight_pct": 4.0,
+        "nifty_contribution_pts": -2.0
+      },
+      {
+        "id": "banking_fin",
+        "sector_name": "Banking & Financial Services",
+        "ticker": "^NSEBANK",
+        "index_name": "Nifty Bank",
+        "available": true,
+        "level": 62977.1,
+        "prev_close": 62990.5,
+        "day_change_pts": -13.4,
+        "day_change_pct": -0.02,
+        "date": "2026-12-24",
+        "nifty_weight_pct": 34.0,
+        "nifty_contribution_pts": -1.7
       },
       {
         "id": "energy_power",
@@ -156,11 +156,11 @@
         "ticker": "^CNXENERGY",
         "index_name": "Nifty Energy",
         "available": true,
-        "level": 36379.2,
-        "prev_close": 36566.4,
-        "day_change_pts": -187.2,
-        "day_change_pct": -0.51,
-        "date": "2026-12-21",
+        "level": 36057.3,
+        "prev_close": 36208.8,
+        "day_change_pts": -151.5,
+        "day_change_pct": -0.42,
+        "date": "2026-12-24",
         "nifty_weight_pct": 0.0,
         "nifty_contribution_pts": null
       },
@@ -170,11 +170,11 @@
         "ticker": "^CNXREALTY",
         "index_name": "Nifty Realty",
         "available": true,
-        "level": 922.45,
-        "prev_close": 929.7,
-        "day_change_pts": -7.25,
-        "day_change_pct": -0.78,
-        "date": "2026-12-21",
+        "level": 915.75,
+        "prev_close": 933.9,
+        "day_change_pts": -18.15,
+        "day_change_pct": -1.94,
+        "date": "2026-12-24",
         "nifty_weight_pct": 0.0,
         "nifty_contribution_pts": null
       },
@@ -210,181 +210,6 @@
   },
   "sectors": [
     {
-      "id": "it_digital",
-      "name": "Information Technology",
-      "nse_index": "^CNXIT",
-      "nse_index_name": "Nifty IT",
-      "readiness_score": 78.5,
-      "outlook": "RUNNING NOW \u2014 LEADER",
-      "quality": {
-        "stock_count": 168,
-        "analyzed_count": 168,
-        "avg_fundamental": null,
-        "avg_technical": null,
-        "avg_composite": null,
-        "bullish_pct": 21.4,
-        "quality_score": 44.3,
-        "quality_grade": "C",
-        "top_stocks": [
-          {
-            "symbol": "3IINFOLTD",
-            "name": "3i Infotech Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 16.28
-          },
-          {
-            "symbol": "63MOONS",
-            "name": "63 moons technologies limited",
-            "verdict": "ACCUMULATE",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 913.15
-          },
-          {
-            "symbol": "AAATECH",
-            "name": "AAA Technologies Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 86.38
-          },
-          {
-            "symbol": "AARTECH",
-            "name": "Aartech Solonics Limited",
-            "verdict": "HOLD",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 43.32
-          },
-          {
-            "symbol": "ADVENZYMES",
-            "name": "Advanced Enzyme Technologies Limited",
-            "verdict": "ACCUMULATE",
-            "composite_score": null,
-            "fundamental_score": null,
-            "last_price": 290.55
-          }
-        ]
-      },
-      "patterns": {
-        "rrg": {
-          "quadrant": "WEAKENING",
-          "rs_ratio": 100.35,
-          "rs_momentum": 95.67
-        },
-        "squeeze": {
-          "active": false,
-          "bb_width_pct": 11.24,
-          "label": "NORMAL"
-        },
-        "breadth": {
-          "pct_bullish_stocks": 21.4,
-          "label": "WEAK"
-        },
-        "index_patterns": []
-      },
-      "trend": {
-        "index_available": true,
-        "index_level": 32812.2,
-        "nse_start_year": 2007,
-        "ret_1m": 6.12,
-        "ret_3m": 12.54,
-        "ret_6m": 15.27,
-        "ret_1y": -13.17,
-        "ret_3y": 1.36,
-        "rs_3m_vs_nifty": 2.47,
-        "rs_6m_vs_nifty": 9.29,
-        "above_50dma": true,
-        "above_200dma": true,
-        "rsi_14": 46.7,
-        "trend_regime": "STRONG UPTREND"
-      },
-      "cycle": {
-        "phase": "Trough / Accumulation",
-        "months_from_trough": 6,
-        "months_from_peak": 24,
-        "history_100y": {
-          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
-          "years_covered": 100,
-          "start_year": 1926,
-          "end_year": 2026,
-          "avg_cycle_years": 6.1,
-          "avg_expansion_months": 60,
-          "avg_contraction_months": 13,
-          "avg_bull_gain_pct": 212.4,
-          "cagr_100y_pct": 11.55,
-          "best_months": [
-            "Nov",
-            "Jan",
-            "Dec",
-            "Aug"
-          ],
-          "live_100y_loaded": true
-        }
-      },
-      "fibonacci": {
-        "price": {
-          "swing_low": 26299.1,
-          "swing_low_date": "Jun 2026",
-          "swing_high": 43337.8,
-          "swing_high_date": "Dec 2024",
-          "retrace_from_high_pct": 61.8,
-          "fib_236": 39316.7,
-          "fib_382": 36829.0,
-          "fib_500": 34818.4,
-          "fib_618": 32807.9,
-          "fib_ext_1272": 47972.3,
-          "fib_ext_1618": 53867.7,
-          "zone": "Golden Pocket (38.2\u201361.8%)"
-        },
-        "time": {
-          "next_run_window": "INFLECTION NOW (Fib 1.272)",
-          "fib_time_ratio": 1.272,
-          "in_fib_turn_window": true,
-          "projected_windows": [
-            {
-              "ratio": 0.382,
-              "label": "Fib 0.382",
-              "date": "Aug 2025",
-              "months_away": -17
-            },
-            {
-              "ratio": 0.5,
-              "label": "Fib 0.500",
-              "date": "Sep 2025",
-              "months_away": -15
-            },
-            {
-              "ratio": 0.618,
-              "label": "Fib 0.618",
-              "date": "Nov 2025",
-              "months_away": -13
-            },
-            {
-              "ratio": 1.0,
-              "label": "Fib 1.000",
-              "date": "Jul 2026",
-              "months_away": -6
-            },
-            {
-              "ratio": 1.272,
-              "label": "Fib 1.272",
-              "date": "Dec 2026",
-              "months_away": -1
-            },
-            {
-              "ratio": 1.618,
-              "label": "Fib 1.618",
-              "date": "Jun 2027",
-              "months_away": 5
-            }
-          ]
-        }
-      }
-    },
-    {
       "id": "realty",
       "name": "Real Estate & Realty",
       "nse_index": "^CNXREALTY",
@@ -392,8 +217,8 @@
       "readiness_score": 75.0,
       "outlook": "RUNNING NOW \u2014 LEADER",
       "quality": {
-        "stock_count": 1,
-        "analyzed_count": 1,
+        "stock_count": 2,
+        "analyzed_count": 2,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
@@ -407,19 +232,27 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 378.9
+            "last_price": 220.65
+          },
+          {
+            "symbol": "SUPREME",
+            "name": "Supreme Holdings & Hospitality (India) Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 32.91
           }
         ]
       },
       "patterns": {
         "rrg": {
           "quadrant": "LEADING",
-          "rs_ratio": 100.64,
-          "rs_momentum": 103.23
+          "rs_ratio": 100.5,
+          "rs_momentum": 102.3
         },
         "squeeze": {
           "active": true,
-          "bb_width_pct": 6.28,
+          "bb_width_pct": 6.96,
           "label": "COILED SQUEEZE"
         },
         "breadth": {
@@ -430,18 +263,18 @@
       },
       "trend": {
         "index_available": true,
-        "index_level": 922.5,
+        "index_level": 915.8,
         "nse_start_year": 2010,
-        "ret_1m": -0.07,
-        "ret_3m": 10.57,
-        "ret_6m": 12.47,
-        "ret_1y": 6.05,
-        "ret_3y": 33.17,
-        "rs_3m_vs_nifty": 0.5,
-        "rs_6m_vs_nifty": 6.49,
+        "ret_1m": -2.79,
+        "ret_3m": 6.3,
+        "ret_6m": 13.61,
+        "ret_1y": 3.29,
+        "ret_3y": 31.96,
+        "rs_3m_vs_nifty": -2.06,
+        "rs_6m_vs_nifty": 7.5,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 32.9,
+        "rsi_14": 36.5,
         "trend_regime": "STRONG UPTREND"
       },
       "cycle": {
@@ -473,7 +306,7 @@
           "swing_low_date": "Jun 2022",
           "swing_high": 1104.8,
           "swing_high_date": "Jun 2024",
-          "retrace_from_high_pct": 25.3,
+          "retrace_from_high_pct": 26.3,
           "fib_236": 935.0,
           "fib_382": 829.9,
           "fib_500": 745.0,
@@ -532,25 +365,25 @@
       "name": "FMCG & Consumer",
       "nse_index": "^CNXFMCG",
       "nse_index_name": "Nifty FMCG",
-      "readiness_score": 69.4,
-      "outlook": "RUNNING NOW \u2014 LEADER",
+      "readiness_score": 66.3,
+      "outlook": "ACCUMULATE FOR NEXT RUN",
       "quality": {
-        "stock_count": 77,
-        "analyzed_count": 77,
+        "stock_count": 78,
+        "analyzed_count": 78,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 33.8,
-        "quality_score": 46.8,
-        "quality_grade": "B",
+        "bullish_pct": 17.9,
+        "quality_score": 43.6,
+        "quality_grade": "C",
         "top_stocks": [
           {
             "symbol": "ADFFOODS",
             "name": "ADF Foods Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 245.2
+            "last_price": 240.08
           },
           {
             "symbol": "APEX",
@@ -558,7 +391,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 364.9
+            "last_price": 352.25
           },
           {
             "symbol": "APOLLOTYRE",
@@ -566,7 +399,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 439.1
+            "last_price": 440.5
           },
           {
             "symbol": "ASAHIINDIA",
@@ -574,50 +407,50 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1167.2
+            "last_price": 1143.0
           },
           {
             "symbol": "ASIANPAINT",
             "name": "Asian Paints Ltd.",
-            "verdict": "ACCUMULATE",
+            "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 2536.7
+            "last_price": 2470.0
           }
         ]
       },
       "patterns": {
         "rrg": {
           "quadrant": "IMPROVING",
-          "rs_ratio": 98.29,
-          "rs_momentum": 102.48
+          "rs_ratio": 98.31,
+          "rs_momentum": 102.0
         },
         "squeeze": {
           "active": true,
-          "bb_width_pct": 3.86,
+          "bb_width_pct": 4.22,
           "label": "COILED SQUEEZE"
         },
         "breadth": {
-          "pct_bullish_stocks": 33.8,
+          "pct_bullish_stocks": 17.9,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 48498.2,
+        "index_level": 47574.6,
         "nse_start_year": 2011,
-        "ret_1m": -0.14,
-        "ret_3m": 6.42,
-        "ret_6m": -2.33,
-        "ret_1y": -11.05,
-        "ret_3y": -8.07,
-        "rs_3m_vs_nifty": -3.65,
-        "rs_6m_vs_nifty": -8.31,
+        "ret_1m": -5.12,
+        "ret_3m": 4.2,
+        "ret_6m": -3.03,
+        "ret_1y": -12.69,
+        "ret_3y": -9.71,
+        "rs_3m_vs_nifty": -4.16,
+        "rs_6m_vs_nifty": -9.14,
         "above_50dma": true,
-        "above_200dma": true,
-        "rsi_14": 36.4,
-        "trend_regime": "UPTREND"
+        "above_200dma": false,
+        "rsi_14": 31.6,
+        "trend_regime": "EARLY REVERSAL"
       },
       "cycle": {
         "phase": "Trough / Accumulation",
@@ -648,7 +481,7 @@
           "swing_low_date": "Feb 2022",
           "swing_high": 65540.4,
           "swing_high_date": "Sep 2024",
-          "retrace_from_high_pct": 56.8,
+          "retrace_from_high_pct": 59.8,
           "fib_236": 58454.5,
           "fib_382": 54070.8,
           "fib_500": 50527.9,
@@ -710,30 +543,30 @@
       "readiness_score": 64.5,
       "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
       "quality": {
-        "stock_count": 82,
-        "analyzed_count": 82,
+        "stock_count": 83,
+        "analyzed_count": 83,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 35.4,
-        "quality_score": 47.1,
+        "bullish_pct": 34.9,
+        "quality_score": 47.0,
         "quality_grade": "B",
         "top_stocks": [
           {
             "symbol": "3BBLACKBIO",
             "name": "3B Blackbio Dx Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1307.5
+            "last_price": 1280.6
           },
           {
             "symbol": "AAREYDRUGS",
             "name": "Aarey Drugs & Pharmaceuticals Limited",
-            "verdict": "ACCUMULATE",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 119.89
+            "last_price": 112.97
           },
           {
             "symbol": "AARTIPHARM",
@@ -741,15 +574,15 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1240.0
+            "last_price": 1215.6
           },
           {
             "symbol": "AGARWALEYE",
             "name": "Dr. Agarwal's Health Care Limited",
-            "verdict": "HOLD",
+            "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 578.45
+            "last_price": 580.1
           },
           {
             "symbol": "AHCL",
@@ -757,41 +590,41 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 25.73
+            "last_price": 26.63
           }
         ]
       },
       "patterns": {
         "rrg": {
           "quadrant": "LEADING",
-          "rs_ratio": 103.01,
-          "rs_momentum": 101.0
+          "rs_ratio": 104.15,
+          "rs_momentum": 102.52
         },
         "squeeze": {
           "active": false,
-          "bb_width_pct": 11.74,
+          "bb_width_pct": 10.24,
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 35.4,
+          "pct_bullish_stocks": 34.9,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 31372.8,
+        "index_level": 31476.7,
         "nse_start_year": 2011,
-        "ret_1m": 10.58,
-        "ret_3m": 18.03,
-        "ret_6m": 29.2,
-        "ret_1y": 39.29,
-        "ret_3y": 95.23,
-        "rs_3m_vs_nifty": 7.96,
-        "rs_6m_vs_nifty": 23.22,
+        "ret_1m": 8.68,
+        "ret_3m": 16.97,
+        "ret_6m": 25.96,
+        "ret_1y": 38.0,
+        "ret_3y": 97.96,
+        "rs_3m_vs_nifty": 8.61,
+        "rs_6m_vs_nifty": 19.85,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 76.9,
+        "rsi_14": 72.1,
         "trend_regime": "STRONG UPTREND"
       },
       "cycle": {
@@ -821,15 +654,15 @@
         "price": {
           "swing_low": 11747.1,
           "swing_low_date": "Feb 2023",
-          "swing_high": 31372.8,
+          "swing_high": 31476.7,
           "swing_high_date": "Dec 2026",
           "retrace_from_high_pct": 0.0,
-          "fib_236": 26741.1,
-          "fib_382": 23875.8,
-          "fib_500": 21560.0,
-          "fib_618": 19244.1,
-          "fib_ext_1272": 36711.0,
-          "fib_ext_1618": 43501.5,
+          "fib_236": 26820.5,
+          "fib_382": 23940.0,
+          "fib_500": 21611.9,
+          "fib_618": 19283.8,
+          "fib_ext_1272": 36843.2,
+          "fib_ext_1618": 43669.6,
           "zone": "Near Cycle High (Breakout Zone)"
         },
         "time": {
@@ -878,11 +711,186 @@
       }
     },
     {
+      "id": "it_digital",
+      "name": "Information Technology",
+      "nse_index": "^CNXIT",
+      "nse_index_name": "Nifty IT",
+      "readiness_score": 64.1,
+      "outlook": "ACCUMULATE FOR NEXT RUN",
+      "quality": {
+        "stock_count": 168,
+        "analyzed_count": 168,
+        "avg_fundamental": null,
+        "avg_technical": null,
+        "avg_composite": null,
+        "bullish_pct": 15.5,
+        "quality_score": 43.1,
+        "quality_grade": "C",
+        "top_stocks": [
+          {
+            "symbol": "3IINFOLTD",
+            "name": "3i Infotech Limited",
+            "verdict": "SELL",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 15.77
+          },
+          {
+            "symbol": "63MOONS",
+            "name": "63 moons technologies limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 847.05
+          },
+          {
+            "symbol": "AAATECH",
+            "name": "AAA Technologies Limited",
+            "verdict": "HOLD",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 83.65
+          },
+          {
+            "symbol": "AARTECH",
+            "name": "Aartech Solonics Limited",
+            "verdict": "SELL",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 43.24
+          },
+          {
+            "symbol": "ADVENZYMES",
+            "name": "Advanced Enzyme Technologies Limited",
+            "verdict": "ACCUMULATE",
+            "composite_score": null,
+            "fundamental_score": null,
+            "last_price": 302.4
+          }
+        ]
+      },
+      "patterns": {
+        "rrg": {
+          "quadrant": "WEAKENING",
+          "rs_ratio": 100.41,
+          "rs_momentum": 97.79
+        },
+        "squeeze": {
+          "active": false,
+          "bb_width_pct": 11.55,
+          "label": "NORMAL"
+        },
+        "breadth": {
+          "pct_bullish_stocks": 15.5,
+          "label": "WEAK"
+        },
+        "index_patterns": []
+      },
+      "trend": {
+        "index_available": true,
+        "index_level": 31582.5,
+        "nse_start_year": 2007,
+        "ret_1m": -1.94,
+        "ret_3m": 10.5,
+        "ret_6m": 16.92,
+        "ret_1y": -17.72,
+        "ret_3y": -3.15,
+        "rs_3m_vs_nifty": 2.14,
+        "rs_6m_vs_nifty": 10.81,
+        "above_50dma": false,
+        "above_200dma": true,
+        "rsi_14": 40.1,
+        "trend_regime": "UPTREND"
+      },
+      "cycle": {
+        "phase": "Mid-Cycle Pullback",
+        "months_from_trough": 6,
+        "months_from_peak": 24,
+        "history_100y": {
+          "source": "Kenneth French 12-Industry Data (1926\u20132026)",
+          "years_covered": 100,
+          "start_year": 1926,
+          "end_year": 2026,
+          "avg_cycle_years": 6.1,
+          "avg_expansion_months": 60,
+          "avg_contraction_months": 13,
+          "avg_bull_gain_pct": 212.4,
+          "cagr_100y_pct": 11.55,
+          "best_months": [
+            "Nov",
+            "Jan",
+            "Dec",
+            "Aug"
+          ],
+          "live_100y_loaded": true
+        }
+      },
+      "fibonacci": {
+        "price": {
+          "swing_low": 26299.1,
+          "swing_low_date": "Jun 2026",
+          "swing_high": 43337.8,
+          "swing_high_date": "Dec 2024",
+          "retrace_from_high_pct": 69.0,
+          "fib_236": 39316.7,
+          "fib_382": 36829.0,
+          "fib_500": 34818.4,
+          "fib_618": 32807.9,
+          "fib_ext_1272": 47972.3,
+          "fib_ext_1618": 53867.7,
+          "zone": "Deep Value Fib Zone (61.8\u201378.6%)"
+        },
+        "time": {
+          "next_run_window": "INFLECTION NOW (Fib 1.272)",
+          "fib_time_ratio": 1.272,
+          "in_fib_turn_window": true,
+          "projected_windows": [
+            {
+              "ratio": 0.382,
+              "label": "Fib 0.382",
+              "date": "Aug 2025",
+              "months_away": -17
+            },
+            {
+              "ratio": 0.5,
+              "label": "Fib 0.500",
+              "date": "Sep 2025",
+              "months_away": -15
+            },
+            {
+              "ratio": 0.618,
+              "label": "Fib 0.618",
+              "date": "Nov 2025",
+              "months_away": -13
+            },
+            {
+              "ratio": 1.0,
+              "label": "Fib 1.000",
+              "date": "Jul 2026",
+              "months_away": -6
+            },
+            {
+              "ratio": 1.272,
+              "label": "Fib 1.272",
+              "date": "Dec 2026",
+              "months_away": -1
+            },
+            {
+              "ratio": 1.618,
+              "label": "Fib 1.618",
+              "date": "Jun 2027",
+              "months_away": 5
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "banking_fin",
       "name": "Banking & Financial Services",
       "nse_index": "^NSEBANK",
       "nse_index_name": "Nifty Bank",
-      "readiness_score": 63.7,
+      "readiness_score": 63.6,
       "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
       "quality": {
         "stock_count": 168,
@@ -890,8 +898,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 23.8,
-        "quality_score": 44.8,
+        "bullish_pct": 23.2,
+        "quality_score": 44.6,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -900,23 +908,23 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1265.0
+            "last_price": 1233.7
           },
           {
             "symbol": "AADHARHFC",
             "name": "Aadhar Housing Finance Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 397.85
+            "last_price": 402.75
           },
           {
             "symbol": "AAVAS",
             "name": "Aavas Financiers Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1089.6
+            "last_price": 1114.8
           },
           {
             "symbol": "ABCAPITAL",
@@ -924,49 +932,49 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 409.35
+            "last_price": 401.85
           },
           {
             "symbol": "AFIL",
             "name": "Akme Fintrade (India) Limited",
-            "verdict": "ACCUMULATE",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 8.24
+            "last_price": 7.27
           }
         ]
       },
       "patterns": {
         "rrg": {
           "quadrant": "LEADING",
-          "rs_ratio": 102.62,
-          "rs_momentum": 102.37
+          "rs_ratio": 102.53,
+          "rs_momentum": 101.87
         },
         "squeeze": {
           "active": true,
-          "bb_width_pct": 3.51,
+          "bb_width_pct": 3.87,
           "label": "COILED SQUEEZE"
         },
         "breadth": {
-          "pct_bullish_stocks": 23.8,
+          "pct_bullish_stocks": 23.2,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 63170.9,
+        "index_level": 62977.1,
         "nse_start_year": 2007,
-        "ret_1m": 0.17,
-        "ret_3m": 12.69,
-        "ret_6m": 8.98,
-        "ret_1y": 7.14,
-        "ret_3y": 44.96,
-        "rs_3m_vs_nifty": 2.62,
-        "rs_6m_vs_nifty": 3.0,
+        "ret_1m": -1.14,
+        "ret_3m": 12.03,
+        "ret_6m": 10.13,
+        "ret_1y": 5.91,
+        "ret_3y": 41.31,
+        "rs_3m_vs_nifty": 3.67,
+        "rs_6m_vs_nifty": 4.02,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 41.6,
+        "rsi_14": 38.4,
         "trend_regime": "STRONG UPTREND"
       },
       "cycle": {
@@ -998,7 +1006,7 @@
           "swing_low_date": "Jun 2022",
           "swing_high": 64787.1,
           "swing_high_date": "Nov 2026",
-          "retrace_from_high_pct": 5.2,
+          "retrace_from_high_pct": 5.8,
           "fib_236": 57385.6,
           "fib_382": 52806.7,
           "fib_500": 49105.9,
@@ -1057,7 +1065,7 @@
       "name": "Automotive & Mobility",
       "nse_index": "^CNXAUTO",
       "nse_index_name": "Nifty Auto",
-      "readiness_score": 61.4,
+      "readiness_score": 61.3,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
         "stock_count": 49,
@@ -1065,8 +1073,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 20.4,
-        "quality_score": 44.1,
+        "bullish_pct": 18.4,
+        "quality_score": 43.7,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -1075,7 +1083,7 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1649.6
+            "last_price": 1644.6
           },
           {
             "symbol": "AEQUS",
@@ -1083,7 +1091,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 230.49
+            "last_price": 235.11
           },
           {
             "symbol": "ASAL",
@@ -1091,57 +1099,57 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 400.7
+            "last_price": 409.25
           },
           {
             "symbol": "ASHOKLEY",
             "name": "Ashok Leyland Ltd.",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 146.57
+            "last_price": 140.51
           },
           {
             "symbol": "ASKAUTOLTD",
             "name": "ASK Automotive Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 604.65
+            "last_price": 609.75
           }
         ]
       },
       "patterns": {
         "rrg": {
           "quadrant": "LAGGING",
-          "rs_ratio": 96.56,
-          "rs_momentum": 99.68
+          "rs_ratio": 96.58,
+          "rs_momentum": 99.55
         },
         "squeeze": {
           "active": true,
-          "bb_width_pct": 3.74,
+          "bb_width_pct": 3.76,
           "label": "COILED SQUEEZE"
         },
         "breadth": {
-          "pct_bullish_stocks": 20.4,
+          "pct_bullish_stocks": 18.4,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 28252.8,
+        "index_level": 27921.2,
         "nse_start_year": 2011,
-        "ret_1m": -1.22,
-        "ret_3m": 4.03,
-        "ret_6m": 5.63,
-        "ret_1y": 3.12,
-        "ret_3y": 67.12,
-        "rs_3m_vs_nifty": -6.04,
-        "rs_6m_vs_nifty": -0.35,
+        "ret_1m": -3.12,
+        "ret_3m": 3.08,
+        "ret_6m": 5.38,
+        "ret_1y": 0.36,
+        "ret_3y": 64.51,
+        "rs_3m_vs_nifty": -5.28,
+        "rs_6m_vs_nifty": -0.73,
         "above_50dma": true,
         "above_200dma": true,
-        "rsi_14": 51.7,
+        "rsi_14": 49.4,
         "trend_regime": "UPTREND"
       },
       "cycle": {
@@ -1173,14 +1181,14 @@
           "swing_low_date": "Mar 2022",
           "swing_high": 28841.5,
           "swing_high_date": "Aug 2026",
-          "retrace_from_high_pct": 3.2,
+          "retrace_from_high_pct": 5.0,
           "fib_236": 24525.2,
           "fib_382": 21854.9,
           "fib_500": 19696.8,
           "fib_618": 17538.7,
           "fib_ext_1272": 33816.2,
           "fib_ext_1618": 40144.3,
-          "zone": "Near Cycle High (Breakout Zone)"
+          "zone": "Shallow Pullback (0\u201323.6%)"
         },
         "time": {
           "next_run_window": "RUNNING NOW",
@@ -1232,16 +1240,16 @@
       "name": "Aerospace & Defence",
       "nse_index": "^CNXINFRA",
       "nse_index_name": "Nifty Infra (Proxy)",
-      "readiness_score": 60.3,
-      "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
+      "readiness_score": 58.5,
+      "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
-        "stock_count": 18,
-        "analyzed_count": 18,
+        "stock_count": 17,
+        "analyzed_count": 17,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 61.1,
-        "quality_score": 52.2,
+        "bullish_pct": 35.3,
+        "quality_score": 47.1,
         "quality_grade": "B",
         "top_stocks": [
           {
@@ -1250,7 +1258,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 135.04
+            "last_price": 132.16
           },
           {
             "symbol": "AEROFLEX",
@@ -1258,7 +1266,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 501.15
+            "last_price": 531.1
           },
           {
             "symbol": "AERONEU",
@@ -1266,7 +1274,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 101.55
+            "last_price": 101.36
           },
           {
             "symbol": "AEROPLANE",
@@ -1274,7 +1282,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 289.49
+            "last_price": 262.82
           },
           {
             "symbol": "BAJAJINDEF",
@@ -1282,45 +1290,45 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 191.88
+            "last_price": 184.21
           }
         ]
       },
       "patterns": {
         "rrg": {
           "quadrant": "LAGGING",
-          "rs_ratio": 96.39,
-          "rs_momentum": 97.45
+          "rs_ratio": 96.12,
+          "rs_momentum": 97.33
         },
         "squeeze": {
           "active": false,
-          "bb_width_pct": 4.77,
+          "bb_width_pct": 5.55,
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 61.1,
-          "label": "HEALTHY"
+          "pct_bullish_stocks": 35.3,
+          "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 9281.2,
+        "index_level": 9126.8,
         "nse_start_year": 2010,
-        "ret_1m": -3.62,
-        "ret_3m": 3.48,
-        "ret_6m": -2.3,
-        "ret_1y": -1.59,
-        "ret_3y": 44.35,
-        "rs_3m_vs_nifty": -6.59,
-        "rs_6m_vs_nifty": -8.28,
-        "above_50dma": true,
-        "above_200dma": true,
-        "rsi_14": 26.4,
-        "trend_regime": "UPTREND"
+        "ret_1m": -4.91,
+        "ret_3m": 1.18,
+        "ret_6m": -3.53,
+        "ret_1y": -4.45,
+        "ret_3y": 41.47,
+        "rs_3m_vs_nifty": -7.18,
+        "rs_6m_vs_nifty": -9.64,
+        "above_50dma": false,
+        "above_200dma": false,
+        "rsi_14": 25.6,
+        "trend_regime": "BASE BUILDING"
       },
       "cycle": {
-        "phase": "Late Expansion",
+        "phase": "Mid Expansion",
         "months_from_trough": 54,
         "months_from_peak": 1,
         "history_100y": {
@@ -1348,7 +1356,7 @@
           "swing_low_date": "Jun 2022",
           "swing_high": 9683.0,
           "swing_high_date": "Nov 2026",
-          "retrace_from_high_pct": 7.9,
+          "retrace_from_high_pct": 11.0,
           "fib_236": 8488.1,
           "fib_382": 7748.9,
           "fib_500": 7151.4,
@@ -1407,16 +1415,16 @@
       "name": "Infrastructure & Capital Goods",
       "nse_index": "^CNXINFRA",
       "nse_index_name": "Nifty Infra",
-      "readiness_score": 57.0,
-      "outlook": "LATE CYCLE \u2014 BOOK PARTIAL",
+      "readiness_score": 56.9,
+      "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
-        "stock_count": 164,
-        "analyzed_count": 164,
+        "stock_count": 166,
+        "analyzed_count": 166,
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 15.2,
-        "quality_score": 43.0,
+        "bullish_pct": 13.3,
+        "quality_score": 42.7,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -1425,15 +1433,15 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 13.13
+            "last_price": 13.93
           },
           {
             "symbol": "ABB",
             "name": "ABB India Limited",
-            "verdict": "HOLD",
+            "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 7507.5
+            "last_price": 7570.0
           },
           {
             "symbol": "ABREL",
@@ -1441,7 +1449,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1263.6
+            "last_price": 1264.1
           },
           {
             "symbol": "ACE",
@@ -1449,7 +1457,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1380.9
+            "last_price": 1323.2
           },
           {
             "symbol": "ACL",
@@ -1457,45 +1465,45 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 37.81
+            "last_price": 36.3
           }
         ]
       },
       "patterns": {
         "rrg": {
           "quadrant": "LAGGING",
-          "rs_ratio": 96.39,
-          "rs_momentum": 97.45
+          "rs_ratio": 96.12,
+          "rs_momentum": 97.33
         },
         "squeeze": {
           "active": false,
-          "bb_width_pct": 4.77,
+          "bb_width_pct": 5.55,
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 15.2,
+          "pct_bullish_stocks": 13.3,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 9281.2,
+        "index_level": 9126.8,
         "nse_start_year": 2010,
-        "ret_1m": -3.62,
-        "ret_3m": 3.48,
-        "ret_6m": -2.3,
-        "ret_1y": -1.59,
-        "ret_3y": 44.35,
-        "rs_3m_vs_nifty": -6.59,
-        "rs_6m_vs_nifty": -8.28,
-        "above_50dma": true,
-        "above_200dma": true,
-        "rsi_14": 26.4,
-        "trend_regime": "UPTREND"
+        "ret_1m": -4.91,
+        "ret_3m": 1.18,
+        "ret_6m": -3.53,
+        "ret_1y": -4.45,
+        "ret_3y": 41.47,
+        "rs_3m_vs_nifty": -7.18,
+        "rs_6m_vs_nifty": -9.64,
+        "above_50dma": false,
+        "above_200dma": false,
+        "rsi_14": 25.6,
+        "trend_regime": "BASE BUILDING"
       },
       "cycle": {
-        "phase": "Late Expansion",
+        "phase": "Mid Expansion",
         "months_from_trough": 54,
         "months_from_peak": 1,
         "history_100y": {
@@ -1523,7 +1531,7 @@
           "swing_low_date": "Jun 2022",
           "swing_high": 9683.0,
           "swing_high_date": "Nov 2026",
-          "retrace_from_high_pct": 7.9,
+          "retrace_from_high_pct": 11.0,
           "fib_236": 8488.1,
           "fib_382": 7748.9,
           "fib_500": 7151.4,
@@ -1582,7 +1590,7 @@
       "name": "Energy, Oil & Power",
       "nse_index": "^CNXENERGY",
       "nse_index_name": "Nifty Energy",
-      "readiness_score": 51.9,
+      "readiness_score": 51.6,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
         "stock_count": 106,
@@ -1590,8 +1598,8 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 12.3,
-        "quality_score": 42.5,
+        "bullish_pct": 8.5,
+        "quality_score": 41.7,
         "quality_grade": "C",
         "top_stocks": [
           {
@@ -1600,23 +1608,23 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 405.1
+            "last_price": 404.9
           },
           {
             "symbol": "ADANIENSOL",
             "name": "Adani Energy Solutions Ltd.",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1315.0
+            "last_price": 1258.0
           },
           {
             "symbol": "ADANIENT",
             "name": "Adani Enterprises Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 2385.8
+            "last_price": 2286.8
           },
           {
             "symbol": "ADANIGREEN",
@@ -1624,7 +1632,7 @@
             "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1122.9
+            "last_price": 1072.2
           },
           {
             "symbol": "ADANIPOWER",
@@ -1632,41 +1640,41 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 190.12
+            "last_price": 191.0
           }
         ]
       },
       "patterns": {
         "rrg": {
           "quadrant": "LAGGING",
-          "rs_ratio": 92.64,
-          "rs_momentum": 97.54
+          "rs_ratio": 92.84,
+          "rs_momentum": 98.4
         },
         "squeeze": {
           "active": false,
-          "bb_width_pct": 4.02,
+          "bb_width_pct": 4.96,
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 12.3,
+          "pct_bullish_stocks": 8.5,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 36379.2,
+        "index_level": 36057.3,
         "nse_start_year": 2011,
-        "ret_1m": -2.74,
-        "ret_3m": -2.68,
-        "ret_6m": -10.08,
-        "ret_1y": 4.94,
-        "ret_3y": 28.49,
-        "rs_3m_vs_nifty": -12.75,
-        "rs_6m_vs_nifty": -16.06,
+        "ret_1m": -1.67,
+        "ret_3m": -4.43,
+        "ret_6m": -10.46,
+        "ret_1y": 2.9,
+        "ret_3y": 26.5,
+        "rs_3m_vs_nifty": -12.79,
+        "rs_6m_vs_nifty": -16.57,
         "above_50dma": false,
         "above_200dma": false,
-        "rsi_14": 27.5,
+        "rsi_14": 27.9,
         "trend_regime": "BASE BUILDING"
       },
       "cycle": {
@@ -1698,7 +1706,7 @@
           "swing_low_date": "Feb 2023",
           "swing_high": 44086.8,
           "swing_high_date": "Jul 2024",
-          "retrace_from_high_pct": 34.4,
+          "retrace_from_high_pct": 35.8,
           "fib_236": 38799.3,
           "fib_382": 35528.3,
           "fib_500": 32884.5,
@@ -1757,7 +1765,7 @@
       "name": "Chemicals & Materials",
       "nse_index": "^CNXCOMMODITIES",
       "nse_index_name": "Nifty Commodities",
-      "readiness_score": 44.7,
+      "readiness_score": 44.5,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
         "stock_count": 80,
@@ -1765,17 +1773,17 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 23.8,
-        "quality_score": 44.8,
+        "bullish_pct": 21.2,
+        "quality_score": 44.2,
         "quality_grade": "C",
         "top_stocks": [
           {
             "symbol": "ACI",
             "name": "Archean Chemical Industries Limited",
-            "verdict": "HOLD",
+            "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 578.6
+            "last_price": 559.85
           },
           {
             "symbol": "ACUTAAS",
@@ -1783,7 +1791,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 4253.6
+            "last_price": 4540.0
           },
           {
             "symbol": "AETHER",
@@ -1791,7 +1799,7 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 2015.6
+            "last_price": 2084.8
           },
           {
             "symbol": "ALKYLAMINE",
@@ -1799,7 +1807,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 1494.9
+            "last_price": 1458.4
           },
           {
             "symbol": "APCOTEXIND",
@@ -1807,7 +1815,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 488.5
+            "last_price": 483.95
           }
         ]
       },
@@ -1823,7 +1831,7 @@
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 23.8,
+          "pct_bullish_stocks": 21.2,
           "label": "WEAK"
         },
         "index_patterns": []
@@ -1882,7 +1890,7 @@
       "name": "Media & Telecommunications",
       "nse_index": "^CNXMEDIA",
       "nse_index_name": "Nifty Media",
-      "readiness_score": 43.7,
+      "readiness_score": 44.5,
       "outlook": "BASE BUILDING \u2014 WATCH",
       "quality": {
         "stock_count": 28,
@@ -1890,25 +1898,25 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 10.7,
-        "quality_score": 42.1,
+        "bullish_pct": 21.4,
+        "quality_score": 44.3,
         "quality_grade": "C",
         "top_stocks": [
           {
             "symbol": "AMAGI",
             "name": "Amagi Media Labs Limited",
-            "verdict": "HOLD",
+            "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 536.7
+            "last_price": 569.0
           },
           {
             "symbol": "BAGFILMS",
             "name": "B.A.G Films and Media Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 3.67
+            "last_price": 3.68
           },
           {
             "symbol": "BALAJITELE",
@@ -1916,7 +1924,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 90.58
+            "last_price": 87.36
           },
           {
             "symbol": "BHARTIARTL",
@@ -1924,7 +1932,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 2002.4
+            "last_price": 1940.0
           },
           {
             "symbol": "BRIGHTOUTD",
@@ -1932,7 +1940,7 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 320.0
+            "last_price": 317.65
           }
         ]
       },
@@ -1948,7 +1956,7 @@
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 10.7,
+          "pct_bullish_stocks": 21.4,
           "label": "WEAK"
         },
         "index_patterns": []
@@ -2007,7 +2015,7 @@
       "name": "Metals & Mining",
       "nse_index": "^CNXMETAL",
       "nse_index_name": "Nifty Metal",
-      "readiness_score": 38.5,
+      "readiness_score": 38.7,
       "outlook": "WAIT FOR FIB SUPPORT",
       "quality": {
         "stock_count": 73,
@@ -2015,17 +2023,17 @@
         "avg_fundamental": null,
         "avg_technical": null,
         "avg_composite": null,
-        "bullish_pct": 21.9,
-        "quality_score": 44.4,
+        "bullish_pct": 24.7,
+        "quality_score": 44.9,
         "quality_grade": "C",
         "top_stocks": [
           {
             "symbol": "3MINDIA",
             "name": "3M India Limited",
-            "verdict": "HOLD",
+            "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 28135.0
+            "last_price": 27265.0
           },
           {
             "symbol": "AEGISVOPAK",
@@ -2033,15 +2041,15 @@
             "verdict": "ACCUMULATE",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 312.35
+            "last_price": 318.9
           },
           {
             "symbol": "AMNPLST",
             "name": "Amines & Plasticizers Limited",
-            "verdict": "SELL",
+            "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 138.3
+            "last_price": 141.06
           },
           {
             "symbol": "AONESTEELS",
@@ -2049,49 +2057,49 @@
             "verdict": "HOLD",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 570.9
+            "last_price": 519.25
           },
           {
             "symbol": "ATL",
             "name": "Allcargo Terminals Limited",
-            "verdict": "HOLD",
+            "verdict": "SELL",
             "composite_score": null,
             "fundamental_score": null,
-            "last_price": 23.77
+            "last_price": 23.7
           }
         ]
       },
       "patterns": {
         "rrg": {
           "quadrant": "LAGGING",
-          "rs_ratio": 87.97,
-          "rs_momentum": 92.57
+          "rs_ratio": 88.13,
+          "rs_momentum": 94.03
         },
         "squeeze": {
           "active": false,
-          "bb_width_pct": 5.16,
+          "bb_width_pct": 6.83,
           "label": "NORMAL"
         },
         "breadth": {
-          "pct_bullish_stocks": 21.9,
+          "pct_bullish_stocks": 24.7,
           "label": "WEAK"
         },
         "index_patterns": []
       },
       "trend": {
         "index_available": true,
-        "index_level": 11517.3,
+        "index_level": 11411.0,
         "nse_start_year": 2011,
-        "ret_1m": -6.36,
-        "ret_3m": -10.43,
-        "ret_6m": -11.48,
-        "ret_1y": 13.89,
-        "ret_3y": 69.28,
-        "rs_3m_vs_nifty": -20.5,
-        "rs_6m_vs_nifty": -17.46,
+        "ret_1m": -1.45,
+        "ret_3m": -12.16,
+        "ret_6m": -9.93,
+        "ret_1y": 8.3,
+        "ret_3y": 67.99,
+        "rs_3m_vs_nifty": -20.52,
+        "rs_6m_vs_nifty": -16.04,
         "above_50dma": false,
         "above_200dma": false,
-        "rsi_14": 29.5,
+        "rsi_14": 30.4,
         "trend_regime": "DOWNTREND"
       },
       "cycle": {
@@ -2123,7 +2131,7 @@
           "swing_low_date": "Jun 2022",
           "swing_high": 13441.0,
           "swing_high_date": "May 2026",
-          "retrace_from_high_pct": 21.9,
+          "retrace_from_high_pct": 23.1,
           "fib_236": 11368.9,
           "fib_382": 10087.0,
           "fib_500": 9050.9,
