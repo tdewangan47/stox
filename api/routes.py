@@ -1354,7 +1354,7 @@ async def manage_stocks_list(request: Request) -> Response:
         last_sess_str = market_calendar.last_completed_session().isoformat()
         candle_latest_map: dict[str, str] = {}
         candle_mtime_map: dict[str, str] = {}
-        from config import DB_PATH
+        from config import CACHE_DB_PATH as DB_PATH
         db_candles_dir = os.path.join(os.path.dirname(os.path.abspath(DB_PATH)), "candles")
         candles_dir = db_candles_dir if os.path.isdir(db_candles_dir) else os.path.join("storage", "candles")
         candles_path = os.path.join("storage", "candles.parquet")

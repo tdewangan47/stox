@@ -42,11 +42,18 @@ MAJOR_SECTORS: List[Dict[str, str]] = [
         "description": "Formulations, APIs & intermediates, hospitals, diagnostics, and medtech.",
     },
     {
+        "id": "aerospace-defence",
+        "name": "Aerospace & Defence",
+        "icon": "🛡️",
+        "color": "#14b8a6",
+        "description": "Defence electronics, aircraft & helicopters, naval shipbuilding, missiles, munitions, and drones.",
+    },
+    {
         "id": "industrials-capital-goods",
         "name": "Industrials & Capital Goods",
         "icon": "⚙️",
         "color": "#f97316",
-        "description": "Electrical equipment, defence & aerospace, automation, cables, and EMS.",
+        "description": "Electrical equipment, industrial automation, heavy machinery, cables, and EMS.",
     },
     {
         "id": "infrastructure-real-estate",
@@ -166,12 +173,68 @@ MULTI_SUB_SECTOR_PROFILES: Dict[str, Tuple[str, List[str]]] = {
         ["Electrical Equipment", "Railways & Mobility Infra", "Semiconductors & OSAT"],
     ),
     "BEL": (
-        "Industrials & Capital Goods",
-        ["Defence Electronics", "Aerospace & Defence", "Railways & Homeland Security"],
+        "Aerospace & Defence",
+        ["Defence Electronics", "Radar & Missiles", "Railways & Homeland Security"],
     ),
     "HAL": (
-        "Industrials & Capital Goods",
-        ["Aerospace & Defence", "Aircraft MRO & Engines", "Defence Electronics"],
+        "Aerospace & Defence",
+        ["Aircraft & Helicopters", "Aircraft MRO & Engines", "Defence Electronics"],
+    ),
+    "BDL": (
+        "Aerospace & Defence",
+        ["Missiles & Weapon Systems", "Defence Ammunition"],
+    ),
+    "MAZDOCK": (
+        "Aerospace & Defence",
+        ["Naval Shipbuilding & Submarines", "Marine Engineering"],
+    ),
+    "COCHINSHIP": (
+        "Aerospace & Defence",
+        ["Naval Shipbuilding", "Ship Repair & Marine Engineering"],
+    ),
+    "GRSE": (
+        "Aerospace & Defence",
+        ["Naval Shipbuilding & Warships", "Marine Engineering"],
+    ),
+    "DATAPATTNS": (
+        "Aerospace & Defence",
+        ["Defence Electronics", "Avionics & Radar Systems"],
+    ),
+    "PARAS": (
+        "Aerospace & Defence",
+        ["Defence Optics & Space", "Defence Electronics", "Heavy Engineering"],
+    ),
+    "SOLARINDS": (
+        "Aerospace & Defence",
+        ["Defence Ammunition & Explosives", "Industrial Explosives"],
+    ),
+    "MTARTECH": (
+        "Aerospace & Defence",
+        ["Space & Aerospace Components", "Nuclear & Clean Energy"],
+    ),
+    "ASTRAMICRO": (
+        "Aerospace & Defence",
+        ["Defence Electronics", "RF & Microwave Subsystems"],
+    ),
+    "ZENTEC": (
+        "Aerospace & Defence",
+        ["Anti-Drone & Combat Training", "Defence Electronics"],
+    ),
+    "BEML": (
+        "Aerospace & Defence",
+        ["Defence Vehicles & Mobility", "Rail & Metro Rolling Stock", "Mining Equipment"],
+    ),
+    "MIDHANI": (
+        "Aerospace & Defence",
+        ["Special Defence Alloys & Superalloys", "Space & Aerospace Materials"],
+    ),
+    "DCXINDIA": (
+        "Aerospace & Defence",
+        ["Defence Electronics", "Cable & Wire Harness Assemblies"],
+    ),
+    "IDEAFORGE": (
+        "Aerospace & Defence",
+        ["Defence Drones & UAVs", "Surveillance Tech"],
     ),
     "BHARTIARTL": (
         "Telecom & Digital Infra",
@@ -268,8 +331,12 @@ _SECTOR_RULES: List[Tuple[str, List[str]]] = [
     ("Energy & Utilities", [
         "power", "energy", "oil", "gas", "renewable", "solar", "wind", "utilities", "coal", "petroleum",
     ]),
+    ("Aerospace & Defence", [
+        "defence", "defense", "aerospace", "missile", "shipbuilding", "naval",
+        "avionics", "drone", "uav", "munitions", "ordnance",
+    ]),
     ("Industrials & Capital Goods", [
-        "capital goods", "electrical", "defence", "defense", "aerospace",
+        "capital goods", "electrical",
         "engineering", "industrial", "machinery", "electronics manufacturing", "ems",
         "automation", "cables", "transformers",
     ]),

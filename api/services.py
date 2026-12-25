@@ -654,10 +654,29 @@ def get_stocks_response_body(
                 from storage.summary_store import get_summary_store
                 s_store = get_summary_store()
                 if s_store.ready:
-                    rows = s_store.query_summaries(universe=universe)
-                    expected_count = len(_load_symbols_list(universe=universe, active_only=True))
+                    active_list = _load_symbols_list(universe=universe, active_only=True)
+                    active_meta = {
+                        str(s.get("symbol") or "").upper().strip(): s
+                        for s in active_list
+                        if s.get("symbol")
+                    }
+                    rows = []
+                    for r in s_store.query_summaries(universe=universe):
+                        sym_u = str(r.get("symbol") or "").upper().strip()
+                        if sym_u not in active_meta:
+                            continue
+                        meta = active_meta[sym_u]
+                        merged_r = dict(r)
+                        if meta.get("sector"):
+                            merged_r["sector"] = meta["sector"]
+                        if meta.get("sub_sector") is not None:
+                            merged_r["sub_sector"] = meta["sub_sector"]
+                        if "tags" in meta:
+                            merged_r["tags"] = meta["tags"] or []
+                        rows.append(merged_r)
+                    expected_count = len(active_meta)
                     # Only use the parquet summary fast-path when it covers the full active universe
-                    if rows and len(rows) >= expected_count:
+                    if rows and expected_count > 0 and len(rows) >= expected_count:
                         q_statuses = queue_mgr.get_symbol_statuses() if queue_mgr else {}
                         c_sums = (
                             cache_mgr.get_candles_bulk_summary([r["symbol"] for r in rows], limit_days=30, sparkline_days=25)
